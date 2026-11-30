@@ -2,3 +2,10 @@ settings.json: EnterWorktree ExitWorktree Workflow Task Agent TodoWrite SendMess
 bootstrap.py PERMS: EnterWorktree ExitWorktree Workflow Task Agent TodoWrite SendMessage → 7 of 7
 gates absent (ExitPlanMode AskUserQuestion): settings.json 0 · bootstrap.py 0
 union blocks intact: bootstrap.py 1 · admin.sh 0
+blanket POLARIS rules: 0 · verb rules: 82 (bash ops/polaris) · 82 (ops/polaris)
+  bash ops/polaris bg run x -- rm -rf x    no allow rule
+  ops/polaris watch -- rm -rf x            no allow rule
+  bash ops/polaris approve T-1 merge -m x  no allow rule
+  bash ops/polaris uninstall --yes         no allow rule
+  bash ops/polaris next                    allowed by Bash(bash ops/polaris next:*)
+  ops/polaris bg wait x --max 150          allowed by Bash(ops/polaris bg wait:*)

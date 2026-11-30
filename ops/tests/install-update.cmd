@@ -206,6 +206,38 @@ PY
   SAME "$FIX/r11.json"
 }
 
-for n in 2 3 5 6 7 8 9 10 11; do ( "c$n" ) > "$FIX/report$n" 2>/dev/null & done
+c12() { lane 12
+  # never-stall § 8 (T-366): a pre-7.1 settings.json — the kit's object with the two blanket POLARIS
+  # rules in place of its verb-by-verb ones, plus a rule of the human's own. The merge removes exactly
+  # the two blanket strings, adds the narrow set, keeps the human's rule once; the next install is a no-op.
+  echo '--- 12. a pre-7.1 settings.json: the blanket ops/polaris rules go, the narrow set arrives, a re-run touches nothing'
+  python - "$KSJ" "$SJ" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+a = [r for r in d["permissions"]["allow"] if not r.startswith(("Bash(bash ops/polaris ", "Bash(ops/polaris "))]
+d["permissions"]["allow"] = ["Bash(bash ops/polaris:*)", "Bash(ops/polaris:*)"] + a + ["Bash(make:*)"]
+open(sys.argv[2], "wb").write((json.dumps(d, indent=2) + "\n").encode("utf-8"))
+PY
+  I VERDICT=not POLARIS_SHA=abc1234
+  SAID
+  python - "$SJ" "$KSJ" <<'PY' | tr -d '\r'
+import json, sys
+allow = json.load(open(sys.argv[1], encoding="utf-8"))["permissions"]["allow"]
+kit = json.load(open(sys.argv[2], encoding="utf-8"))["permissions"]["allow"]
+for rule in ("Bash(bash ops/polaris:*)", "Bash(ops/polaris:*)"):
+    print("old %-26s %s" % (rule, "STILL THERE" if rule in allow else "gone"))
+print("user Bash(make:*): %d time(s)" % allow.count("Bash(make:*)"))
+print("POLARIS verb rules: %d (bash ops/polaris) · %d (ops/polaris)" % (
+    sum(1 for r in allow if r.startswith("Bash(bash ops/polaris ")),
+    sum(1 for r in allow if r.startswith("Bash(ops/polaris "))))
+print("allow = the kit's rules + the user's rule: %s" % ("yes" if sorted(allow) == sorted(kit + ["Bash(make:*)"]) else "NO"))
+PY
+  cp "$SJ" "$FIX/r12.json"
+  I VERDICT=not POLARIS_SHA=abc1234
+  SAID
+  SAME "$FIX/r12.json"
+}
+
+for n in 2 3 5 6 7 8 9 10 11 12; do ( "c$n" ) > "$FIX/report$n" 2>/dev/null & done
 wait
-for n in 2 3 5 6 7 8 9 10 11; do cat "$FIX/report$n"; done
+for n in 2 3 5 6 7 8 9 10 11 12; do cat "$FIX/report$n"; done
