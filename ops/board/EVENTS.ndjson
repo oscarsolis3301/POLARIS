@@ -1687,3 +1687,4 @@
 {"ts":1796062431,"ev":"handoff","id":"T-361","who":"oscar@Dino","note":""}
 {"ts":1796062587,"ev":"new","id":"T-366","who":"oscar@Dino","note":"ready","pts":3}
 {"ts":1796063032,"ev":"approve-plan","id":"never-stall","who":"oscar@Dino","note":""}
+{"ts":1796063088,"ev":"claim","id":"T-366","who":"oscar@Dino","note":"","pts":3}
