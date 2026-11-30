@@ -243,7 +243,7 @@ _hh_run() {
   if [[ $IN =~ $re ]]; then
     cr="${BASH_REMATCH[1]}"; cr="${cr%%\"background_tasks\"*}"
     case "$cr" in *'ops/polaris pulse'*) ;; *)
-      hh_cfg pulse_minutes "$p" 30
+      hh_cfg pulse_minutes "$p" 10
       why="$why Arm the pulse: CronCreate every $REPLY min, prompt \"bash ops/polaris pulse, then follow line 1\".";;
     esac
   fi
@@ -255,6 +255,7 @@ _hh_substop() {
   local p d n c sc pid
   hh_primary "$CWD" || hh_emit substop:none ''
   p="$REPLY"
+  _hh_unwatched "$p" "$p/.polaris/handover/$SID" substop:unwatched   # only when the field is present
   _hh_armed "$p" || hh_emit substop:none ''
   sc="${CWD//\\//}"; sc="${sc%/}"
   [ -n "$sc" ] || hh_emit substop:none ''
@@ -287,6 +288,73 @@ _hh_stopfail() {
   printf '%s\t%s\n' "$now" "$e" >> "$p/.polaris/run/stopfail.tsv" 2>/dev/null
   hh_emit stopfail:recorded ''
 }
+# THE SAFETY NET (never-stall § 6.3), the first rung of Stop and SubagentStop, armed or not: a payload
+# `background_tasks` shell whose command is not `ops/polaris bg …` / `ops/polaris watch …` would outlive
+# the session with nobody to collect or kill it. Blocks ONCE per task id (<state dir>/unwatched-<id>),
+# then the next stop falls through. Absent or empty list → returns at once; builtins only. Anything this
+# cannot read (no id, no command) is skipped — a net that cannot read must never trap the session.
+# $1 primary, $2 state dir, $3 the --test word.
+_hh_unwatched() {
+  local re a i=0 len ch dep=0 ins=0 esc=0 st=0
+  re='"background_tasks"[[:space:]]*:[[:space:]]*\[(.*)'
+  [[ $IN =~ $re ]] || return 0
+  [ -f "$1/ops/polaris" ] || [ -d "$1/ops/board" ] || return 0
+  a="${BASH_REMATCH[1]}"; len=${#a}
+  while [ "$i" -lt "$len" ]; do                # one array, object by object; strings may hold { } ]
+    ch="${a:i:1}"
+    if [ "$ins" = 1 ]; then
+      if [ "$esc" = 1 ]; then esc=0; elif [ "$ch" = '\' ]; then esc=1; elif [ "$ch" = '"' ]; then ins=0; fi
+    else
+      case "$ch" in
+        '"') ins=1;;
+        '{') [ "$dep" = 0 ] && st="$i"; dep=$((dep + 1));;
+        '}') dep=$((dep - 1)); [ "$dep" = 0 ] && _hh_uw_one "$2" "$3" "${a:st:i-st+1}";;
+        ']') [ "$dep" = 0 ] && return 0;;
+      esac
+    fi
+    i=$((i + 1))
+  done
+  return 0
+}
+# One background_tasks entry: $1 state dir, $2 --test word, $3 the object. Emits (never returns) on block.
+_hh_uw_one() {
+  local o="$3" id ds cm
+  _hh_jtext type "$o" && [ "$REPLY" = shell ] || return 0
+  _hh_jtext command "$o" || return 0; cm="$REPLY"
+  case "$cm" in ''|*'ops/polaris bg'*|*'ops/polaris watch'*) return 0;; esac
+  _hh_jtext id "$o" || return 0; id="$REPLY"
+  case "$id" in ''|*[!A-Za-z0-9_.-]*|.*) return 0;; esac
+  [ -f "$1/unwatched-$id" ] && return 0
+  ds="$cm"; _hh_jtext description "$o" && [ -n "$REPLY" ] && ds="$REPLY"
+  [ -d "$1" ] || mkdir -p "$1" 2>/dev/null
+  : > "$1/unwatched-$id" 2>/dev/null || return 0   # no state, no block: once must stay once
+  hh_emit "$2" "unwatched: $ds — stop it (TaskStop $id) and re-run it as bash ops/polaris watch -- $cm"
+}
+# A string field "$1" of the JSON object "$2" into REPLY, leniently: \" \\ \/ decoded, \n \r \t read
+# as one space, any other escape kept as written. Skips a "$1" that is a value, not a key. rc 1 = none.
+_hh_jtext() {
+  local rest="$2" ch out='' i=0 len
+  while :; do
+    case "$rest" in *"\"$1\""*) rest="${rest#*\"$1\"}";; *) return 1;; esac
+    rest="${rest#"${rest%%[![:space:]]*}"}"
+    [ "${rest:0:1}" = ":" ] || continue
+    rest="${rest:1}"; rest="${rest#"${rest%%[![:space:]]*}"}"
+    [ "${rest:0:1}" = '"' ] || return 1
+    break
+  done
+  rest="${rest:1}"; len=${#rest}
+  while [ "$i" -lt "$len" ]; do
+    ch="${rest:i:1}"
+    if [ "$ch" = '\' ]; then
+      i=$((i + 1)); ch="${rest:i:1}"
+      case "$ch" in '"'|'\'|/) out="$out$ch";; n|r|t) out="$out ";; *) out="$out\\$ch";; esac
+      i=$((i + 1)); continue
+    fi
+    [ "$ch" = '"' ] && { REPLY="$out"; return 0; }
+    out="$out$ch"; i=$((i + 1))
+  done
+  return 1
+}
 # THE one emitter: $1 = the --test word, $2 = the reason ('' means allow). Never returns.
 hh_emit() {
   local r="${2:-}"
@@ -301,6 +369,7 @@ hh_stop() {
   local p dir ev hop cap hops n out l1 n2 verb id ids hi job q=0 capped=0 plan=0 away=0
   hh_primary "$CWD" || hh_emit allow:no-state ''
   p="$REPLY"; dir="$p/.polaris/handover/$SID"
+  _hh_unwatched "$p" "$dir" block:unwatched  # the safety net (never-stall § 6.3), armed or not
   _hh_run "$p" "$dir"                        # the armed FIRST rung; returns only to today's ladder
   [ -n "$SID" ] && [ -f "$dir/last-event" ] || hh_emit allow:no-state ''
   hh_state "$dir" last-event; ev="$REPLY"

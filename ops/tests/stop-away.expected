@@ -52,7 +52,7 @@ run-blocks: integrate|1
 --- armed + away: no last-event at all (a conductor that completed nothing yet) still blocks
 block:run
 --- the real output: no pulse cron → the hint; a pulse cron → none; no session_crons field → none
-{"decision":"block","reason":"The owner approved the plan and left. Do not ask. Take the recommended option and write it down as an assumed: line; if there is no safe default, park that one piece and finish the rest. Work left — next says build T-1; do it. Arm the pulse: CronCreate every 30 min, prompt \"bash ops/polaris pulse, then follow line 1\"."}
+{"decision":"block","reason":"The owner approved the plan and left. Do not ask. Take the recommended option and write it down as an assumed: line; if there is no safe default, park that one piece and finish the rest. Work left — next says build T-1; do it. Arm the pulse: CronCreate every 10 min, prompt \"bash ops/polaris pulse, then follow line 1\"."}
 {"decision":"block","reason":"The owner approved the plan and left. Do not ask. Take the recommended option and write it down as an assumed: line; if there is no safe default, park that one piece and finish the rest. Work left — next says build T-1; do it."}
 {"decision":"block","reason":"The owner approved the plan and left. Do not ask. Take the recommended option and write it down as an assumed: line; if there is no safe default, park that one piece and finish the rest. Work left — next says finish; do it."}
 --- pulse_minutes is read from CONVENTIONS

@@ -40,3 +40,24 @@ substop:none
 stopfail:recorded
 0
 stopfail.tsv: <epoch>|rate_limit <epoch>|unknown 
+--- safety net: an unwatched shell blocks once, then falls through
+block:unwatched
+state: present
+allow:wait
+--- safety net: the exact line, raw (a fresh id)
+{"decision":"block","reason":"unwatched: long build — stop it (TaskStop r2) and re-run it as bash ops/polaris watch -- make all"}
+--- safety net: watched shells, other task types, empty and absent lists keep today's verdict
+allow:wait
+allow:wait
+allow:wait
+allow:wait
+allow:wait
+allow:wait
+--- safety net: a watched entry first, braces and quotes inside strings, a key-named value
+{"decision":"block","reason":"unwatched: id — stop it (TaskStop q9) and re-run it as bash ops/polaris watch -- node -e \"x={a:[1]}\""}
+state: present
+--- safety net: SubagentStop with the field blocks once; without it, unchanged
+substop:unwatched
+substop:none
+substop:none
+substop:none
