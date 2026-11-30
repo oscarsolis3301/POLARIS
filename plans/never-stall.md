@@ -137,3 +137,21 @@ LF output in any golden python; tests use fake HOME/CLAUDE_CONFIG_DIR, POLARIS_P
 The drills above green; every existing hook verdict byte-identical; `finish` exit 0; CI green on three
 systems; dogfood matches the published SHA-256; this machine's kit store at 7.1.0. Sonoba is NOT part of
 this run (owner-gated afterwards).
+
+## Added 2026-11-30 (owner, mid-planning): a run in auto mode never stops for a yes
+Owner's words: "They are in auto mode, why do i keep having to say yes to specific tasks? It should fully
+and completely seamlessly run to completion." (Another project's run stopped with "Need from you: a yes for
+T-298" — a risk: high security-fix card created mid-run, so no approved plan covered it.)
+- assumed: (recommended, taken under the away rule — the presence guard refused the question) a `risk: high`
+  card CREATED DURING an armed run (its `plan:` is the run's plan, or it was filed after arming) merges on the
+  run's approval once its checks pass; the handoff prints an `away:` line and `finish` lists it. Still waits
+  for a person: deleting pre-existing data, spending money, force-pushes, and `risk: high` cards that predate
+  the run. Code: `plan_covers` (kit/ops/lib/ownership.sh ~277-303) + `approve --plan` recording, self_land.
+- assumed: auto mode alone counts as away (presence.sh: away ⇔ permission mode auto|bypassPermissions|dontAsk,
+  plan approval no longer required); a session in auto mode never asks — recommended option + `assumed:` line,
+  park only what has no safe default. The away arming (`.armed`) happens at the first board mutation of a run
+  when no plan was approved.
+- Card T (risk: high, it changes a merge gate): presence.sh, presence-guard.sh, ownership.sh plan_covers,
+  the approve/handover paths that read them, roles text (CONDUCTOR, SOLO, kit/CLAUDE.md STOP AND ASK + Invariant
+  9 wording), contracts away.md + one-yes.md new sections; goldens presence-guard, stop-away, plan-covers /
+  one-yes goldens (find them), every existing verdict byte-identical where the run is not armed.
