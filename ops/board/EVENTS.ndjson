@@ -1707,3 +1707,4 @@
 {"ts":1796066807,"ev":"new","id":"T-367","who":"oscar@Dino","note":"backlog","pts":2}
 {"ts":1796074757,"ev":"new","id":"T-368","who":"oscar@Dino","note":"ready","pts":5}
 {"ts":1796074827,"ev":"amend","id":"T-367","who":"oscar@Dino","note":"deps -T-355"}
+{"ts":1796074885,"ev":"promote","id":"T-367","who":"oscar@Dino","note":"deps done: none","pts":2}
