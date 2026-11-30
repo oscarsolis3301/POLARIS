@@ -23,9 +23,9 @@ wait rc=0
 watchdog lines: 0 · moved on: beat
 == e. cap: busy past its budget — killed once, no retry ==
 wait rc=4
-⛔ capped ran past its 4s cap while busy · log: <reg>/capped/log · park it: bash ops/polaris defer -m "capped hung" -- sh -c while :; do echo tick; sleep 0.3; done
-bg: budget 4s passed — killed the process tree (attempt 1)
-attempt: 1 · overrun: 4 1 cap
+⛔ capped ran past its 10s cap while busy · log: <reg>/capped/log · park it: bash ops/polaris defer -m "capped hung" -- sh -c while :; do echo tick; sleep 0.3; done
+bg: budget 10s passed — killed the process tree (attempt 1)
+attempt: 1 · overrun: 10 1 cap
 == f. lost watchdog: bg reap does the idle kill ==
 reap from another folder: 0
 reaped: lost
@@ -43,3 +43,5 @@ web	serving
 budget file: no
 reap: 0
 wait rc=0
+== z. cleanup: nothing this run started survives it ==
+left running: 0

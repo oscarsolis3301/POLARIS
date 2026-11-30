@@ -6,10 +6,14 @@
 #   b. busy-silent: no output, CPU rising (POLARIS_PROGRESS_FAKE) — never warned across three windows
 #   c. chatty: prints twice a second — never warned
 #   d. beating: no output, flat CPU and processes (the fake seam), <dir>/beat touched — never warned
-#   e. cap: a chatty job with --budget 4 — killed once at the budget, NO retry, the cap line
+#   e. cap: a chatty job with --budget 10 — killed once at the budget, NO retry, the cap line
 #   f. lost watchdog: the watchdog pid killed — `bg reap` does its idle kill, `reaped:` + the idle line
 #   g. not a git folder: the deep check cannot run — counted as moved, logged once, never killed
 #   h. --serve: `serving` in status, no budget, a reap leaves it alone; it ends when its input closes
+#   z. bg-idle cleans up after itself: on EVERY exit path (EXIT INT TERM HUP) each job it started is
+#      killed, whole tree, by the kit's own _bgwatch_kill (never by name); a fifo is only ever opened
+#      read-write (never blocks, needs no reader) and never fed by a background writer; then the fixture
+#      goes. The last section proves no process naming this run's fixture survives.
 #
 # HERMETIC: one throwaway repo under mktemp -d, HOME / USERPROFILE / CLAUDE_CONFIG_DIR faked, the
 # machine preferences layer off (POLARIS_PREFS=), the awake home and heavy folder inside the fixture.
@@ -17,7 +21,23 @@
 unset CLAUDE_CODE_SESSION_ID POLARIS_INT_TOKEN POLARIS_HEAVY_TOKEN POLARIS_HEAVY_WAIT POLARIS_PROGRESS_FAKE CLAUDECODE
 KIT="$(pwd)/kit/ops/polaris"
 FIX="$(mktemp -d)"
-trap 'cd /; for f in "$FIX"/fifo*; do [ -p "$f" ] && { : > "$f" & } ; done 2>/dev/null; rm -rf "$FIX"' EXIT
+LIB="${KIT%/polaris}/lib"
+# kill every job this drill started that has not ended (no rc): watchdog first, so nothing relaunches
+reap_all() {
+  ( . "$LIB/bgwatch.sh"
+    for d in "$FIX"/repo/.polaris/bg/* "$FIX"/other/.polaris/bg/*; do
+      [ -d "$d" ] && [ ! -f "$d/rc" ] || continue
+      for k in wpid pid; do
+        p="$(tr -dc 0-9 < "$d/$k" 2>/dev/null)"
+        case "$p" in ''|*[!0-9]*) ;; *) kill -0 "$p" 2>/dev/null && _bgwatch_kill "$p";; esac
+      done
+    done ) >/dev/null 2>&1
+  for f in "$FIX"/fifo*; do [ -p "$f" ] && { exec 3<>"$f"; exec 3>&-; }; done 2>/dev/null
+  return 0
+}
+cleanup() { trap - EXIT INT TERM HUP; cd /; reap_all; rm -rf "$FIX"; }
+trap cleanup EXIT
+trap 'cleanup; exit 130' INT; trap 'cleanup; exit 143' TERM; trap 'cleanup; exit 129' HUP
 mkdir -p "$FIX/home"
 export HOME="$FIX/home" USERPROFILE="$FIX/home" CLAUDE_CONFIG_DIR="$FIX/home/.claude" POLARIS_PREFS=
 export POLARIS_AWAKE_HOME="$FIX/awake-home" POLARIS_HEAVY_DIR="$FIX/heavy" PYTHONIOENCODING=utf-8
@@ -35,6 +55,9 @@ cd "$R"
 BG="$R/.polaris/bg"
 N() { sed -e "s#$FIX#<fix>#g" -e 's#[^ ]*/\.polaris/bg/#<reg>/#g' | tr -d '\r'; }
 upto() { i=0; until grep -q "$2" "$1" 2>/dev/null || [ "$i" -ge 300 ]; do sleep 0.1; i=$((i + 1)); done; }
+# feed <fifo> <job dir>: end a `cat <fifo>` job without ever blocking — open the fifo read-write (no
+# reader needed), close it, until the job has an rc (at most 30 s)
+feed() { i=0; until [ -f "$2/rc" ] || [ "$i" -ge 300 ]; do { exec 3<>"$1"; exec 3>&-; } 2>/dev/null; sleep 0.1; i=$((i + 1)); done; }
 mkfifo "$FIX/fifo" "$FIX/fifo2" "$FIX/fifo3" "$FIX/fifo4"
 printf '0 1 x\n' > "$FIX/flat"
 printf '0 1 x\n' > "$FIX/cpu"
@@ -45,7 +68,7 @@ POLARIS_PROGRESS_FAKE="$FIX/cpu" bash "$KIT" bg run silent --idle 2 -- \
 bash "$KIT" bg run chatty --idle 2 -- sh -c 'i=0; while [ $i -lt 14 ]; do i=$((i + 1)); echo "tick $i"; sleep 0.5; done' >/dev/null 2>&1
 POLARIS_PROGRESS_FAKE="$FIX/flat" bash "$KIT" bg run beating --idle 2 -- \
   sh -c 'i=0; while [ $i -lt 14 ]; do i=$((i + 1)); touch "$0"; sleep 0.5; done' "$BG/beating/beat" >/dev/null 2>&1
-bash "$KIT" bg run capped --budget 4 --idle 2 -- sh -c 'while :; do echo tick; sleep 0.3; done' >/dev/null 2>&1
+bash "$KIT" bg run capped --budget 10 --idle 2 -- sh -c 'while :; do echo tick; sleep 0.3; done' >/dev/null 2>&1
 # g runs in a second repo whose .git is moved aside once the job is up: its deep check cannot run
 O="$FIX/other"; git init -q "$O" >/dev/null 2>&1
 ( cd "$O" && bash "$KIT" bg run nogit --idle 2 -- cat "$FIX/fifo3" >/dev/null 2>&1 )
@@ -96,7 +119,7 @@ t=$(( $(date +%s) + 4 )); i=0
 until [ "$(tr -d '\r\n' < "$O/.polaris/bg/nogit/wtick" 2>/dev/null || echo 0)" -ge "$t" ] 2>/dev/null || [ "$i" -ge 300 ]; do sleep 0.1; i=$((i + 1)); done
 printf 'killed: %s\n' "$([ -f "$O/.polaris/bg/nogit/rc" ] && echo yes || echo no)"
 mv "$FIX/other.git" "$O/.git"
-: > "$FIX/fifo3"
+feed "$FIX/fifo3" "$O/.polaris/bg/nogit"
 ( cd "$O" && bash "$KIT" bg wait nogit --max 30 >/dev/null 2>&1; echo "wait rc=$?" )
 
 echo '== h. --serve: a service is never idle-killed, has no budget, a reap leaves it =='
@@ -108,5 +131,9 @@ printf 'budget file: %s\n' "$([ -f "$BG/web/budget" ] && echo yes || echo no)"
 W="$(tr -d '\r\n' < "$BG/web/wpid")"; kill "$W" 2>/dev/null
 printf '%s\n' "$(( $(date +%s) - 4000 ))" > "$BG/web/start"
 printf 'reap: %s\n' "$(bash "$KIT" bg reap 2>&1 | grep -c . || true)"
-: > "$FIX/fifo4"
+feed "$FIX/fifo4" "$BG/web"
 bash "$KIT" bg wait web --max 30 >/dev/null 2>&1; echo "wait rc=$?"
+
+echo '== z. cleanup: nothing this run started survives it =='
+reap_all
+printf 'left running: %s\n' "$(ps -ef 2>/dev/null | grep -F "$FIX" | grep -vc 'grep -F')"
