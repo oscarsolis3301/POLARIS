@@ -27,8 +27,8 @@ printf 'per-rule-match-pipes %s\n' "$(grep -c "printf '%s..n' \"\$scope\" | owne
 # every other command parsed them on every start and never called one. Both lists stay LITERAL.
 printf 'selftest-modules-doctor-list %s\n' "$(awk '/^  doctor\) +_mods="/ { on = 1 } on { n += gsub(/selftest\//, "") } on && /" ;;$/ { on = 0 } END { print n + 0 }' kit/ops/polaris)"
 printf 'selftest-modules-every-other-command %s\n' "$(awk '/^  \*\) +_mods="/ { on = 1 } on { n += gsub(/selftest\//, "") } on && /" ;;$/ { on = 0 } END { print n + 0 }' kit/ops/polaris)"
-# bgwatch and pulse load right after bg, in both lists.
-printf 'bgwatch-pulse-after-bg %s\n' "$(grep -c ' bg bgwatch pulse awake ' kit/ops/polaris | tr -d ' ')"
+# bgwatch, progress and pulse load right after bg, in both lists (never-stall § 2.1).
+printf 'bgwatch-progress-pulse-after-bg %s\n' "$(grep -c ' bg bgwatch progress pulse awake ' kit/ops/polaris | tr -d ' ')"
 # join and migrate load only what they use (module-layout v12; bg for board_quiescent's bg_alive), and
 # join answers above the environment block, so it runs where there is no ops/ at all.
 printf 'join-migrate-need-scoped %s\n' "$(grep -c '^  join|migrate)  _mods="core ownership admin bg store join" ;;' kit/ops/polaris | tr -d ' ')"

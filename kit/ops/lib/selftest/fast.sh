@@ -45,6 +45,7 @@ selftest_fast() { # the run — rc 0 all green / rc 1 any red; last line on gree
   # sets FT_SEC first, overrides whatever globals it needs, asserts, and ends with ft_section.
   local ft_t0 ft_t1 ft_red=0 ft_n=0 ft_k ft_tf ft_conv ft_rules ft_nl ft_cr ft_tab ft_surf ft_sel ft_sc ft_iv ft_ska ft_skb ft_skc
   ft_nl=$'\n'; ft_cr=$'\r'; ft_tab="$POLARIS_TAB"
+  export POLARIS_PREFS=""   # the machine layer off, as check does for goldens: this computer's preferences never leak in
   ft_t0="$(date +%s)"
   FT_TMP="$(mktemp -d)"
   trap 'rm -rf "$FT_TMP"' EXIT
@@ -191,6 +192,25 @@ EOF
     ft_assert '0 → 0s'         test "$(bg_age 0)" = '0s'
     ft_assert 'junk → 0s'      test "$(bg_age abc)" = '0s'
     ft_section bg ) || ft_red=1
+
+  # ---- bg-idle (never-stall § 2.2) — bgidle_judge turns two samples <epoch>:<log>:<kids>:<cpu>:<files>:<beat>
+  # into one word; an empty field is never a change, and the CPU bar is 1 s per 60 s of the interval.
+  ( FT_SEC=bg-idle
+    ft_assert 'log grew → moved'             test "$(bgidle_judge 0:1:9:0::0 60:2:9:0::0 0 60 300 600)" = moved
+    ft_assert 'kids changed → moved'         test "$(bgidle_judge 0:1:9:0::0 60:1:8:0::0 0 60 300 600)" = moved
+    ft_assert 'files changed → moved'        test "$(bgidle_judge 0:1:9:0:a:0 60:1:9:0:b:0 0 60 300 600)" = moved
+    ft_assert 'beat → moved'                 test "$(bgidle_judge 0:1:9:0::0 60:1:9:0::1 0 60 300 600)" = moved
+    ft_assert 'empty field never counts'     test "$(bgidle_judge 0:1::0::0 60:1:9:0:b:0 0 60 300 600)" = quiet
+    ft_assert 'cpu 1 s per 60 s → silent'    test "$(bgidle_judge 0:1:9:0::0 60:1:9:100::0 0 60 300 600)" = silent
+    ft_assert 'cpu below the bar → quiet'    test "$(bgidle_judge 0:1:9:0::0 60:1:9:99::0 0 60 300 600)" = quiet
+    ft_assert 'bar scales: 120 s needs 200'  test "$(bgidle_judge 0:1:9:0::0 120:1:9:150::0 0 120 300 600)" = quiet
+    ft_assert 'bar scales: 1 s needs 1'      test "$(bgidle_judge 0:1:9:0::0 1:1:9:1::0 0 1 1 2)" = silent
+    ft_assert 'cpu unmeasured → not silent'  test "$(bgidle_judge 0:1:9:::0 60:1:9:500::0 0 60 300 600)" = quiet
+    ft_assert 'flat at warn → warn'          test "$(bgidle_judge 240:1:9:0::0 300:1:9:0::0 0 300 300 600)" = warn
+    ft_assert 'flat at kill → kill'          test "$(bgidle_judge 540:1:9:0::0 600:1:9:0::0 0 600 300 600)" = kill
+    ft_assert 'flat names, § 1 order'        test "$(_progress_flat 0:1:9:0::0 60:2:9:0::0)" = 'cpu kids files beat'
+    ft_assert 'moved names'                  test "$(_progress_flat 0:1:9:0::0 60:2:9:0::1 moved)" = 'log beat'
+    ft_section bg-idle ) || ft_red=1
 
   # ---- quiescent (auto-update.md § board_quiescent) — the gate that keeps `update --auto` from
   # firing mid-task. One fixture tree per reason, so every case carries exactly ONE reason and the

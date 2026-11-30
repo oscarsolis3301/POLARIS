@@ -141,3 +141,19 @@ ir=0; HOME="$FIX/agenthome" USERPROFILE="$FIX/agenthome" CLAUDECODE=1 bash "$H" 
 printf 'rc %s · stdout bytes %s · needs-you lines %s\n' "$ir" "$(wc -c < "$FIX/inst.out" | tr -d ' ')" \
   "$(grep -c '^⛔ needs you: python ".*" --setup in your own terminal (permissions and hooks are yours to grant)$' "$FIX/inst.err")"
 [ -e "$FIX/agenthome/.claude/settings.json" ] && echo 'settings.json: WRITTEN' || echo 'settings.json: not created'
+# --- never-stall § 2.7 (T-355): a job whose watchdog tick is over 180 s old (the watchdog died or is
+#     stuck) also asks `bg reap`, inside its budget; a fresh tick does not. The old past-budget job is
+#     given its verdict first so it no longer asks. The job runs in its own folder and the stub now also
+#     records the folder it was called from, so a late reap of an earlier case can never be counted here;
+#     exactly one call counted = the fresh tick asked nothing.
+echo '== armed: a stale watchdog tick asks `bg reap`; a fresh one does not =='
+printf '0\n' > "$J/rc"; rm -rf "$R/.polaris/bg/young"
+printf 'printf "%%s @ %%s\\n" "$*" "${PWD##*/}" >> "%s"\n' "$CALLS" > "$R/ops/polaris"
+printf '%s\n' "$(date +%s)" > "$RUN/s9.armed"
+K="$R/.polaris/bg/ticking"; mkdir -p "$K" "$R/tickdir"
+printf '%s\n' "$(date +%s)" > "$K/start"; printf '900\n' > "$K/budget"; printf '%s\n' "$R/tickdir" > "$K/cwd"
+printf '%s\n' "$(date +%s)" > "$K/wtick"
+bash "$H" --test tick >/dev/null
+printf '%s\n' "$(( $(date +%s) - 500 ))" > "$K/wtick"
+bash "$H" --test tick >/dev/null
+seen 'bg reap @ tickdir'

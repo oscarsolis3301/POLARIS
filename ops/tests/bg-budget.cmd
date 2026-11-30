@@ -3,6 +3,7 @@
 # budget is what ends that. Pinned, through the CLI only:
 #   a. the budget a job is given: --budget verbatim · 3 × the longest green .prev/.archive run ·
 #      the name's class · 3 × last-suite-seconds · the 300 s floor · + the heavy wait for a kit command
+#      · capped at job_cap_minutes, the heavy wait at most 900 (never-stall § 2.5)
 #   b. a --budget 2 job whose shell spawns sleeping grandchildren: killed, retried ONCE, every process
 #      of both attempts gone (checked by pid AND command marker), overrun + rc 124, exit 4
 #   c. a command that itself exits 124 is an ordinary red, never a timeout
@@ -57,6 +58,14 @@ printf '50 1700000000\n' > "$R/.polaris/last-suite-seconds"
 budget 'a short measured suite gets the floor' proof -- true
 POLARIS_HEAVY_WAIT=100 budget 'a kit command adds the heavy wait' kitcmd -- true ops/polaris version
 budget 'given is verbatim, kit command or not' kitgiven --budget 3 -- true ops/polaris version
+# never-stall § 2.5: the outer cap (job_cap_minutes, 60) and the heavy wait capped at 900 s
+printf '2000 1700000000\n' > "$R/.polaris/last-suite-seconds"
+budget 'capped at job_cap_minutes (60 x 60)' capd -- true
+printf 'job_cap_minutes: 7\n' >> "$R/ops/CONVENTIONS.md"
+budget 'job_cap_minutes: 7 caps at 420' capd7 -- true
+budget 'given is never capped' capgiven --budget 9000 -- true
+grep -v '^job_cap_minutes:' "$R/ops/CONVENTIONS.md" > "$FIX/conv"; cp "$FIX/conv" "$R/ops/CONVENTIONS.md"
+POLARIS_HEAVY_WAIT=5000 budget 'the heavy wait adds at most 900' kitheavy -- true ops/polaris version
 
 echo '== b. a hang: killed, retried once, nothing left behind =='
 # The shell records every grandchild it starts, both attempts; afterwards none of those pids may

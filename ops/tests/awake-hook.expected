@@ -67,3 +67,5 @@ tick: quiet no-press
 == install run by an agent: refused, nothing written ==
 rc 2 · stdout bytes 0 · needs-you lines 1
 settings.json: not created
+== armed: a stale watchdog tick asks `bg reap`; a fresh one does not ==
+calls "bg reap @ tickdir": 1

@@ -1,14 +1,15 @@
 # POLARIS lib/bgwatch.sh — job budgets for lib/bg.sh (ops/contracts/walk-away.md § 2.1): every
 # detached job gets a budget and ONE watchdog beside its runner; past the budget the watchdog kills
 # the command's whole process tree, retries once (bg_retries), then writes <dir>/overrun + rc 124 and
-# `bg wait` answers exit 4. Only budgets kill — pulse, keep-awake and the Stop gate reap through
-# bgwatch_reap, never by name and never across cwds. Loaded right after bg.sh.
+# `bg wait` answers exit 4. Only budgets and the idle rule (progress.sh) kill — pulse, keep-awake and
+# the Stop gate reap through bgwatch_reap, never by name and never across cwds. Loaded after bg.sh.
 
 bgwatch_budget() { # bgwatch_budget <name> [<cmd…>] — the job's budget in whole seconds. 3 × the longest
   # GREEN run of that name (its .prev slot and .archive/<name>-<epoch>/), else the name's class —
   # lint/typecheck/build 900, anything else 3 × .polaris/last-suite-seconds (field 1) when present,
-  # else 1800. Floor 300; + POLARIS_HEAVY_WAIT (1800) when the command is a kit command (it can queue
-  # for the heavy slot). `bg run --budget <s>` never reaches here: it is written verbatim.
+  # else 1800. Floor 300, then capped at job_cap_minutes (60) × 60; + POLARIS_HEAVY_WAIT (1800, at
+  # most 900) when the command is a kit command (it can queue for the heavy slot). `bg run --budget
+  # <s>` never reaches here: it is written verbatim.
   local name="${1:-}" root="$PRIMARY/.polaris/bg" b=0 d r s e x l=""
   [ $# -gt 0 ] && shift
   for d in "$root/$name.prev" "$root/.archive/$name-"*; do
@@ -30,7 +31,10 @@ bgwatch_budget() { # bgwatch_budget <name> [<cmd…>] — the job's budget in wh
     esac
   fi
   [ "$b" -lt 300 ] && b=300
+  x="$(cfg job_cap_minutes 60)"; case "$x" in ''|*[!0-9]*) x=60;; esac
+  [ "$b" -gt $(( x * 60 )) ] && b=$(( x * 60 ))
   x="${POLARIS_HEAVY_WAIT:-1800}"; case "$x" in ''|*[!0-9]*) x=1800;; esac
+  [ "$x" -gt 900 ] && x=900
   case " $* " in *ops/polaris*) b=$(( b + x ));; esac
   printf '%s\n' "$b"
 }
@@ -98,41 +102,67 @@ _bgwatch_kill() { # _bgwatch_kill <pid> — kill the runner's whole process tree
   return 0
 }
 
-_bgwatch_over() { # _bgwatch_over <dir> <budget> <attempts> — the timed-out verdict: overrun, end, rc 124
-  printf '%s\t%s\n' "$2" "$3" > "$1/overrun"
+_bgwatch_over() { # _bgwatch_over <dir> <budget> <attempts> [idle <names> | cap] — the timed-out
+  # verdict: overrun (two fields after a budget kill), end, rc 124
+  if [ -n "${4:-}" ]; then printf '%s\t%s\t%s%s\n' "$2" "$3" "$4" "${5:+$POLARIS_TAB$5}" > "$1/overrun"
+  else printf '%s\t%s\n' "$2" "$3" > "$1/overrun"; fi
   date +%s > "$1/end"
   printf '124\n' > "$1/rc"
 }
 
 _bgwatch_loop() { # _bgwatch_loop <dir> <nonce> <cmd…> — the watchdog body. Polls rc every 5 s (every
-  # second under a budget below 10 s — the drills' size); exits the moment rc exists, or when <dir>/watch
-  # no longer names its nonce (a --force rerun or a reap took the folder over). Past the budget: kill
-  # the tree, log it, retry while attempts ≤ bg_retries, else the overrun verdict. cwd is / so it never
-  # holds a folder open (Windows cannot delete a folder a live process stands in).
+  # second under a budget below 10 s or an idle kill ≤ 120 s — the drills' size), writes <dir>/wtick;
+  # exits once rc exists, or when <dir>/watch no longer names its nonce (a --force rerun or a reap took
+  # the folder over). Signs of work (progress.sh) every 60 s (every poll under a small idle kill): none
+  # for the idle kill → hung. Past the budget → the budget kill, or `cap` with no retry when the job
+  # was busy the whole attempt. Hung and budget kills retry while attempts ≤ bg_retries, else the
+  # overrun verdict. A --serve job is never killed. cwd is / (Windows cannot delete a folder in use).
   set +e
-  local dir="$1" nonce="$2" b="" a=1 r t0="" now pid="" w poll=5
+  local dir="$1" nonce="$2" b="" a=1 r t0="" now pid="" w poll=5 iw="" ik="" ev=60 cwd="" sv="" why
   shift 2
   cd / 2>/dev/null || true
   read -r b < "$dir/budget" 2>/dev/null; b="${b%$'\r'}"; case "$b" in ''|*[!0-9]*) b=1800;; esac
   read -r pid < "$dir/pid" 2>/dev/null; pid="${pid%$'\r'}"
   read -r t0 < "$dir/start" 2>/dev/null; t0="${t0%$'\r'}"; case "$t0" in ''|*[!0-9]*) t0="$(date +%s)";; esac
+  IFS="$POLARIS_TAB" read -r iw ik < "$dir/idle" 2>/dev/null; ik="${ik%$'\r'}"
+  case "$iw" in ''|*[!0-9]*) iw=300;; esac; case "$ik" in ''|*[!0-9]*) ik=600;; esac
+  IFS= read -r cwd < "$dir/cwd" 2>/dev/null; cwd="${cwd%$'\r'}"
+  [ -f "$dir/serve" ] && sv=1
   r="$(cfg bg_retries 1)"; case "$r" in ''|*[!0-9]*) r=1;; esac
   [ "$b" -lt 10 ] && poll=1
+  [ "$ik" -le 120 ] && { poll=1; ev=0; }
+  _progress_reset "$dir" "$t0"
   while :; do
     [ -f "$dir/rc" ] && return 0
     w=""; read -r w < "$dir/watch" 2>/dev/null; [ "${w%$'\r'}" = "$nonce" ] || return 0
     now="$(date +%s)"
-    if [ $(( now - t0 )) -ge "$b" ]; then
+    printf '%s\n' "$now" > "$dir/wtick"
+    why=""
+    if [ -z "$sv" ]; then
+      _progress_tick "$dir" "$pid" "$cwd" "$now" "$iw" "$ik" "$ev"
+      if [ "$PROG_V" = kill ]; then why=idle
+      elif [ $(( now - t0 )) -ge "$b" ]; then why=budget; fi
+    fi
+    if [ -n "$why" ]; then
       : > "$dir/killing"
       if [ -f "$dir/rc" ]; then rm -f "$dir/killing"; return 0; fi
       _bgwatch_kill "$pid"
-      printf 'bg: budget %ss passed — killed the process tree (attempt %s)\n' "$b" "$a" >> "$dir/log"
-      if [ "$a" -gt "$r" ]; then _bgwatch_over "$dir" "$b" "$a"; rm -f "$dir/killing"; return 0; fi
+      if [ "$why" = idle ]; then _progress_hung "$dir" "$ik" "$PROG_FLAT" "$now"
+      else
+        printf 'bg: budget %ss passed — killed the process tree (attempt %s)\n' "$b" "$a" >> "$dir/log"
+        [ "$PROG_NS" -gt 0 ] && [ -z "$PROG_WA" ] && why=cap
+      fi
+      if [ "$why" = cap ]; then _bgwatch_over "$dir" "$b" "$a" cap; rm -f "$dir/killing"; return 0; fi
+      if [ "$a" -gt "$r" ]; then
+        if [ "$why" = idle ]; then _bgwatch_over "$dir" "$b" "$a" idle "$PROG_FLAT"; else _bgwatch_over "$dir" "$b" "$a"; fi
+        rm -f "$dir/killing"; return 0
+      fi
       a=$(( a + 1 )); printf '%s\n' "$a" > "$dir/attempt"
       t0="$(date +%s)"; printf '%s\n' "$t0" > "$dir/astart"
       _bgwatch_launch "$dir" "$@"; pid="$_BGW_PID"
       printf '%s\n' "$pid" > "$dir/pid"
       rm -f "$dir/killing"
+      _progress_reset "$dir" "$t0"
     fi
     sleep "$poll"
   done
@@ -164,13 +194,19 @@ _bgwatch_gone() { # _bgwatch_gone <dir> <pid> — rc 0 only when the job is trul
 }
 
 _bgwatch_said() { # _bgwatch_said <name> <dir> — rc 0 + the ONE timed-out line when <dir>/overrun
-  # exists (the exit-4 verdict); rc 1 and silent otherwise.
-  local b="" a="" c=""
+  # exists (the exit-4 verdict: budget, or the third field idle · cap); rc 1 and silent otherwise.
+  local b="" a="" c="" y="" f="" w="" k="" p
   [ -f "$2/overrun" ] || return 1
-  IFS="$POLARIS_TAB" read -r b a 2>/dev/null < "$2/overrun" || true
+  IFS="$POLARIS_TAB" read -r b a y f 2>/dev/null < "$2/overrun" || true
   IFS= read -r c 2>/dev/null < "$2/cmd" || true
-  printf '⛔ %s timed out — killed after %ss, %s attempts · log: %s/log · park it: bash ops/polaris defer -m "%s hung" -- %s\n' \
-    "$1" "${b:-?}" "${a%$'\r'}" "$2" "$1" "${c%$'\r'}"
+  a="${a%$'\r'}"; y="${y%$'\r'}"; f="${f%$'\r'}"; c="${c%$'\r'}"
+  p="· log: $2/log · park it: bash ops/polaris defer -m \"$1 hung\" -- $c"
+  case "$y" in
+    idle) IFS="$POLARIS_TAB" read -r w k 2>/dev/null < "$2/idle" || true
+          printf '⛔ %s hung — no sign of work for %s (flat: %s), %s attempts %s\n' "$1" "$(bg_age "${k%$'\r'}")" "$f" "$a" "$p";;
+    cap)  printf '⛔ %s ran past its %s cap while busy %s\n' "$1" "$(bg_age "$b")" "$p";;
+    *)    printf '⛔ %s timed out — killed after %ss, %s attempts %s\n' "$1" "${b:-?}" "$a" "$p";;
+  esac
   return 0
 }
 
@@ -198,17 +234,19 @@ _bgwatch_steps() { # _bgwatch_steps <file> — the --steps job body: each comman
 
 bgwatch_reap() { # bgwatch_reap [<name>] — `bg reap`: for every rc-less job of THIS cwd whose runner is
   # still alive and whose attempt is past its budget, do the watchdog's kill + overrun write — when the
-  # watchdog is dead, or overdue by 15 s (stuck: a slept laptop). A live watchdog inside its budget owns
-  # the job. One `reaped: <name>` line per job; nothing to reap → silent, rc 0. A crashed job (dead
-  # runner) has nothing to kill: it stays rc 3, and `next` names it crashed:.
-  local root="$PRIMARY/.polaris/bg" d n c me b s a p wp now=""
+  # watchdog is dead, or overdue by 15 s (stuck: a slept laptop). Inside the budget, the idle rule
+  # (never-stall § 2.6): watchdog dead or its wtick over 180 s old, and no sign of work (prog/silent,
+  # else the attempt's start) for the idle kill → the hung line + the idle verdict, never a retry. A
+  # live watchdog owns its job; a --serve job is never reaped. One `reaped: <name>` line per job;
+  # nothing to reap → silent, rc 0. A crashed job (dead runner) has nothing to kill: it stays rc 3.
+  local root="$PRIMARY/.polaris/bg" d n c me b s a p wp now="" t k m x f
   me="${PWD//\\//}"
   for d in "$root"/*/; do
     case "$d" in *.prev/) continue;; esac
     [ -e "$d" ] || break
     d="${d%/}"; n="${d##*/}"
     [ -z "${1:-}" ] || [ "$n" = "$1" ] || continue
-    [ -f "$d/rc" ] && continue
+    [ -f "$d/rc" ] || [ -f "$d/serve" ] && continue
     p=""; read -r p 2>/dev/null < "$d/pid" || true; p="${p%$'\r'}"
     bg_alive "$p" || continue
     c=""; IFS= read -r c 2>/dev/null < "$d/cwd" || true; c="${c%$'\r'}"; c="${c//\\//}"
@@ -219,14 +257,29 @@ bgwatch_reap() { # bgwatch_reap [<name>] — `bg reap`: for every rc-less job of
     case "$s" in ''|*[!0-9]*) continue;; esac
     a=""; read -r a 2>/dev/null < "$d/attempt" || true; a="${a%$'\r'}"; case "$a" in ''|*[!0-9]*) a=1;; esac
     [ -n "$now" ] || now="$(date +%s)"
-    [ $(( now - s )) -gt "$b" ] || continue
     wp=""; read -r wp 2>/dev/null < "$d/wpid" || true; wp="${wp%$'\r'}"
-    if bg_alive "$wp" && [ $(( now - s )) -le $(( b + 15 )) ]; then continue; fi
-    printf 'reaped\n' > "$d/watch"
-    : > "$d/killing"
-    _bgwatch_kill "$p"
-    printf 'bg: budget %ss passed — killed the process tree (attempt %s)\n' "$b" "$a" >> "$d/log"
-    _bgwatch_over "$d" "$b" "$a"
+    if [ $(( now - s )) -le "$b" ]; then
+      t=""; read -r t 2>/dev/null < "$d/wtick" || true; t="${t%$'\r'}"; case "$t" in ''|*[!0-9]*) t="$now";; esac
+      bg_alive "$wp" && [ $(( now - t )) -le 180 ] && continue
+      k=""; IFS="$POLARIS_TAB" read -r x k 2>/dev/null < "$d/idle" || true; k="${k%$'\r'}"; case "$k" in ''|*[!0-9]*) k=600;; esac
+      m="$s"
+      for f in prog silent; do
+        x=""; IFS="$POLARIS_TAB" read -r x t 2>/dev/null < "$d/$f" || true; x="${x%$'\r'}"
+        case "$x" in ''|*[!0-9]*) ;; *) [ "$x" -gt "$m" ] && m="$x";; esac
+      done
+      [ $(( now - m )) -gt "$k" ] || continue
+      f=""; IFS="$POLARIS_TAB" read -r x f 2>/dev/null < "$d/warn" || true; f="${f%$'\r'}"; f="${f:-watchdog lost}"
+      printf 'reaped\n' > "$d/watch"; : > "$d/killing"
+      _bgwatch_kill "$p"
+      _progress_hung "$d" "$k" "$f" "$now"
+      _bgwatch_over "$d" "$b" "$a" idle "$f"
+    else
+      if bg_alive "$wp" && [ $(( now - s )) -le $(( b + 15 )) ]; then continue; fi
+      printf 'reaped\n' > "$d/watch"; : > "$d/killing"
+      _bgwatch_kill "$p"
+      printf 'bg: budget %ss passed — killed the process tree (attempt %s)\n' "$b" "$a" >> "$d/log"
+      _bgwatch_over "$d" "$b" "$a"
+    fi
     rm -f "$d/killing"
     printf 'reaped: %s\n' "$n"
   done
