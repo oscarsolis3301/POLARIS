@@ -1709,3 +1709,4 @@
 {"ts":1796074827,"ev":"amend","id":"T-367","who":"oscar@Dino","note":"deps -T-355"}
 {"ts":1796074885,"ev":"promote","id":"T-367","who":"oscar@Dino","note":"deps done: none","pts":2}
 {"ts":1796075056,"ev":"claim","id":"T-368","who":"oscar@Dino","note":"","pts":5}
+{"ts":1796075107,"ev":"claim","id":"T-367","who":"oscar@Dino","note":"","pts":2}
