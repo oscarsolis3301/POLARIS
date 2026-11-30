@@ -1676,3 +1676,4 @@
 {"ts":1796060731,"ev":"retire","id":"T-362","who":"oscar@Dino","note":"→ T-365"}
 {"ts":1796060735,"ev":"new","id":"T-364","who":"oscar@Dino","note":"backlog","pts":10}
 {"ts":1796060736,"ev":"new","id":"T-365","who":"oscar@Dino","note":"backlog","pts":6}
+{"ts":1796060934,"ev":"approve-plan","id":"never-stall","who":"oscar@Dino","note":""}
