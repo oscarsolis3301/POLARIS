@@ -1705,3 +1705,4 @@
 {"ts":1796064542,"ev":"handoff","id":"T-355","who":"oscar@Dino","note":""}
 {"ts":1796064548,"ev":"all-review","id":"T-355","who":"oscar@Dino","note":"last lane landed — board is all review"}
 {"ts":1796066807,"ev":"new","id":"T-367","who":"oscar@Dino","note":"backlog","pts":2}
+{"ts":1796074757,"ev":"new","id":"T-368","who":"oscar@Dino","note":"ready","pts":5}
