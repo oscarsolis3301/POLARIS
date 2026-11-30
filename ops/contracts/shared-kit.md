@@ -249,3 +249,8 @@ and `kit/ops/lib/` into the fixture's `ops/`), and every printed line stays byte
 
 ## Changelog
 - v1 2026-11-24: created for plan `one-kit` (T-341 … T-352).
+
+## 15. migrate from an older major (2026-11-30, plan never-stall, 7.1.0 — T-359)
+`migrate` writes `.polaris/kit-seen` = the project's OLD version, so the next command runs the lazy
+`upgrade` + `heal` (§ 3). A 6.x project has no `migrate` verb: the install skill's `## Migrate` names
+`bash "$HOME/.claude/polaris/kit/<ver>/ops/polaris" migrate`. Full spec: `ops/contracts/never-stall.md` § 3.

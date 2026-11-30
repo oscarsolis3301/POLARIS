@@ -386,3 +386,9 @@ base commit, the worktree removal and the branch deletion, and releases it only 
 self-landing tail the lease is inherited through `POLARIS_INT_TOKEN`: a child of the holder re-enters,
 only the taking frame releases, and Guard 1 / Guard 2 above are unchanged. Before it deletes a branch,
 `done` proves the task's files are on main (`landed_content_ok`) and re-lands them if not.
+
+## v3 — more beat writers (2026-11-30, plan never-stall, 7.1.0)
+The beat file is unchanged; its writers grow: checkout-guard touches it on EVERY Bash/PowerShell call in
+a worktree (the touch moves ahead of gate 1), the dispatcher on every tool call, and `polaris beat <ID>`.
+`polaris beat` also writes `.polaris/run/beat/<ID>` (`<epoch>	<text>`), read by `pulse --brief`.
+Full spec: `ops/contracts/never-stall.md` §§ 1, 4.1, 6.2 (T-356, T-358).

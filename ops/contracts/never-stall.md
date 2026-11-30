@@ -1,0 +1,323 @@
+# CONTRACT: never stall — the no-progress watchdog, signs of work, the 10-minute pulse (v1 — 2026-11-30)
+Owned by the Planner. Builders code against this and never invent beyond it.
+Append-only once any dependent task is claimed: breaking changes = new `## v2` section + a migration task.
+Plan: `plans/never-stall.md` (owner-approved 2026-11-30), kit 7.1.0. Cards T-355 … T-363.
+
+## Purpose
+A job, a script or a builder that runs without doing anything is noticed, warned, killed, retried
+once and parked — and real work (output, CPU, child processes, file changes, explicit beats) is never
+mistaken for a hang. Every lane shows signs of work; a run with lanes out reports every 10 minutes.
+
+## § 0 Cross-card rules (every card)
+- **Owners per wave** (the ready gate proves it; never two cards of one wave on one file):
+  | file | W1 | W2 | W3 | W4 |
+  |---|---|---|---|---|
+  | `kit/ops/polaris` | T-355 (loader, `bg run --idle` help) | T-356 (dispatch + help for `beat`, `watch`, `pulse --brief`) | — | — |
+  | `kit/ops/KEYS.tsv` | T-355 (3 rows) | T-357 (`auto_major` row) | T-359 (`pulse_minutes` default) | — |
+  | `ops/tests/api-kit.expected` | T-355 | T-357 (writes T-356's rows too, § 4.4) | T-362 (the `SIGNS OF WORK` heading) | — |
+  | `kit/ops/lib/core.sh` | T-355 (allowlist) | T-357 (allowlist) | — | — |
+  | `kit/ops/lib/progress.sh` | T-355 (creates) | T-356 | — | — |
+  | `kit/ops/lib/bg.sh` | T-355 (`--idle`) | T-356 (long.tsv call) | — | — |
+  | `ops/tests/startup-budget.*` | T-355 | T-356 | — | — |
+  Waves: W1 T-355, T-360, T-361 · W2 T-356, T-357, T-358 · W3 T-359 (with the migrate step), T-362 ·
+  W4 T-363 (release). T-360 and T-361 share no file with anything earlier; the `watch` verb they name
+  and the `beat` verb T-361 pre-approves land in W2 of the same release.
+- **SURFACES globs.** `new` adds a mapped surface's `ops/tests/<x>.*` glob to a card, and two cards
+  holding such globs collide in `pat_overlap` even when disjoint (Learned 2026-11-24). So at most ONE
+  card per wave edits a SURFACES-mapped file: W1 T-355 (bgwatch.sh, awake-hook.sh), W2 T-358
+  (checkout-guard.sh, dispatch.sh), W3 T-359 (pulse.sh AND join.sh — the plan's section B rides in
+  T-359 as its last step, because a separate B card could share no wave with a glob holder). The
+  `depends_on` edges that order these three are glob serialization, not file sharing.
+- **Public names, and no others:** `bgidle_judge` (progress.sh, T-355), `cmd_beat`, `cmd_watch`
+  (progress.sh, T-356). Every other new function anywhere is `_`-prefixed (`_progress_*`, `_bgwatch_*`,
+  `_cg_*`, `_dp_*`, `_hh_*`, `_ah_*`, `_pulse_*`, `_store_*`; python `_narrow_*`). `lib-census` gains no
+  line. A new markdown heading appears ONLY where § 9 names it.
+- bash 3.2: no `case` inside `$(...)`, no assoc arrays, no `mapfile`; hooks stay builtins-only on their
+  common path (one small file read at most); never one fork per card in a loop over the board.
+- Every hook verdict that exists today stays byte-identical; new cases are APPENDED to the batteries
+  (that is how a mapped surface's tests "move"). The ONE intended verdict change is § 6.3's default
+  pulse minutes (30 → 10) in `stop-away`.
+- Goldens are hermetic: mktemp repos, fake `HOME`/`USERPROFILE`/`CLAUDE_CONFIG_DIR`, `POLARIS_PREFS=`
+  (machine layer off), `CLAUDECODE` set or unset explicitly per case, `POLARIS_AWAKE_HOME` and
+  `POLARIS_HEAVY_DIR` inside the fixture, no sha/time/pid/absolute path printed, no fixed `sleep` (poll
+  an observable file), python output through `tr -d '\r'` with `PYTHONIOENCODING=utf-8`. Never the real
+  `~/.claude`.
+- No `tools/proof.sh`, no `doctor --selftest`, no full suite in any `verify:`. A drill run by hand runs
+  as `bash ops/polaris bg run <name> -- …` + chunked `bg wait --max 150`; result in the handoff Notes.
+- `kit/` is the source. Nothing here edits root `ops/` (dogfood is the conductor's), `.github/`,
+  `ops/CONVENTIONS.md`, `ops/RULES.tsv`, or anything under the real `~/.claude`. No new dependency.
+- Decision (Planner, the plan left it open): `stall_minutes` STAYS as it is — the away run's stall
+  marker and keep-awake (walk-away § 2.4, § 4.5). A lane's "stalled" (§ 7) uses `idle_minutes`.
+
+## § 1 Signs of work — the files (who writes, who reads)
+| file | format | writer | readers |
+|---|---|---|---|
+| `<GCD>/worktrees/<ID>/polaris-beat` | empty, mtime | CLI start in a worktree (today), checkout-guard (§ 6.1, now every Bash/PowerShell call), dispatch.sh (§ 6.2, every tool call), `beat` | `pulse` (§ 7), liveness (today) |
+| `<primary>/.polaris/run/beat/<ID>` | one line `<epoch>\t<text>` | `beat <ID>` (§ 4.1) | `pulse --brief` |
+| `<job dir>/beat` | one line `<epoch>\t<text>` | `beat --job <name>` (§ 4.1) | watchdog signal 4 (§ 2.2) |
+| `<job dir>/wtick` | epoch | watchdog, every poll | `bg reap` (§ 2.6), keep-awake (§ 2.7) |
+| `<job dir>/prog` | `<epoch>\t<moved names>` | watchdog on moved | `pulse --brief`, stall (§ 7) |
+| `<job dir>/silent` | epoch | watchdog on silent; removed on moved | `pulse --brief`, stall |
+| `<job dir>/warn` | `<epoch>\t<flat names>` | watchdog on warn; removed on moved/silent | `pulse --brief` |
+| `<job dir>/idle` | `<warn s>\t<kill s>` | `bg run` (§ 2.4) | watchdog, reaper |
+| `<primary>/.polaris/bg/long.tsv` | `<prefix>\t<seconds>` per line | `bg wait` (§ 4.3) | checkout-guard deny (§ 6.1) |
+| `<primary>/.polaris/run/stall/<ID>` | `<rung>\t<epoch>` | `pulse` (§ 7) | `pulse` |
+`<GCD>` = the git common dir (`<primary>/.git`). `<job dir>` = `<primary>/.polaris/bg/<name>`. Text
+fields: first 160 characters, TAB and newline folded to one space. A `beat`/`prog` text is never parsed.
+Signal names, always in this order: `log cpu kids files beat`.
+
+## § 2 The no-progress watchdog (T-355 — `kit/ops/lib/progress.sh` new, `bgwatch.sh`, `bg.sh`, `awake-hook.sh`)
+### 2.1 Module (module-layout v13)
+`kit/ops/lib/progress.sh`, ≤ 300 lines in all; T-355 leaves it ≤ 210 so T-356's verbs fit. Loaded in
+BOTH literal loader lists right after `bgwatch`: `… bg bgwatch progress pulse awake …` (doctor and
+`*`); the `join|migrate` list is unchanged. `bgwatch.sh` stays ≤ 300 lines: sampling,
+judging and the deep checks live in progress.sh; bgwatch.sh changes are the loop, the budget cap,
+`_bgwatch_said`, the reaper rule.
+
+### 2.2 A sample, and the judge
+A sample is one token: `<epoch>:<log>:<kids>:<cpu>:<files>:<beat>`. A field changes iff:
+- `log` — the job log grew since the previous sample (builtin `-nt` against `<dir>/seen`, then touch it;
+  the field is a generation counter);
+- `kids` — the job's process set changed: `cksum` of the sorted pid list from `_bgwatch_tree <pid>`;
+- `cpu` — integer centiseconds of user+system CPU summed over that tree. Git Bash: builtin reads of
+  `/proc/<p>/stat`, fields 14-17 counted after the last `)`. Elsewhere: ONE `ps -A -o pid= -o ppid= -o time=`;
+- `files` — empty in cheap samples (deep check only, § 2.3);
+- `beat` — `<dir>/beat` is newer than at the previous sample (generation counter).
+An empty field is "not measured" and never counts as a change.
+
+`bgidle_judge <prev> <cur> <since> <now> <warn> <kill>` (public, pure, no I/O) prints ONE word:
+1. `moved` — any of log, kids, files, beat differs between prev and cur (both non-empty);
+2. `silent` — else cpu grew by ≥ `(cur.epoch - prev.epoch) * 100 / 60` centiseconds (1 s CPU per 60 s);
+3. else with `flat = now - since`: `kill` if flat ≥ kill · `warn` if flat ≥ warn · `quiet` otherwise.
+The caller sets `since = now` on `moved` and `silent`. `_progress_flat <prev> <cur>` prints the names of
+the fields that did not change, space-separated, in the § 1 order.
+
+### 2.3 Deep checks (only after `warn`, at most 2 per idle stretch)
+Run at the poll that first returns `warn` and at the poll that returns `kill` (if one is left):
+(a) Git Bash only: ONE PowerShell `Get-CimInstance Win32_Process` (ProcessId, ParentProcessId,
+KernelModeTime+UserModeTime) summed over the native tree under the job root's winpid — sees
+grandchildren (swift-frontend under swift.exe) the MSYS table does not; (b) every OS:
+`git --no-optional-locks status --porcelain | cksum` in the job's cwd (fills the `files` field).
+A change in either → `moved`. A deep check that cannot run (no powershell, policy, not a git dir,
+non-zero rc) counts as **moved** and logs once per job: `bg: deep check unavailable (<what>) — counted as moved`.
+
+### 2.4 Thresholds, poll and the `bg run --idle` flag
+Defaults: `warn = cfg idle_warn_minutes 5` × 60, `kill = cfg idle_minutes 10` × 60. `bg run --idle <s>`
+sets this job's kill to `<s>` and warn to `<s>/2` (floor 1) — the drills' size; written to `<dir>/idle`.
+The loop still polls `rc` every 5 s (every 1 s when budget < 10 s or kill ≤ 120 s) and samples the cheap
+signals every 60 s (every poll when kill ≤ 120 s). It writes `<dir>/wtick` (epoch) every poll. The
+relaunch path (`_bgwatch_launch`, attempt counting, `killing` marker, nonce) stays exactly as today.
+
+### 2.5 Verdicts, words, retries
+- `moved` → `<dir>/prog` = `<now>\t<moved names>`; remove `warn` and `silent`.
+- `silent` → `<dir>/silent` = `<now>`; remove `warn`. A silent job is NEVER idle-killed.
+- `warn` (first per idle stretch) → `<dir>/warn` and ONE log line:
+  `bg: no sign of work for <W> (flat: <names>) — killed at <K> unless it moves`
+- `kill` (after the deep check said flat) → kill the tree (`_bgwatch_kill`), then append
+  `bg: hung — idle <K> · flat: <names> · last lines:` followed by the log's last 5 lines from before that
+  line; retry while attempts ≤ `bg_retries` (same relaunch path); past the retries
+  `<dir>/overrun` = `<budget>\t<attempts>\tidle\t<names>`, `rc` 124.
+`<W>`, `<K>` are `bg_age` of the thresholds (`5m`, `10m`; a drill's `2s`, `4s`).
+**Budget (outer cap).** `bgwatch_budget`: today's rule with the floor of 300, then `min(that,
+job_cap_minutes × 60)` (`cfg job_cap_minutes 60`), then `+ min(${POLARIS_HEAVY_WAIT:-1800}, 900)` for
+a kit command. `bg run --budget <s>` stays verbatim and is never capped. Past the budget:
+- the job was **busy throughout** (at least one sample was taken in this attempt and no `warn` was
+  written in it) → kill, NO retry,
+  `<dir>/overrun` = `<budget>\t<attempts>\tcap`, rc 124;
+- otherwise (no sample yet — any budget under the 60 s sampling interval — or a warn in this attempt)
+  today's budget kill, retry and overrun (two fields) — byte-identical (bg-budget case b stays as is).
+**Exit 4 lines** (`_bgwatch_said`; the two-field form is unchanged):
+- `idle`: `⛔ <name> hung — no sign of work for <K> (flat: <names>), <attempts> attempts · log: <dir>/log · park it: bash ops/polaris defer -m "<name> hung" -- <cmd>`
+- `cap`: `⛔ <name> ran past its <bg_age budget> cap while busy · log: <dir>/log · park it: bash ops/polaris defer -m "<name> hung" -- <cmd>`
+
+### 2.6 The reaper (`bgwatch_reap`)
+Today's rule stands. Added: an rc-less job of this cwd whose runner is alive and whose `wtick` is older
+than 180 s (or whose watchdog pid is dead) and whose last move (`prog`/`silent` epoch, else `astart`,
+else `start`) is older than its kill threshold → kill the tree, append the § 2.5 hung line, write the
+`idle` overrun with the current attempt count (the reaper never retries), print `reaped: <name>`.
+
+### 2.7 Keep-awake (`awake-hook.sh _ah_run`, keep-awake v3)
+Beside today's past-budget trigger: an rc-less job whose `wtick` exists and is older than 180 s also
+triggers `bg reap` from its cwd. Builtins only; nothing else in `ah_verdict` changes.
+
+### 2.8 The test seam
+`POLARIS_PROGRESS_FAKE=<file>`: when set, every sample (cheap and deep) reads `<cpu> <kids> <files>` from
+the file's first line, read fresh each time, instead of measuring; a deep check never fails in fake mode;
+log and beat stay real. Nothing else reads it.
+
+## § 3 `migrate` from an older major (T-359, its last step — `kit/ops/lib/join.sh`, install skill)
+- `cmd_migrate` writes `.polaris/kit-seen` = the repo's OLD version (`ver version ops/VERSION`, read
+  before the kit leaves) instead of the new one, so the first command after the commit runs the lazy
+  `upgrade` + `heal` (kit/ops/polaris, shared-kit § 3). Its printed lines are unchanged.
+- `kit/.claude/skills/polaris-install/SKILL.md` `## Migrate` (body only, no new heading): a project
+  whose own `ops/polaris` has no `migrate` (6.x) runs the store kit's CLI —
+  `bash "$HOME/.claude/polaris/kit/<ver>/ops/polaris" migrate` — `<ver>` from
+  `$HOME/.claude/polaris/kit/current`.
+- Golden `join-migrate` (T-359 owns): appended cases — after migrate `kit-seen` names the old version;
+  the next `status` runs the lazy upgrade once and `kit-seen` then names the machine kit.
+
+## § 4 `beat`, `watch`, the long-command record (T-356 — progress.sh, kit/ops/polaris, bg.sh, readonly-allow.sh)
+### 4.1 `polaris beat`
+- `beat <ID> -m "<what>"` → `<primary>/.polaris/run/beat/<ID>` = `<epoch>\t<text>`; touches
+  `<GCD>/worktrees/<ID>/polaris-beat` when that directory exists. Prints `beat: <ID> · <text>`, rc 0.
+- `beat --job <name> -m "<what>"` → `<job dir>/beat` (same format). No such job dir →
+  `⛔ beat: no job <name> — bash ops/polaris bg status lists them`, rc 1.
+- No `-m`, an empty text, or an ID/name outside `[A-Za-z0-9._-]+` → usage line, rc 1, nothing written.
+- No board commit, no EVENTS line, no lock. Loader row `beat) _mods="core progress"` (need-scoped).
+### 4.2 `polaris watch [--name <n>] [--max <s>] -- <cmd…>`
+`bg run <n> -- <cmd…>` then `bg wait <n> --max <s>` (default `--max 150`, default name `w-<epoch>`),
+returning bg wait's code (0 green · 1 red · 2 running · 3 unknown · 4 hung/timed out). It prints exactly
+what those two print, except exit 2, whose line is replaced by ONE resumable line:
+`still running — bash ops/polaris bg wait <n> --max 120`. No `--` or no command → usage, rc 1.
+### 4.3 `.polaris/bg/long.tsv`
+On a GREEN verdict with `end - start > 100`, `bg wait` appends `<prefix>\t<seconds>` once per job dir
+(marker `<dir>/long`); `<prefix>` = the first three whitespace-separated words of the job's `cmd` record,
+single-spaced (fewer if it has fewer). Never recorded: a kit command (any of its first two words ends in
+`ops/polaris`), a prefix already in the file. bg.sh gains at most one call line; the helper
+(`_progress_long <name> <dir>`) lives in progress.sh. bg.sh stays ≤ 300 lines.
+### 4.4 readonly-allow, help, api-kit
+- `ra_polaris_ok`: `beat` (any arguments) returns 0. `watch` is NOT added (its command must be judged).
+  Owner re-runs `--setup` for the trust tier to pick it up.
+- Help (T-356, `kit/ops/polaris`): `beat <ID> -m "<what>" | beat --job <name> -m "<what>"`,
+  `watch [--name <n>] [--max <s>] -- <cmd…>`, and `pulse [--reenter|--brief]` (§ 7.2 wording).
+  `cli-help.expected` is the conductor's (release ritual), never a card's.
+- api-kit: T-357 (W2 owner) writes the rows `kit/ops/lib/progress.sh	fn	cmd_beat` and
+  `kit/ops/lib/progress.sh	fn	cmd_watch` from this contract. T-356's `verify:` does NOT list `api-kit`;
+  T-357's checks those two rows are PRESENT and diffs with them excluded from both sides. The strict
+  diff runs at the W2 wave gate.
+
+## § 5 `auto_major` (T-357 — store.sh, core.sh, KEYS.tsv, update-hook.sh)
+- New machine key `auto_major: on|off`, default `off`, KEYS row `auto_major	7.1.0	off	<cost>		machine`,
+  allowlisted in `cfg`'s machine layer (core.sh). Never written into any CONVENTIONS.
+- `_store_update`: when `cfg auto_major off` is `on` and the channel's version is a MAJOR above
+  `current`, it applies it exactly as a `--major` update does — still only when every registered joined
+  project is quiet (else `kit/next` holds it and today's busy line prints). On a flip it prints
+  `✅ POLARIS kit <old> → <new> (major · auto_major: on) — <n> project(s) moved` plus the trust-tier
+  needs-you line when that changed. `auto_major` off → today's MAJOR line, byte-identical.
+- Machine-kit mode only (`POLARIS_LAUNCHER` set). A vendored repo's update never reads `auto_major`.
+- Golden `store-update` (new, T-357): off → the MAJOR line and no flip; on + quiet → flip + the line;
+  on + busy → `kit/next` staged, no flip; vendored fixture with `auto_major: on` → unchanged vendored
+  notice. Fixture pattern: `ops/tests/machine-update.cmd`.
+
+## § 6 Hooks (T-358 risk high — checkout-guard.sh, dispatch.sh · T-360 risk high — handover-hook.sh)
+### 6.1 The deny rule (checkout-guard `_cg_run`, AHEAD of gate 1; builtins only)
+Inputs from the payload: `tool_input.command`, `tool_input.run_in_background` (`true`),
+`tool_input.timeout` (ms), top-level `agent_id` (present ⇒ a subagent). The cwd's primary is the part
+before `/.polaris/wt/` (else the cwd). **Exempt** first: after trimming leading blanks and at most one
+`cd <word> && `, the command starts `bash ops/polaris bg `, `bash ops/polaris watch `, `ops/polaris bg `
+or `ops/polaris watch ` (or equals one without the trailing space). Otherwise DENY when any holds:
+1. `run_in_background` is `true` → why `background call`;
+2. `timeout` > 170000 with `agent_id`, or > 300000 without → why `timeout <N>s over <L>s`;
+3. it detaches: outside quoted text (mask quotes as gate 3 does) an `&` that is not part of `&&`, `>&`,
+   `&>`, `|&` or `<digit>>&<digit>`, at the end or before `;` `)` or a newline; or a word `nohup`,
+   `setsid`, `disown`, `Start-Process`, `Start-Job` in command position → why `detaches (<token>)`;
+4. its first three words start with a prefix recorded in `<primary>/.polaris/bg/long.tsv` (§ 4.3; one
+   builtin read loop) → why `learned long: <prefix> took <s>s`.
+Reason, exactly: `POLARIS: <why> — long or detached commands run under the watchdog: bash ops/polaris watch -- <cmd> (or bg run <name> -- <cmd>)`
+(`<cmd>` is literal). Deny-only: never a rewrite, never `updatedInput`. `--test` form unchanged; the
+new cases feed a real JSON payload on stdin and are APPENDED to `checkout-guard-denies`.
+### 6.2 The every-tool beat
+- dispatch.sh, BEFORE its read-only / stand-down early return: payload `cwd` inside `*/.polaris/wt/<ID>`
+  → `: 2>/dev/null > "<primary>/.git/worktrees/<ID>/polaris-beat" || true` — one builtin redirect, no
+  fork. `hook-budget` gains a case proving it (PATH emptied, beat file's mtime moves).
+- checkout-guard: the existing touch moves ahead of gate 1, so every Bash/PowerShell call in a worktree
+  beats in a vendored install too. No verdict changes.
+### 6.3 The Stop / SubagentStop safety net (handover-hook.sh, T-360)
+- A FIRST rung in Stop and SubagentStop, any POLARIS project, armed or not: the payload's
+  `background_tasks` holds a `"type":"shell"` entry whose `command` does not contain `ops/polaris bg` or
+  `ops/polaris watch` → block ONCE per task id (state `<hook state dir>/unwatched-<id>`):
+  `unwatched: <description> — stop it (TaskStop <id>) and re-run it as bash ops/polaris watch -- <cmd>`.
+  The second Stop for the same id falls through to today's rungs. An empty or absent list → today's
+  verdict, byte-identical. SubagentStop's `background_tasks` is unverified (plan): the rung fires only
+  when the field is present; nothing relies on it.
+- The arm-the-pulse hint's default becomes 10 (`hh_cfg pulse_minutes "$p" 10`): `stop-away`'s pinned
+  "every 30 min" line re-pins to "every 10 min" (T-360 owns `stop-away`). That is the only changed verdict.
+
+## § 7 The pulse for any run (T-359 — pulse.sh, KEYS `pulse_minutes` default 10)
+### 7.1 When it acts
+Not armed AND no card in `active/` → today's output, byte-identical. Otherwise line 1, in precedence:
+`parked` · `done` (today's armed rules) · the stall ladder (§ 7.3, first stalled card by ID) ·
+`act <next line 1>` (armed only, today's rule) · `ok`.
+### 7.2 `pulse --brief` (≤ 12 lines, ~1 s, reaps first like `pulse`)
+- line 1: the same verdict word(s) as `pulse`;
+- line 2: `landed <n> of <m> · <plan> · <age>` — plan = the armed slug, else the `plan:` of the first
+  active card; n = its cards in `done/`, m = its cards in every folder but `retired/`; age since the armed
+  epoch, else since the oldest active card entered `active/`;
+- one line per active card (ID order; past 10 → `+<k> more`):
+  `<ID> · <min>m · beat "<text≤60>" <age> ago · job <name> <age> <state>`, where `beat none` when there
+  is no `.polaris/run/beat/<ID>`, `no job` when no rc-less job's cwd is under its worktree, and
+  `<state>` ∈ `moved <age> ago` | `⚠ quiet <age>` (a `warn` file) | `silent (cpu)` (a `silent` file).
+Help wording: `pulse [--reenter|--brief]  … --brief: the 10-minute progress line — verdict, landed n of m, one line per lane`.
+### 7.3 Stalled, and the ladder
+A card in `active/` is **stalled** when its worktree beat mtime, its `.polaris/run/beat/<ID>` epoch and
+the newest `prog`/`silent` epoch of every job under its worktree are all older than `idle_minutes`
+(default 10) — no worktree and nothing else → the time it entered `active/`.
+`.polaris/run/stall/<ID>` = `<rung>\t<epoch>`. A stalled pulse moves the rung 0→1 `act nudge <ID>`,
+1→2 `act release <ID>`, 2→3 `act release <ID> --to blocked`. A not-stalled pulse resets rung 1 to 0
+(the nudge worked) and keeps rung 2 (memory of the release). The file goes when the card leaves
+`active/` for `done/`.
+### 7.4 KEYS
+`pulse_minutes` default 30 → 10, absent-cost `a run with lanes out arms a progress pulse every 10
+minutes; the conductor relays pulse --brief`. `since` stays 6.20.0.
+
+## § 8 The narrow pre-approval (T-361 risk high — `kit/ops/bootstrap.py`, `kit/ops/selftest-install.sh`)
+- `PERMS` loses `Bash(bash ops/polaris:*)` and `Bash(ops/polaris:*)` and gains, for each verb V of the
+  list below, `Bash(bash ops/polaris V:*)` and `Bash(ops/polaris V:*)`, plus `Bash(bash ops/polaris bg wait:*)`,
+  `… bg status:*`, `… bg tail:*` (and the `ops/polaris` forms). Verbs: every dispatched verb of
+  `kit/ops/polaris` plus `find show hops init-board help version beat`, EXCEPT `bg` (only the three
+  above), `watch`, `approve`, `uninstall`, and every `_`-prefixed or hidden verb.
+- `--setup` removes exactly the two old strings from `permissions.allow` when present; no other rule is
+  touched (a user's own `Bash(bash ops/polaris status:*)` or `Bash(make:*)` stays). The agent-run path
+  (`CLAUDECODE` set) still writes nothing.
+- Match model the golden uses (Claude Code prefix rules): `Bash(<p>:*)` matches a command equal to `<p>`
+  or starting with `<p> `; `Bash(<c>)` matches exactly `<c>`.
+- Golden `setup-narrow` (new): after `--setup` in a fake home seeded with the two old strings and a user
+  rule, `bash ops/polaris bg run x -- rm -rf x` and `bash ops/polaris watch -- rm -rf x` match NO allow
+  rule; `bash ops/polaris next`, `bash ops/polaris bg wait x --max 150` and `bash ops/polaris beat T-1 -m x`
+  do; the two old strings are gone and the user rule stays. `selftest-install.sh`'s blanket-rule check
+  becomes: `Bash(bash ops/polaris next:*)` present and `Bash(bash ops/polaris:*)` absent.
+
+## § 9 Words (T-362 — PROTOCOL.md, roles, kit/CLAUDE.md)
+- New `## SIGNS OF WORK` in `kit/ops/PROTOCOL.md` (api-kit heading row, T-362 W3 owner) and its name
+  in the router's section list (`kit/CLAUDE.md` "Sections:" line).
+- BUILDER, SOLO, INTEGRATOR: `beat` at least every 10 minutes of work and before any wait; anything
+  that may exceed a minute runs under `watch` (or `bg run`), never `&`/background/a long timeout; a
+  script you write prints `POLARIS-BEAT: <what>` at least every 60 s (one bash and one python snippet);
+  on exit 4 → `bash ops/polaris release <ID> --to blocked -m "<job> hung: <the ⛔ line>"` and report `parked:`.
+- CONDUCTOR: arm the pulse (CronCreate every `pulse_minutes`, default 10, prompt `bash ops/polaris
+  pulse --brief, then follow line 1`) when the FIRST lane spawns, any run; relay the brief; apply the
+  ladder (nudge → release → park); delete the cron at finish or parked. The two "default 30" mentions
+  (PROTOCOL § the pulse, CONDUCTOR step) become 10.
+- LONG COMMANDS facts: a foreground command at its timeout is MOVED to the background, not killed; a
+  background subagent IS notified of its own background command; the deny rule (§ 6.1) is why `watch`.
+- `role CONDUCTOR` pages stay ≤ 28000 bytes each (doc-server pins the page count — re-pin it if it moves).
+
+## § 10 Release (T-363)
+`kit/ops/VERSION` `version: 7.1.0`; `CHANGELOG.md` `## 7.1.0 — <date>` with measured claims only (a
+number in it was measured in this run, or it is not there). The joined-tree drill: every golden of this
+plan plus the census set, once, on the tree with every card landed.
+
+## Executable checks
+| check | owner | listed by |
+|---|---|---|
+| fast tier `bgidle_judge` cases (selftest/fast.sh) | T-355 | T-355 (`doctor --fast`) |
+| `ops/tests/bg-idle.{cmd,expected}` (new): hung (`cat <fifo>`, no writer) warned, killed, retried, exit 4 with the idle line · busy-silent (fake cpu rising) never killed across three windows · chatty never warned · beating (`<dir>/beat` touched) never warned · lost watchdog (kill the wpid) reaped with `reaped:` · cap: a chatty job with `--budget 4 --idle 2` → killed once, no retry, the cap line | T-355 | T-355, T-363 |
+| `bg-budget` re-pin (cap, heavy ≤ 900) · `startup-budget` · `awake-hook` (appended wtick case) | T-355 | T-355 |
+| `ops/tests/beat-watch.{cmd,expected}` (new) | T-356 | T-356, T-363 |
+| `readonly-allow` (appended `beat` / `watch` cases) | T-356 | T-356, T-358 |
+| `ops/tests/store-update.{cmd,expected}` (new) | T-357 | T-357, T-363 |
+| `checkout-guard-denies` (appended deny cases) · `hook-dispatch` · `hook-budget` (beat case) | T-358 | T-358, T-363 |
+| `pulse-run` re-pin · `ops/tests/pulse-brief.{cmd,expected}` (new, ladder rungs 1-3) | T-359 | T-359, T-363 |
+| `handover-stop` (appended) · `stop-away` (10 min) | T-360 | T-360, T-363 |
+| `ops/tests/setup-narrow.{cmd,expected}` (new) | T-361 | T-361, T-363 |
+| `doc-server` · `doc-refs` · `session-context` · `output-style-installed` | T-362 | T-362 |
+| `join-migrate` (appended) | T-359 | T-359, T-363 |
+
+## Invariants
+- Only budgets and the idle rule kill; never by name, never across cwds; a deep check that fails never kills.
+- A CPU-busy silent job is never idle-killed.
+- Every existing hook verdict, bg verdict 0-4 line and golden byte-identical except the re-pins named above.
+- Vendored installs keep asking for majors; `auto_major` is read in machine mode only.
+
+## Changelog
+- v1 2026-11-30: created for plan `never-stall` (T-355 … T-363).

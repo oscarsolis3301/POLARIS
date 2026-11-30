@@ -222,3 +222,8 @@ skipped-active
 `ah_verdict`: an armed unfinished run counts as active; an rc-less job past its budget triggers
 `ops/polaris bg reap`; armed with no beat for `stall_minutes` writes `.polaris/run/stalled` and runs
 `notify-gate stall`. It never starts a model. Full spec: `ops/contracts/walk-away.md` § 4.5 (T-319).
+
+## v3 — a lost watchdog is reaped (2026-11-30, plan never-stall, 7.1.0)
+`_ah_run` also triggers `bg reap` for an rc-less job whose `<dir>/wtick` is older than 180 s; the reaper
+applies the idle rule. Builtins only; nothing else changes. Full spec: `ops/contracts/never-stall.md`
+§§ 2.6-2.7 (T-355).

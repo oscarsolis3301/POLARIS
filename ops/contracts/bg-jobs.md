@@ -169,3 +169,12 @@ process tree, retries once (`bg_retries`), then `rc` 124 + `<dir>/overrun`. `bg 
 exit **4** iff `overrun` exists; verdicts 0-3 and every v1/v2 message stay byte-identical. New:
 `bg run --budget <s>`, `bg run --steps <file>`, `bg wait --done`, `bg reap [<name>]`. Full spec:
 `ops/contracts/walk-away.md` § 2.1 (T-318).
+
+## v4 — no-progress kills, a cap, `--idle`, `watch`, `beat --job`, long.tsv (2026-11-30, plan never-stall, 7.1.0)
+A job is also killed when EVERY sign of work (log, cpu, kids, files, beat) is flat for `idle_minutes`
+(10; warned at `idle_warn_minutes` 5), retried once, then `overrun` third field `idle` and exit 4 with a
+`hung` line; a CPU-busy silent job is never idle-killed. Computed budgets are capped at
+`job_cap_minutes` (60); a job busy throughout that hits the cap is not retried (`cap`). New:
+`bg run --idle <s>`, `<dir>/{wtick,prog,silent,warn,idle,beat}`, `.polaris/bg/long.tsv` (written by
+`bg wait`), `polaris watch`, `polaris beat --job`. Verdict codes and every v1-v3 message unchanged.
+Full spec: `ops/contracts/never-stall.md` §§ 1, 2, 4 (T-355, T-356).

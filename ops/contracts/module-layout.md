@@ -417,3 +417,10 @@ line 8 / SELF / VER: `ops/contracts/doc-server.md` § 1 (T-337).
 - Every other command's list is unchanged: `startup-budget` unchanged. Neither joins `lib-census`.
 - `kit/ops/launcher` (T-344) and `kit/ops/hooks/{dispatch,dispatch-session,shim}.sh` (T-345, T-346)
   are kit files shipped by pack.py's `git ls-files` walk with no packer change.
+
+## v13 — progress.sh joins (2026-11-30, plan never-stall, 7.1.0)
+New module `kit/ops/lib/progress.sh` (≤ 300 lines; public `bgidle_judge`, `cmd_beat`, `cmd_watch`),
+loaded right after `bgwatch` in both literal lists (`… bg bgwatch progress pulse awake …`); need-scoped
+row `beat) _mods="core progress"`. `join|migrate`, `role|doc|router`, `prefs` lists unchanged. It does
+not join `lib-census`. `startup-budget` re-pins (T-355, then T-356 for the `beat` row).
+Full spec: `ops/contracts/never-stall.md` §§ 2.1, 4.1.

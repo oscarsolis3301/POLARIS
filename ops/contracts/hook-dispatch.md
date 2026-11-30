@@ -133,3 +133,10 @@ SessionStart, every source (startup | resume | clear | compact):
 
 ## Changelog
 - v1 2026-11-24: created for plan `one-kit` (T-343, T-343, T-345, T-346, T-350).
+
+## v2 — the every-tool beat; the deny rule rides checkout-guard (2026-11-30, plan never-stall, 7.1.0)
+`dispatch.sh` touches `<primary>/.git/worktrees/<ID>/polaris-beat` with one builtin redirect before its
+read-only / stand-down return when the payload cwd is inside `*/.polaris/wt/<ID>` (`hook-budget` proves
+no fork). The folded checkout-guard gains a deny-only rule for background, long-timeout, detaching and
+learned-long calls (exempt: `ops/polaris bg|watch`). Every existing verdict byte-identical.
+Full spec: `ops/contracts/never-stall.md` §§ 6.1-6.2 (T-358, risk high).

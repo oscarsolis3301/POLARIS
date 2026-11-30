@@ -304,3 +304,10 @@ dispatcher's (`hook-dispatch.md` § 6 d).
   writes `kit-seen` once; a busy project → `kit/next` staged, the next `--auto` flips after it goes
   quiet; a tampered zip → refused, `current` unchanged; a channel with no `zip_sha256:` → refused;
   prune keeps current + previous.
+
+## v7 — `auto_major`: a major applies itself on this machine (2026-11-30, plan never-stall, 7.1.0)
+New machine key `auto_major` (default `off`). `on` → the machine update applies a MAJOR exactly as
+`update --major` does, still only when every joined project is quiet (`kit/next` otherwise), and
+prints `✅ POLARIS kit <old> → <new> (major · auto_major: on) — <n> project(s) moved`. Machine-kit mode
+only; vendored repos keep the MAJOR notice. A separate key because kits ≤ 7.0 skip any `auto_update`
+other than `on`. Full spec: `ops/contracts/never-stall.md` § 5 (T-357).

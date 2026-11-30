@@ -460,3 +460,9 @@ T-342 MEASURES it first: in its own (subagent) context, one foreground `sleep 20
 The measured answer and second go in T-342's Notes and the CHANGELOG; goldens `handover-stop`,
 `runner-path` re-pin with it (T-342). `--max 300` for the landing tail (role-handover) is not a
 subagent foreground call and is unchanged.
+
+## v3 addendum — the pulse for any run, the stall ladder (2026-11-30, plan never-stall, 7.1.0)
+`pulse` acts when armed OR when `active/` has cards (unarmed and empty → byte-identical); `pulse
+--brief` prints the ≤12-line progress report; a stalled lane climbs `act nudge` → `act release` →
+`act release <ID> --to blocked`. `pulse_minutes` default 30 → 10 (KEYS + the Stop hook's hint).
+`stall_minutes` is unchanged. Full spec: `ops/contracts/never-stall.md` §§ 6.3, 7 (T-359, T-360).
