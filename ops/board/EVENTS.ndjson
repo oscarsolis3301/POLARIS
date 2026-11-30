@@ -1700,3 +1700,4 @@
 {"ts":1796063986,"ev":"amend","id":"T-366","who":"oscar@Dino","note":"verify[2]"}
 {"ts":1796064035,"ev":"grant","id":"T-366","who":"oscar@Dino","note":"kit/ops/install.sh"}
 {"ts":1796064064,"ev":"grant","id":"T-366","who":"oscar@Dino","note":"ops/tests/install-update.cmd"}
+{"ts":1796064102,"ev":"grant","id":"T-366","who":"oscar@Dino","note":"ops/tests/install-update.expected"}
