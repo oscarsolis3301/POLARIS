@@ -139,4 +139,4 @@ SessionStart, every source (startup | resume | clear | compact):
 read-only / stand-down return when the payload cwd is inside `*/.polaris/wt/<ID>` (`hook-budget` proves
 no fork). The folded checkout-guard gains a deny-only rule for background, long-timeout, detaching and
 learned-long calls (exempt: `ops/polaris bg|watch`). Every existing verdict byte-identical.
-Full spec: `ops/contracts/never-stall.md` §§ 6.1-6.2 (T-358, risk high).
+Full spec: `ops/contracts/never-stall.md` §§ 6.1-6.2 (T-364, risk high).

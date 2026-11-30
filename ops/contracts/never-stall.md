@@ -1,7 +1,7 @@
 # CONTRACT: never stall — the no-progress watchdog, signs of work, the 10-minute pulse (v1 — 2026-11-30)
 Owned by the Planner. Builders code against this and never invent beyond it.
 Append-only once any dependent task is claimed: breaking changes = new `## v2` section + a migration task.
-Plan: `plans/never-stall.md` (owner-approved 2026-11-30), kit 7.1.0. Cards T-355 … T-363.
+Plan: `plans/never-stall.md` (owner-approved 2026-11-30), kit 7.1.0. Cards T-355 … T-357, T-359 … T-361, T-363 … T-365 (T-358 and T-362 were re-cut into T-364 and T-365 when card T joined, § 11).
 
 ## Purpose
 A job, a script or a builder that runs without doing anything is noticed, warned, killed, retried
@@ -14,20 +14,22 @@ mistaken for a hang. Every lane shows signs of work; a run with lanes out report
   |---|---|---|---|---|
   | `kit/ops/polaris` | T-355 (loader, `bg run --idle` help) | T-356 (dispatch + help for `beat`, `watch`, `pulse --brief`) | — | — |
   | `kit/ops/KEYS.tsv` | T-355 (3 rows) | T-357 (`auto_major` row) | T-359 (`pulse_minutes` default) | — |
-  | `ops/tests/api-kit.expected` | T-355 | T-357 (writes T-356's rows too, § 4.4) | T-362 (the `SIGNS OF WORK` heading) | — |
+  | `ops/tests/api-kit.expected` | T-355 | T-357 (writes T-356's rows too, § 4.4) | T-365 (the `SIGNS OF WORK` heading) | — |
   | `kit/ops/lib/core.sh` | T-355 (allowlist) | T-357 (allowlist) | — | — |
   | `kit/ops/lib/progress.sh` | T-355 (creates) | T-356 | — | — |
   | `kit/ops/lib/bg.sh` | T-355 (`--idle`) | T-356 (long.tsv call) | — | — |
   | `ops/tests/startup-budget.*` | T-355 | T-356 | — | — |
-  Waves: W1 T-355, T-360, T-361 · W2 T-356, T-357, T-358 · W3 T-359 (with the migrate step), T-362 ·
+  Waves: W1 T-355, T-360, T-361 · W2 T-356, T-357, T-364 (hooks + card T) · W3 T-359 (with the migrate step), T-365 ·
   W4 T-363 (release). T-360 and T-361 share no file with anything earlier; the `watch` verb they name
   and the `beat` verb T-361 pre-approves land in W2 of the same release.
 - **SURFACES globs.** `new` adds a mapped surface's `ops/tests/<x>.*` glob to a card, and two cards
   holding such globs collide in `pat_overlap` even when disjoint (Learned 2026-11-24). So at most ONE
-  card per wave edits a SURFACES-mapped file: W1 T-355 (bgwatch.sh, awake-hook.sh), W2 T-358
-  (checkout-guard.sh, dispatch.sh), W3 T-359 (pulse.sh AND join.sh — the plan's section B rides in
+  card per wave edits a SURFACES-mapped file: W1 T-355 (bgwatch.sh, awake-hook.sh), W2 T-364
+  (checkout-guard.sh, dispatch.sh, presence-guard.sh — card T rides in T-364 for the same reason), W3 T-359 (pulse.sh AND join.sh — the plan's section B rides in
   T-359 as its last step, because a separate B card could share no wave with a glob holder). The
   `depends_on` edges that order these three are glob serialization, not file sharing.
+- `kit/CLAUDE.md` (the router) is 7,993 bytes of its 8,000 limit (`session-context`): every word T-365
+  adds there is paid for by a word it cuts.
 - **Public names, and no others:** `bgidle_judge` (progress.sh, T-355), `cmd_beat`, `cmd_watch`
   (progress.sh, T-356). Every other new function anywhere is `_`-prefixed (`_progress_*`, `_bgwatch_*`,
   `_cg_*`, `_dp_*`, `_hh_*`, `_ah_*`, `_pulse_*`, `_store_*`; python `_narrow_*`). `lib-census` gains no
@@ -199,7 +201,7 @@ single-spaced (fewer if it has fewer). Never recorded: a kit command (any of its
   on + busy → `kit/next` staged, no flip; vendored fixture with `auto_major: on` → unchanged vendored
   notice. Fixture pattern: `ops/tests/machine-update.cmd`.
 
-## § 6 Hooks (T-358 risk high — checkout-guard.sh, dispatch.sh · T-360 risk high — handover-hook.sh)
+## § 6 Hooks (T-364 risk high — checkout-guard.sh, dispatch.sh · T-360 risk high — handover-hook.sh)
 ### 6.1 The deny rule (checkout-guard `_cg_run`, AHEAD of gate 1; builtins only)
 Inputs from the payload: `tool_input.command`, `tool_input.run_in_background` (`true`),
 `tool_input.timeout` (ms), top-level `agent_id` (present ⇒ a subagent). The cwd's primary is the part
@@ -277,8 +279,8 @@ minutes; the conductor relays pulse --brief`. `since` stays 6.20.0.
   do; the two old strings are gone and the user rule stays. `selftest-install.sh`'s blanket-rule check
   becomes: `Bash(bash ops/polaris next:*)` present and `Bash(bash ops/polaris:*)` absent.
 
-## § 9 Words (T-362 — PROTOCOL.md, roles, kit/CLAUDE.md)
-- New `## SIGNS OF WORK` in `kit/ops/PROTOCOL.md` (api-kit heading row, T-362 W3 owner) and its name
+## § 9 Words (T-365 — PROTOCOL.md, roles, kit/CLAUDE.md)
+- New `## SIGNS OF WORK` in `kit/ops/PROTOCOL.md` (api-kit heading row, T-365 W3 owner) and its name
   in the router's section list (`kit/CLAUDE.md` "Sections:" line).
 - BUILDER, SOLO, INTEGRATOR: `beat` at least every 10 minutes of work and before any wait; anything
   that may exceed a minute runs under `watch` (or `bg run`), never `&`/background/a long timeout; a
@@ -290,12 +292,47 @@ minutes; the conductor relays pulse --brief`. `since` stays 6.20.0.
   (PROTOCOL § the pulse, CONDUCTOR step) become 10.
 - LONG COMMANDS facts: a foreground command at its timeout is MOVED to the background, not killed; a
   background subagent IS notified of its own background command; the deny rule (§ 6.1) is why `watch`.
+- Card T's words (§ 11.4): kit/CLAUDE.md STOP AND ASK — "Away (`presence` says `away`; auto mode alone
+  counts)"; Invariant 9 — "`risk: high` NEVER merges without the owner's approval: a recorded yes, the
+  approved plan while away, or — a card created during an armed run — the run's approval"; the
+  still-waits list stays (deleting pre-existing data, spending money, a force-push, a `risk: high` card
+  that predates the run). CONDUCTOR and SOLO say the same in their own steps.
 - `role CONDUCTOR` pages stay ≤ 28000 bytes each (doc-server pins the page count — re-pin it if it moves).
 
 ## § 10 Release (T-363)
 `kit/ops/VERSION` `version: 7.1.0`; `CHANGELOG.md` `## 7.1.0 — <date>` with measured claims only (a
 number in it was measured in this run, or it is not there). The joined-tree drill: every golden of this
 plan plus the census set, once, on the tree with every card landed.
+
+## § 11 Card T — a run in auto mode never stops for a yes (T-364's last two steps, risk high)
+Owner's words and assumptions: `plans/never-stall.md` "Added 2026-11-30". away.md v3, one-yes.md v2.
+### 11.1 Auto mode alone counts as away (`kit/ops/lib/presence.sh`)
+`_presence_state`: away ⇔ a valid `<sid>` AND `<sid>.mode` ∈ auto | bypassPermissions | dontAsk — the
+`.approved` file is no longer required. Why lines: approved → today's
+`the plan was approved and this session runs in <m> mode`; not approved →
+`this session runs in <m> mode — auto mode counts as away`. Every non-away answer is unchanged.
+### 11.2 The presence guard (`kit/ops/hooks/presence-guard.sh`, builtins only)
+- Its question refusal uses § 11.1's rule (auto mode alone refuses `AskUserQuestion`), same deny text.
+- **Arming at the first board mutation.** PreToolUse Bash/PowerShell, mode ∈ auto | bypassPermissions |
+  dontAsk, no `<sid>.approved` and no `<primary>/.polaris/run/<sid>.armed`, `<primary>/ops/board/` a
+  directory, and the command runs `ops/polaris` with verb `new`, `claim` or `begin` (after at most one
+  `cd <word> && `) → write `<sid>.approved` = one line `<epoch> auto` and arm exactly as `_pg_arm` does
+  (line 2 empty, `reentries 0`). The verdict of that call is unchanged (nothing printed). From then on
+  the Stop gate, keep-awake and the permission hook see an armed away run with no change of theirs.
+  `_presence_has` already skips line 1, so `new` binds the run's slugs exactly as after an approval.
+### 11.3 Run-created `risk: high` cards (`kit/ops/lib/builder.sh _handoff_away_yes`)
+Unchanged predicate (`plan_covers` is not edited). When `<sid>.approved` line 1 ends ` auto`, the
+recorded entries are `merge` ONLY — never a `need:<v>` — with reason `the run's approval (auto mode)`,
+and the line is `away: <ID> merges on the run's approval (auto mode, plan <slug>, risk: high, created
+during the run) — the close names it`. A card filed before the arming is not bound, so it still waits;
+so does every `needs:` (delete, schema, dependency). The `away-yes` event and finish's listing are as today.
+### 11.4 Words — T-365 (§ 9).
+### 11.5 Checks (T-364 owns): `presence-installed` (the "a session, no plan approved" case re-pins to
+away), `presence-guard` (auto-mode-without-approval cases re-pin; a new arming case: `new` in auto mode
+writes `.approved` `<epoch> auto` + the armed file, `ls` does not, `default` mode does not, an existing
+approval is never overwritten), `away-yes` (appended: a card filed after an auto-mode arming merges with
+the § 11.3 line and only a `merge` entry; one filed before does not; a `needs: delete` card does not),
+`plan-approval`, `plan-approval-gates`, `away-run` — every case not in auto-mode-without-approval byte-identical.
 
 ## Executable checks
 | check | owner | listed by |
@@ -304,16 +341,17 @@ plan plus the census set, once, on the tree with every card landed.
 | `ops/tests/bg-idle.{cmd,expected}` (new): hung (`cat <fifo>`, no writer) warned, killed, retried, exit 4 with the idle line · busy-silent (fake cpu rising) never killed across three windows · chatty never warned · beating (`<dir>/beat` touched) never warned · lost watchdog (kill the wpid) reaped with `reaped:` · cap: a chatty job with `--budget 4 --idle 2` → killed once, no retry, the cap line | T-355 | T-355, T-363 |
 | `bg-budget` re-pin (cap, heavy ≤ 900) · `startup-budget` · `awake-hook` (appended wtick case) | T-355 | T-355 |
 | `ops/tests/beat-watch.{cmd,expected}` (new) | T-356 | T-356, T-363 |
-| `readonly-allow` (appended `beat` / `watch` cases) | T-356 | T-356, T-358 |
+| `readonly-allow` (appended `beat` / `watch` cases) | T-356 | T-356, T-364 |
 | `ops/tests/store-update.{cmd,expected}` (new) | T-357 | T-357, T-363 |
-| `checkout-guard-denies` (appended deny cases) · `hook-dispatch` · `hook-budget` (beat case) | T-358 | T-358, T-363 |
+| `checkout-guard-denies` (appended deny cases) · `hook-dispatch` · `hook-budget` (beat case) | T-364 | T-364, T-363 |
 | `pulse-run` re-pin · `ops/tests/pulse-brief.{cmd,expected}` (new, ladder rungs 1-3) | T-359 | T-359, T-363 |
 | `handover-stop` (appended) · `stop-away` (10 min) | T-360 | T-360, T-363 |
 | `ops/tests/setup-narrow.{cmd,expected}` (new) | T-361 | T-361, T-363 |
-| `doc-server` · `doc-refs` · `session-context` · `output-style-installed` | T-362 | T-362 |
+| `doc-server` · `doc-refs` · `session-context` · `output-style-installed` | T-365 | T-365 |
 | `join-migrate` (appended) | T-359 | T-359, T-363 |
 
 ## Invariants
+- Card T: every presence verdict outside auto | bypassPermissions | dontAsk without an approval is byte-identical.
 - Only budgets and the idle rule kill; never by name, never across cwds; a deep check that fails never kills.
 - A CPU-busy silent job is never idle-killed.
 - Every existing hook verdict, bg verdict 0-4 line and golden byte-identical except the re-pins named above.

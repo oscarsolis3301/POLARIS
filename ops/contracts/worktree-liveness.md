@@ -391,4 +391,4 @@ only the taking frame releases, and Guard 1 / Guard 2 above are unchanged. Befor
 The beat file is unchanged; its writers grow: checkout-guard touches it on EVERY Bash/PowerShell call in
 a worktree (the touch moves ahead of gate 1), the dispatcher on every tool call, and `polaris beat <ID>`.
 `polaris beat` also writes `.polaris/run/beat/<ID>` (`<epoch>	<text>`), read by `pulse --brief`.
-Full spec: `ops/contracts/never-stall.md` §§ 1, 4.1, 6.2 (T-356, T-358).
+Full spec: `ops/contracts/never-stall.md` §§ 1, 4.1, 6.2 (T-356, T-364).

@@ -177,3 +177,10 @@ the stall away.md exists to end; a live test of the published 6.16.0 showed exac
   is unchanged (it still tells a human to add the line: a hand approval is never a surprise edit).
 - Checks: `plan-approval` pins the gained line and the entry where it pinned the skip; `away-yes`
   gains the high-risk task with no `approved:` line that merges while the owner is away.
+
+## v2 — a risk: high card created during an armed run merges on the run's approval (2026-11-30, plan never-stall, 7.1.0)
+`plan_covers` is unchanged. A card filed after the run was armed is bound to its approval (away.md § 4,
+v3), so its handoff records `merge` and it self-lands once green, printing an `away:` line `finish`
+lists. Under an auto-mode arming (`<epoch> auto`) only `merge` is recorded — never `need:<v>` — so
+deleting data, schema and dependency still wait, as do cards that predate the run, spending money and
+force-pushes (role rules). Full spec: `ops/contracts/never-stall.md` § 11.3 (T-364).

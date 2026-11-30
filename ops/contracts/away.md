@@ -224,3 +224,10 @@ installs the kit INTO its fixture and runs the fixture's own `ops/polaris` (wrap
 armed and away, PermissionRequest denies with the away line and the `defer` command (never allows);
 PermissionDenied appends `.polaris/run/denied.tsv`. `reentry: desktop` lets a prompt starting
 `POLARIS re-entry:` inherit the approval. Full spec: `ops/contracts/walk-away.md` § 1, § 4 (T-319).
+
+## v3 — auto mode alone is away; the first board mutation arms the run (2026-11-30, plan never-stall, 7.1.0)
+Owner, 2026-11-30: "They are in auto mode, why do i keep having to say yes to specific tasks?" `presence`
+says away whenever the session's mode is auto | bypassPermissions | dontAsk — no plan approval needed. In
+such a session with no approval, the presence guard arms the run at the first `ops/polaris new|claim|begin`
+(`<sid>.approved` = `<epoch> auto` + the armed file), so every away mechanism (Stop gate, keep-awake,
+permission hook, § 4's plan yes) applies. Full spec: `ops/contracts/never-stall.md` § 11 (T-364, risk high).
