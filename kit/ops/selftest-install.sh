@@ -457,8 +457,11 @@ for ev in ("SessionStart", "UserPromptSubmit", "Stop", "SessionEnd"):
         sys.exit("%s: %d keep-awake entries, want 1" % (ev, n))
 if not any("MY_OWN_HOOK" in c for e in hooks["PreToolUse"] for c in cmds(e)):
     sys.exit("the human's own hook was lost")
-if "Bash(bash ops/polaris:*)" not in d.get("permissions", {}).get("allow", []):
+allow = d.get("permissions", {}).get("allow", [])
+if "Bash(bash ops/polaris next:*)" not in allow:
     sys.exit("the --claude-skill half of --setup did not run (no permission rules)")
+if "Bash(bash ops/polaris:*)" in allow:
+    sys.exit("the blanket Bash(bash ops/polaris:*) rule is back (never-stall.md § 8)")
 PYEOF
   cp "$C/settings.json" "$WORK/setup.after1"
   ( cd "$C" && find . -type f | sort | xargs cksum ) > "$WORK/setup.tree1"
