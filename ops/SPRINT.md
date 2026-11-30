@@ -1,3 +1,29 @@
+# SPRINT 31 — Never stall (7.1.0)          capacity: 60   dates: 2026-11-30–
+
+Owner ask of 2026-11-30 (plans/never-stall.md, approved; card T added mid-planning): nothing ever sits
+stalled — a job or script with no sign of work for 10 minutes is warned at 5, killed, retried once and
+parked while the run goes on, and real work (output, CPU, child processes, file changes, beats) is never
+killed; agents and builders show signs of work; a progress line every 10 minutes for any run with lanes
+out; majors apply themselves on this machine (`auto_major`); `--setup` stops pre-approving every
+`bash ops/polaris` command; a run in auto mode never stops for a yes. Plan `never-stall`, contract
+never-stall v1 (+ bg-jobs v4 · walk-away v3 addendum · hook-dispatch v2 · auto-update v7 · keep-awake
+v3 · worktree-liveness v3 · shared-kit § 15 · module-layout v13 · away v3 · one-yes v2).
+speed: projected about 2.2 h (target 60 min), about 3.1 h with release checks — over target after one
+re-cut, so it runs as ONE release.
+
+9 tasks / 52 pts, FOUR waves. W1 (19): T-355 (the watchdog, 13-pt chain, W1 owner of kit/ops/polaris,
+KEYS, core.sh, api-kit) · T-360 (Stop safety net + pulse hint 10 min, high) · T-361 (narrow --setup
+rules, high). W2 (18): T-356 (beat, watch, long.tsv) · T-357 (auto_major, W2 api-kit + KEYS) · T-364
+(deny rule + every-tool beat + card T: auto mode is away, run-created high cards merge on the run's
+approval — high, 10-pt chain). W3 (13): T-359 (pulse for any run, --brief, stall ladder + migrate from
+an older major, 7-pt chain) · T-365 (role/PROTOCOL/router words, W3 api-kit). W4: T-363 (7.1.0,
+changelog, joined-tree drill). One SURFACES-mapped card per wave (pat_overlap glob rule). T-358 and
+T-362 retired into T-364 and T-365 when card T joined.
+
+## Burndown
+| date | done pts | remaining |
+|---|---|---|
+
 # SPRINT 30 — One kit for the whole machine (6.22.0 + 7.0.0)          capacity: 110   dates: 2026-11-24–
 
 Owner ask of 2026-11-24 (plans/one-kit.md, approved): one POLARIS installation for ALL projects on
