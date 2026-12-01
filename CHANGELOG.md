@@ -49,6 +49,16 @@ contract `ops/contracts/never-stall.md`.
 - **`auto_major: on|off` (T-357).** A machine key: `on` lets the machine kit move to a new major by itself.
 - **Narrower permissions (T-361, T-366).** `--setup` and per-project installs pre-approve POLARIS verb
   by verb instead of `bash ops/polaris:*`. `reap` is not pre-approved by `--setup` — the owner decides that (T-383).
+- **One yes covers the release (T-385, T-387, T-388).** A step that ships the work (deploy, publish,
+  content) is recorded with `step add <slug> --kind prod|publish|content`. A plan that lists them under
+  "Release steps this run will take" is approved with the plan: `approve --plan` approves its steps, and
+  `finish` runs them in order after the suite and the push; `finish --no-steps` skips them. Auto mode
+  alone approves none. Still the owner in person: a sign-in or one-time code, spending money, deleting
+  data that predates the run, a force-push. Claude Code's own safety check can still refuse a production
+  command.
+- **A wait is told once (T-386).** A waiting question is recorded (`defer --ask`), the owner is told
+  once, the pulse says `parked`, and the check-in deletes itself. Your one new habit: approve a plan
+  whose "Release steps this run will take" section lists the steps.
 - **Role and PROTOCOL text (T-365, T-382).** A `SIGNS OF WORK` section: beat every 10 minutes and
   before any wait, long commands under `watch` or `bg run`, heartbeat lines in scripts, park on a hung
   job.
