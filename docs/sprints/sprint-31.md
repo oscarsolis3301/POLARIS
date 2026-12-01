@@ -33,7 +33,7 @@ pinned there. This is the W1 owner of kit/ops/polaris, KEYS.tsv, core.sh, bg.sh 
 - [ ] api-kit: rows for bgidle_judge and the three keys only
 
 ## T-356 — "Signs of work on demand - polaris beat records what a lane is doing, polaris watch runs a long command under the watchdog and collects it, and commands that ran long are remembered"
-points 5 · risk normal · landed e5a67bca (2026-11-30) · claimed 2026-11-30
+points 5 · risk normal · landed e5a67bca (2026-11-30) · claimed 2026-11-30 → done 2026-11-30
 files touched: kit/ops/hooks/readonly-allow.sh, kit/ops/lib/bg.sh, kit/ops/lib/progress.sh, kit/ops/polaris, ops/tests/beat-watch.cmd, ops/tests/beat-watch.expected, ops/tests/readonly-allow.cmd, ops/tests/readonly-allow.expected, ops/tests/startup-budget.cmd, ops/tests/startup-budget.expected
 
 ### Why
@@ -173,8 +173,24 @@ background `sleep 600` → red "left 1 process(es) behind" and the sleep is gone
 green. Every existing golden's verdict unchanged. Private `_check_*` helpers only (api-kit unchanged).
 - assumed: floor 300 s / cap 1800 s (conductor 2026-11-30): this machine's CLI start is ~15 s and hook-dispatch alone is 910 s; T-370 lowers it
 
+## T-369 — polaris reap stops only what POLARIS started - jobs, goldens and lanes by their markers, never by name
+points 3 · risk normal · landed 7c6049f0 (2026-11-30) · claimed 2026-11-30
+files touched: kit/ops/lib/bgwatch.sh, kit/ops/polaris, ops/tests/bg-budget.cmd, ops/tests/bg-budget.expected, ops/tests/reap.cmd, ops/tests/reap.expected
+
+### Why
+ops/contracts/never-stall.md § 12.3, WITHOUT the pre-approval part (the owner decides that separately; this
+card changes no permission list). On 2026-11-30 ~26 of this run's own leaked processes sat for hours slowing
+every check because nothing could tell they were POLARIS's. Add `bash ops/polaris reap [--dry-run]` that
+stops ONLY what POLARIS started and marked: bg jobs (job dir pid/wpid with no rc), goldens (T-368's
+POLARIS_GOLDEN_TAG), and this repo's dead lanes (`.polaris/wt/<ID>` processes whose card is not active).
+Whole tree via `_bgwatch_kill`, never by name, one reason line each, appended to `.polaris/bg/reaped.tsv`;
+`--dry-run` lists only. Golden `reap`: a marked leaked job and a marked golden leftover are stopped with
+reasons; an unmarked decoy process is untouched; `--dry-run` stops nothing. If `reap` needs a top-level verb
+in kit/ops/polaris (dispatch + help), return NEEDS PATH for kit/ops/polaris — another card may own it.
+- grant: kit/ops/polaris — reap needs a top-level verb: dispatch, loader and help line (builder NEEDS PATH)
+
 ## T-370 — The full golden suite finishes in 15 minutes on the owner's machine - split the slowest goldens, pick the parallelism that is actually fastest
-points 5 · risk normal · landed ff7dd242 (2026-11-30) · claimed 2026-11-30
+points 5 · risk normal · landed ff7dd242 (2026-11-30) · claimed 2026-11-30 → done 2026-11-30
 files touched: ops/tests/hook-dispatch.cmd
 
 ### Why
@@ -238,6 +254,37 @@ kit/ops/lib/bgwatch.sh. Prove bg-budget green 3 times in a row through the runne
 - cause: section d killed the rp watchdog with a bare kill, orphaning its poll's sleep 5 (ppid 1, tagged) and finished jobs' watchdogs (orphans) exit only on their next 5 s poll — either can outlive the runner's 1 s grace on a loaded machine. Fix: drill stops the watchdog whole via _bgwatch_kill (fixture-env marker) and, on EXIT, waits <=30 s for every wpid/pid tree it started; check.sh unchanged
 - also: section d backdates start 91 s (was 100) — a reap slower than 5 s after the backdate read the live watchdog as overdue (seen once: 'reap with a live watchdog: 1'); now 14 s slack, output identical. Proof: bg-budget green 4x through the runner + check-runner green
 
+## T-375 — Parallel by default - a card starts as soon as what it needs has landed, and independent cards build side by side
+points 8 · risk normal · landed c3f1fbac (2026-11-30) · claimed 2026-11-30
+files touched: kit/ops/KEYS.tsv, kit/ops/PROTOCOL.md, kit/ops/lib/admin.sh, kit/ops/lib/core.sh, kit/ops/lib/drift.sh, kit/ops/lib/handover.sh, kit/ops/lib/route.sh, ops/tests/api-kit.expected, ops/tests/cfg-layers.expected, ops/tests/heal-design.expected, ops/tests/heal-model-line.cmd, ops/tests/heal-model-line.expected, ops/tests/parallel-gate.cmd, ops/tests/parallel-gate.expected, ops/tests/request-scope.cmd, ops/tests/request-scope.expected, ops/tests/triage-lane.cmd, ops/tests/triage-pace.cmd, ops/tests/triage-pace.expected
+
+### Why
+ops/contracts/never-stall.md § 13.1. On 2026-11-30 the 7.1.0 run built 8 cards in 12 hours: no card
+could start while the cards it needed were landed but not yet sealed (handover.sh promote's ready gate,
+~:165-182), so building stopped through every 60-90 min seal; and the kit's text told agents one context
+beats three ("twenty-five subagents in a day is a failure", PROTOCOL.md § TOKEN DISCIPLINE; the heal block,
+admin.sh ~:1446-1458), while `polaris speed` measures 5 parallel lanes as the most cards per hour here.
+Change three things, one commit per step:
+(1) the ready gate counts a dependency that is in review/ AND whose `[<ID>]` commit is on the open
+integrate/<date> wave as satisfied, and `_wave_cut` (core.sh ~:745) cuts such a card from the wave tip;
+(2) a new key `pace: fast|thrifty` (default fast, machine preference + CONVENTIONS, listed in core.sh's key
+list ~:33 and KEYS.tsv): under fast, `triage` (route.sh ~:108-135) answers `full` for 2+ claimable tasks with
+pairwise disjoint files_owned and no depends_on between them, with the note from § 13.1; thrifty = today;
+(3) PROTOCOL.md's mission and the heal block name two costs, the owner's time and tokens; drop the
+"twenty-five subagents" sentence; heal swaps the old "Prefer ONE context over three" bullet only when it is
+byte-identical to what an older heal wrote.
+Out of scope: kit/ops/roles/CONDUCTOR.md (T-365 rewrites role text after this lands; one line in Notes on
+what it must say). If a step needs another file (e.g. workspace.sh for the cut), return NEEDS PATH with one
+line why, in your first minutes. Existing goldens other than the ones owned stay byte-identical.
+- grant: kit/ops/lib/drift.sh — § 13.1 ready gate: drift's READY GATE check must accept a dependency landed on the open wave (builder NEEDS PATH)
+- grant: ops/tests/cfg-layers.expected — § 13.1 pace key / heal text move this golden (builder NEEDS PATH)
+- grant: ops/tests/request-scope.cmd — § 13.1 pace key / heal text move this golden (builder NEEDS PATH)
+- grant: ops/tests/request-scope.expected — § 13.1 pace key / heal text move this golden (builder NEEDS PATH)
+- grant: ops/tests/heal-design.expected — § 13.1 pace key / heal text move this golden (builder NEEDS PATH)
+- grant: ops/tests/heal-model-line.cmd — § 13.1 pace key / heal text move this golden (builder NEEDS PATH)
+- grant: ops/tests/heal-model-line.expected — § 13.1 pace key / heal text move this golden (builder NEEDS PATH)
+- for T-365: CONDUCTOR.md should say triage 'full' under pace: fast means one builder per independent ready card at once, and a card may start once its dependencies landed on the open wave (no wait for the seal)
+
 ## T-377 — perm-tools and install-update print their middle dots as UTF-8 whatever Python's default encoding
 points 1 · risk normal · landed f60884b7 (2026-11-30) · claimed 2026-11-30 → done 2026-11-30
 files touched: ops/tests/install-update.cmd, ops/tests/perm-tools.cmd
@@ -252,7 +299,7 @@ byte-identical.
 - amend: deps -T-366 — fix card for T-366's post-merge verify: it must land before T-366 can be done
 
 ## T-378 — The golden runner waits up to 10 s for a finished golden's last processes to exit before calling them a leak
-points 2 · risk normal · landed 8cc4c1c4 (2026-11-30) · claimed 2026-11-30
+points 2 · risk normal · landed 8cc4c1c4 (2026-11-30) · claimed 2026-11-30 → done 2026-11-30
 files touched: kit/ops/lib/check.sh, ops/tests/check-runner.cmd, ops/tests/check-runner.expected
 
 ### Why
@@ -269,3 +316,22 @@ which exits after ~3 s is GREEN; one that leaves a process alive for 60 s is sti
 behind". Prove bg-idle, bg-lifecycle and bg-budget green 3 times in a row through the runner, in one
 background job, and record it with `note`.
 - proof: bg-idle, bg-lifecycle, bg-budget green 3x in a row through the runner (POLARIS_CHECK_JOBS=3, job proof2-T-378); check-runner green with d-slow (sleep 3 left behind → green). An earlier job's round 1 had bg-idle red on one extra 'no sign of work' warn line (watchdog timing under load, not a leak) — no 'left N process(es)' in any round
+
+## T-379 — bg-idle's warn-and-kill drill reads the same on a loaded machine - no extra "no sign of work" line
+points 2 · risk normal · landed 7f914faa (2026-11-30) · claimed 2026-11-30
+files touched: ops/tests/bg-idle.cmd, ops/tests/bg-idle.expected
+
+### Why
+2026-11-30: bg-idle went red twice under load with ONE extra line —
+`bg: no sign of work for 1s (flat: log cpu kids files beat) — killed at 2s unless it moves` — first in
+T-371's handoff, then in T-378's proof run (round 1; rounds 2-3 green). The drill uses 1 s / 2 s warn/kill
+thresholds, so on a slow Windows PC the watchdog sometimes gets one more tick in and prints the warning one
+extra time. Make the drill deterministic without changing what it proves (warn, kill, retry, set aside; a
+busy job never killed): e.g. collapse repeated identical warning lines before printing, assert "warned at
+least once" rather than an exact count, or drive the watchdog with the progress module's existing clock /
+idle seams if it has them (read progress.sh/bgwatch.sh first; if a seam is needed there, return NEEDS PATH).
+Prove bg-idle green 5 times in a row through the runner with POLARIS_CHECK_JOBS=6 (load), in one background
+job, and record it with `note`.
+- bg-idle § a prints each distinct watchdog line once (awk first-seen): the warn count varies with load (a deep check seeing native CPU opens a new idle stretch; hung lines quote the log tail); retry stays pinned by attempt: 2 and '2 attempts'
+- second flake found: plain kill of a watchdog (f, h) orphaned its poll 'sleep 5', which the T-378 leak check counted under load; lose_watchdog now kills the watchdog's own children too (job tree untouched)
+- proof: POLARIS_CHECK_JOBS=6 check --only bg-idle, 5 rounds in one bg job (bgidle5c-T379): 5/5 green, 4m
