@@ -1720,3 +1720,4 @@
 {"ts":1796083362,"ev":"all-review","id":"T-368","who":"oscar@Dino","note":"last lane landed — board is all review"}
 {"ts":1796083818,"ev":"wave-red","id":"T-355","who":"oscar@Dino","note":"bash kit/ops/polaris check --only awake-hook"}
 {"ts":1796083942,"ev":"new","id":"T-371","who":"oscar@Dino","note":"backlog","pts":2}
+{"ts":1796083987,"ev":"new","id":"T-372","who":"oscar@Dino","note":"backlog","pts":3}
