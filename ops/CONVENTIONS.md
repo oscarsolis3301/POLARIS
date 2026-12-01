@@ -26,6 +26,7 @@ stale_hours: 1              # sweep warns on active locks older than this — bu
 # a time, the stricter test. tools/proof.sh finds or starts the CI run for HEAD, runs every golden here
 # 12 at a time meanwhile, and is green only when both are. No CI in reach -> it runs the self-test here.
 test: bash tools/proof.sh
+wave_check: off               # owner-approved plan 2026-11-30: the whole suite ran 50-90 min at every seal on this PC and blocked all building; each card runs its own verify, finish runs the whole suite once. Revisit when T-370 brings it under 10 min
 test_fast: bash kit/ops/polaris doctor --fast
 # ^ TWO tiers, and the split is the whole point ("check what changed often, prove everything once",
 # ops/contracts/verification-tiering.md). MEASURED 2026-09-08 on this machine (Windows/Git Bash):
