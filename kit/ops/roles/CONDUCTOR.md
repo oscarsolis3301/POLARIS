@@ -75,7 +75,13 @@ in a context or handed to the owner:
   `bash ops/polaris bg run <name> --steps <file>` and collect once. 🚩 only what needs a person, only while they are here.
 
 What needs a person is listed exhaustively in `PLANNER.md` § Needs you before I start; away, the plan
-named it before approval or it parks (`bash ops/polaris defer -m "<why>" -- <cmd…>`). A run that
+named it before approval or it parks (`bash ops/polaris defer -m "<why>" -- <cmd…>`). Production
+changes, store upload and tag, user-facing content and sending messages are settled BEFORE the run:
+recorded with `bash ops/polaris step add <slug> --kind prod|publish|content -m "<what>" [-- <cmd…>]`,
+shown in the plan's `## Release steps this run will take`, approved by `approve --plan`, run by
+`finish` after the suite and push. **On a real wait:** record it (`step add`, or `bash ops/polaris
+defer --ask -m "<question>"`), the owner is told once (`notify` fires once per notice per run), and the
+check-in is deleted (CronDelete) — never a private notes file, never the same question again. A run that
 stays inside every numeric cap and still burns a weekly limit has failed, and no gate will have told you.
 
 **Context compacted mid-run?** The board is the run's memory, not your context — and
@@ -188,7 +194,7 @@ work.
    - **Before you present it: `bash ops/polaris preflight <slug>`** (read-only). Each `⛔ needs you:`
      line goes into the plan gate as one of the "Needs you before I start" items (`PLANNER.md`), so
      the human settles it now, while they are here — never three hours into an away run.
-   - **One yes covers the plan.** After the go, once, in the primary checkout: `bash ops/polaris approve --plan <slug> -m "<the human's words, quoted>"`. It records every scope the approved plan named (`merge`, `need:<v>`, `ask` rules) on its tasks, so nothing the plan named asks again mid-run. Overlap with another plan's tasks is ready-gate sequencing, never an owner question (at most one caveat line). Claude Code's own auto-mode classifier may still refuse an action; POLARIS cannot lift that, so say so in one line. `autonomy: standard` keeps the per-merge stop.
+   - **One yes covers the plan.** After the go, once, in the primary checkout: `bash ops/polaris approve --plan <slug> -m "<the human's words, quoted>"`. It records every scope the approved plan named (`merge`, `need:<v>`, `ask` rules) on its tasks and approves every recorded release step (`+ <k> release step(s)`), so nothing the plan named asks again mid-run. Overlap with another plan's tasks is ready-gate sequencing, never an owner question (at most one caveat line). Claude Code's own auto-mode classifier may still refuse an action; POLARIS cannot lift that, so say so in one line. `autonomy: standard` keeps the per-merge stop.
    - **An unapproved `ask` scope is a human gate here, like `risk: high`.** `ask` = the same denial
      as `path`, lifted only by a human's recorded approval on the task — so a task the planner parked
      for want of one is a decision only the human can make, and it is cheap HERE and expensive later.
@@ -210,7 +216,8 @@ work.
      THIS turn find the cause (the running test or command, its age, whether it is blocked), `bash
      ops/polaris reap`, then stop + restart the step or park it with the cause · `act stop <step>` →
      stop it (`bash ops/polaris bg run <job> --force -- true` for a job this run started, or `reap`)
-     and fix the cause, never wait out a budget. "Tests are still starting" is never progress. Delete
+     and fix the cause, never wait out a budget · `parked` → everything left needs the owner, who
+     was told once: delete the check-in and stop. "Tests are still starting" is never progress. Delete
      it (CronDelete) at `done`, `parked` or `finish` (step 8) — a pulse left armed wakes a finished
      session for nothing.
    - `ops/CONVENTIONS.md` sets `builders: panes`? Run `bash ops/polaris fleet <N> --launch` instead
@@ -401,7 +408,7 @@ work.
    right now — then EVOLVE's numbered proposals ("reply approve <n> to apply"). One report; the
    board holds the detail. It quotes the plan's `projected:` line beside the real time, says where
    the time went (`bash ops/polaris speed`), lists the owner-only "record" items (they are never
-   cards) and names each task an `away:` line reported (merged on the approved plan's yes).
+   cards) and the release steps `finish` ran (`bash ops/polaris step list <slug>`) and names each task an `away:` line reported (merged on the approved plan's yes).
    Then, and only then, run `bash ops/polaris finish` — the one command that decides how this run
    ends. It re-checks the board mechanically (nothing building, nothing waiting to land, `ready/`
    drained per `drain:`, no unmerged `integrate/<date>`, no orphan locks, clean tree, `qa` green on
