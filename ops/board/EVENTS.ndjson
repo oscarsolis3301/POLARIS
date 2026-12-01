@@ -1806,3 +1806,4 @@
 {"ts":1796108137,"ev":"grant","id":"T-375","who":"oscar@Dino","note":"ops/tests/cfg-layers.expected"}
 {"ts":1796108141,"ev":"grant","id":"T-375","who":"oscar@Dino","note":"ops/tests/request-scope.cmd"}
 {"ts":1796108145,"ev":"grant","id":"T-375","who":"oscar@Dino","note":"ops/tests/request-scope.expected"}
+{"ts":1796108149,"ev":"grant","id":"T-375","who":"oscar@Dino","note":"ops/tests/heal-design.expected"}
