@@ -224,3 +224,19 @@ git -C "$V" ls-tree -r "$B" > "$F/t0"; git -C "$V" ls-files -s | awk '{print $1,
 awk '{print $1, $3}' "$F/t0" | cmp -s - "$F/i1" && echo '   index: every mode and blob as before'
 [ -z "$(git -C "$V" status --porcelain)" ] && echo '   tree: clean'
 git -C "$V" diff --quiet "$B" -- && echo '   every tracked file on disk: the <before> bytes' || echo '   tracked files on disk: DIFFER from <before>'
+
+echo '== migrate from an older kit: kit-seen names the old version, the next status catches up once =='
+V2="$F/vend-old"; mkrepo "$V2"
+bash "$W/kit/ops/install.sh" --quiet "$V2" > "$F/inst" 2>&1; echo "   install rc=$?"
+printf 'base: main\n' > "$V2/ops/CONVENTIONS.md"
+sed -i.bak 's/^version: .*/version: 6.20.0/' "$V2/ops/VERSION"; rm -f "$V2/ops/VERSION.bak"
+( cd "$V2" && git add -A && git commit -qm vendored-old ) >/dev/null 2>&1
+( cd "$V2" && bash ops/polaris migrate ) > "$F/out" 2>&1; echo "   rc=$?"
+mask < "$F/out" | sed 's/^/   /'
+echo "   kit-seen: $(mask < "$V2/.polaris/kit-seen")"
+rm -f "$V2/.polaris/install.log"
+( cd "$V2" && bash ops/polaris status ) > /dev/null 2>&1; echo "   status rc=$?"
+echo "   lazy upgrade ran: $([ -f "$V2/.polaris/install.log" ] && echo yes || echo no) · kit-seen: $(mask < "$V2/.polaris/kit-seen")"
+rm -f "$V2/.polaris/install.log"
+( cd "$V2" && bash ops/polaris status ) > /dev/null 2>&1; echo "   status again rc=$?"
+echo "   lazy upgrade ran again: $([ -f "$V2/.polaris/install.log" ] && echo yes || echo no)"

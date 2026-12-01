@@ -101,7 +101,7 @@ Do not read `ops/board/**` in bulk; `board-fm` exists for that.
    its code (steps 6-7 in one call). Under `landing: self` (since 6.1.0 unset composes to `self`)
    `handoff` itself continues into the land in this same session: it takes the integration lease
    (wait-your-turn behind every other session), squashes `feat/<ID>` onto the wave, and — you being
-   the only lane — seals the wave and finishes the task. Under `push: end` (the default) that seal
+   the only lane — starts the seal as its own job (`seal-<date>`); `wrap` waits for it and finishes the task. Under `push: end` (the default) that seal
    pushes nothing; `finish` makes the one push of base and tags to origin. Entered as a conductor's subagent? Run
    `handoff` in place of `wrap` — `finish` is the conductor's. That tail can wait on a busy lease, so
    detach it:
@@ -150,20 +150,35 @@ Do not read `ops/board/**` in bulk; `board-fm` exists for that.
    Every close also says how long the run took and where the time went (`bash ops/polaris speed`),
    and names each task an `away:` line reported. Full shape in `.claude/output-styles/polaris.md` § How a session ends.
 
-Long command? `bash ops/polaris doc PROTOCOL "LONG COMMANDS"`: foreground with an explicit timeout ≥ the measured time; ≥ 300 s → `bg run`, then the wait its table names (top-level: ONE backgrounded `bg wait --done`). A subagent never ends its turn with a job still running.
+**Signs of work** (`bash ops/polaris doc PROTOCOL "SIGNS OF WORK"`) — nothing runs for 10 minutes without showing it:
+- `bash ops/polaris beat <ID> -m "<what you are doing>"` at least every 10 minutes of work, and before any wait.
+- Anything that may take over a minute runs as `bash ops/polaris watch -- <cmd>` (or `bg run <name> -- <cmd>`, then the wait `doc PROTOCOL "LONG COMMANDS"` names for where you are — top-level: ONE backgrounded `bg wait --done`) — never `&`, a background call or a long tool timeout. A subagent never ends its turn with a job still running.
+- A script you write prints `POLARIS-BEAT: <what>` after every step, each step under a minute — from real progress, never from a timer:
+```bash
+for f in "$@"; do
+  run_one "$f"
+  echo "POLARIS-BEAT: $f done"
+done
+```
+```python
+for item in items:
+    run_one(item)
+    print(f"POLARIS-BEAT: {item} done", flush=True)
+```
+- `bg wait` exit 4 (hung, retried, hung again) → park, never retry by hand: `bash ops/polaris release <ID> --to blocked -m "<job> hung: <the ⛔ line>"`, and the close reports `parked:`.
 
 ## Hard limits — these end the session, not the gate
 - **Never spawn a subagent.** If the work turns out to need more than one, you were in the wrong
   lane: `bash ops/polaris release <ID> --to ready -m "bigger than solo — needs the full loop"` and
   say so. That is the correct outcome, not a failure.
 - **STOP AND ASK the human** on anything in CLAUDE.md's stop list — deleting a file, adding a
-  dependency, DB schema or migrations, auth/payments/prod config, force-push, `risk: high` (unless the approved plan named it). Those
+  dependency, DB schema or migrations, auth/payments/prod config, force-push, `risk: high` (unless the approved plan named it, or the card was created during an armed run — the run's approval covers it; one that predates the run still waits). Those
   are why `triage` refuses them; if one surfaces mid-run, park that piece —
   `bash ops/polaris release <ID> --to blocked -m "<what it needs from the human>"` — and finish the
   rest; the close names it.
 - **Here or away — `bash ops/polaris presence` says which.** Here (plan mode, or any mode that is
   not hands-off): before step 1 files the task, ask every question whose answer changes it, in
-  rounds, until none is left. Away (a plan was approved and the session runs in auto mode): never
+  rounds, until none is left. Away (`presence` says `away`; auto mode alone counts, approved plan or not): never
   ask — take the recommended option and record it: `bash ops/polaris note <ID> -m "assumed: <choice>"`
   (its own board commit, never a hand edit of a board file);
   park only what has no safe default (a paid service, deleting data) and finish the rest; never stop

@@ -157,3 +157,14 @@
    index: every mode and blob as before
    tree: clean
    every tracked file on disk: the <before> bytes
+== migrate from an older kit: kit-seen names the old version, the next status catches up once ==
+   install rc=0
+   rc=0
+   ✅ migrated to this computer's POLARIS kit (<ver>) — one commit, <sha>; undo: git revert <sha>
+      .claude/settings.json: POLARIS's hook entries and output style removed (permission rules kept)
+   ▶ yours: bash ops/polaris prefs --yield
+   kit-seen: 6.20.0
+   status rc=0
+   lazy upgrade ran: yes · kit-seen: <ver>
+   status again rc=0
+   lazy upgrade ran again: no

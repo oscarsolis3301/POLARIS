@@ -53,7 +53,22 @@ builder_questions in ops/CONVENTIONS.md defaults to default-safe since 6.0 (buil
 ## 4. Test
 Write tests covering EVERY acceptance checkbox — tests for what THIS change touches, never a new suite of your own. Then run the commands from `ops/CONVENTIONS.md`: **`test_fast:` when it is set** — plus `lint:` and `typecheck:`; when either is long (a minute or more), run it detached — `bash ops/polaris bg run lint` / `bash ops/polaris bg run typecheck` — and collect it in-turn the way `bash ops/polaris doc PROTOCOL "LONG COMMANDS"` names for a builder subagent, never as a raw foreground command. All green or you stay in `active/`. **When `test_fast:` is unset there is NO fallback to `test:`.** The full `test:` is the WAVE gate and is paid ONCE — at the wave gate, in the Integrator's `qa`, at `finish`, and in CI — and `finish` skips it outright when `.polaris/suite-stamp` already names HEAD (an express land writes that stamp since 6.3.0). Running the full suite per handoff is how a one-line change came to pay it twice, and a suite past the harness's tool timeout is moved to the background, where a subagent never collects it — so it gets re-run, which is worse than useless. So: the card's own checks per card (its `verify:` list and the fast tier), never the whole suite; full suite once per wave — you are not skipping a gate. Heavy jobs take turns on this machine (`heavy_slots:`, default 1): a `heavy: waiting for …` note is that queue, not a hang. (Working on POLARIS itself? Its own seconds-long check is `bash ops/polaris doctor --fast`.)
 
-Long command? `bash ops/polaris doc PROTOCOL "LONG COMMANDS"`: foreground with an explicit timeout ≥ the measured time; past the 600s cap → `bg run` + chunked `bg wait`. A subagent never ends its turn with a job still running.
+**Signs of work** (`bash ops/polaris doc PROTOCOL "SIGNS OF WORK"`) — a lane that shows nothing for 10 minutes is treated as hung:
+- `bash ops/polaris beat <ID> -m "<what you are doing>"` at least every 10 minutes of work, and before any wait.
+- Anything that may take over a minute runs as `bash ops/polaris watch -- <cmd>` (or `bg run <name> -- <cmd>` + chunked `bg wait <name> --max 120`) — never `&`, a background call or a long tool timeout; the guard refuses those. A subagent never ends its turn with a job still running.
+- A script you write prints `POLARIS-BEAT: <what>` after every step, each step under a minute — from real progress, never from a timer (a timer beats for a hung step too):
+```bash
+for f in "$@"; do
+  run_one "$f"
+  echo "POLARIS-BEAT: $f done"
+done
+```
+```python
+for item in items:
+    run_one(item)
+    print(f"POLARIS-BEAT: {item} done", flush=True)
+```
+- `bg wait` exit 4 = the job hung or ran past its budget, was retried, and failed the same way. Park it, never retry by hand: `bash ops/polaris release <ID> --to blocked -m "<job> hung: <the ⛔ line>"`, then report `parked: <ID> — <the ⛔ line>`.
 
 **4b. See your work — before AND after.** If `pack` printed a SEE YOUR WORK section and your diff touches a `visual:` path: run the printed `shot:` line BEFORE you edit and again after, both into the `shotdir` `pack` named, then READ both — `read: ops/DESIGN.md` is the bar this screen must clear. The capture lock queues you; never fight it, never build your own capture tool, never force opacity to fake a paint — a blank image, or one nobody opened, proves nothing. Hand off with `--saw "<what the after shot shows, and how it measures against the bar — PASS / WEAK / FAIL>"`; a brand-new screen with nothing to photograph first adds `--no-before "<why>"`. `handoff` refuses without two non-empty captures newer than your branch base, and without `--saw`.
 
@@ -62,9 +77,9 @@ Long command? `bash ops/polaris doc PROTOCOL "LONG COMMANDS"`: foreground with a
 ## 5. Prove and hand off
 ```bash
 bash ops/polaris bg run ship-<ID> -- bash ops/polaris handoff --saw "<the after shot vs the bar>"   # gate + landing tail, detached; --saw only when pack asked for captures
-bash ops/polaris bg wait ship-<ID> --max 120                   # collect in chunks: rc 0 green · 1 red · 2 still running → wait again · 3 unknown
+bash ops/polaris bg wait ship-<ID> --max 120                   # collect in chunks: rc 0 green · 1 red · 2 still running → wait again · 3 unknown · 4 hung → park
 ```
-`handoff` is still the all-or-nothing gate and runs `verify` itself, so there is no separate verify step: it refuses dirty trees, re-proves ownership, re-runs `verify:`, pushes `feat/<ID>` only under `publish: direct` with `push: wave` (`push: end`, the default, keeps it local — code reaches origin once, at `finish`; `publish: pr` keeps it local; seal pushes only `integrate/<date>`) and moves the task to `review/`. Since 6.1.0 it then keeps going by default — `landing: self` (unset composes to `self`): the same command takes the integration lease (wait-your-turn behind every other session), squashes your branch onto the wave, and when yours is the last lane out it seals the wave and finishes the landed tasks. No full suite runs here — `land` is squash + audit; the suite stays per-wave.
+`handoff` is still the all-or-nothing gate and runs `verify` itself, so there is no separate verify step: it refuses dirty trees, re-proves ownership, re-runs `verify:`, pushes `feat/<ID>` only under `publish: direct` with `push: wave` (`push: end`, the default, keeps it local — code reaches origin once, at `finish`; `publish: pr` keeps it local; seal pushes only `integrate/<date>`) and moves the task to `review/`. Since 6.1.0 it then keeps going by default — `landing: self` (unset composes to `self`): the same command takes the integration lease (wait-your-turn behind every other session), squashes your branch onto the wave, and when yours is the last lane out it starts the seal as its own job (`seal-<date>`) and returns right after the land — the conductor collects the seal, never your handoff. No full suite runs here — `land` is squash + audit; the suite stays per-wave.
 
 That tail can WAIT (a busy lease polls up to 10 minutes — deliberately exactly the harness's 600s tool cap), which is why the recipe above detaches it: `bg run ship-<ID>` + chunked `bg wait --max 120` (a subagent's foreground call is moved to the background at about 180 s), repeating `bg wait` until the rc is not 2 — never a foreground wait that can cross the cap, never a background notification — and why `--saw` rides that line inline: a detached job has nobody at a keyboard to prompt. Parse the rc, not the prose. A `queued:` line (rc 3) means the lane stayed busy, not broken:
 integration lane busy → wait; rc 3 with a queued: line means report queued and retry at the next wave boundary

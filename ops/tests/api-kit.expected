@@ -161,6 +161,7 @@ kit/ops/PROTOCOL.md	heading	N CHATS, ONE REPO — who waits, who parks, who queu
 kit/ops/PROTOCOL.md	heading	POLARIS v5 — PROTOCOL reference
 kit/ops/PROTOCOL.md	heading	PUBLISH: PR — one link per run
 kit/ops/PROTOCOL.md	heading	SAVE HOPS — fewest lookups, ask first, then finish
+kit/ops/PROTOCOL.md	heading	SIGNS OF WORK — nothing runs for long without showing it
 kit/ops/PROTOCOL.md	heading	STATE = THE BOARD (git-tracked, human-readable)
 kit/ops/PROTOCOL.md	heading	THE TOOL — `ops/polaris`
 kit/ops/PROTOCOL.md	heading	TOKEN DISCIPLINE — this is how we stay cheap and fast
