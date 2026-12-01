@@ -1845,3 +1845,4 @@
 {"ts":1796111039,"ev":"promote","id":"T-359","who":"oscar@Dino","note":"deps done: T-356, T-357, T-364, T-355","pts":7}
 {"ts":1796111041,"ev":"promote","id":"T-365","who":"oscar@Dino","note":"deps done: T-356, T-357, T-364, T-355, T-375, T-376","pts":6}
 {"ts":1796111097,"ev":"claim","id":"T-365","who":"oscar@Dino","note":"","pts":6}
+{"ts":1796111101,"ev":"claim","id":"T-359","who":"oscar@Dino","note":"","pts":7}
