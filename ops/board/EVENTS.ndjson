@@ -1893,3 +1893,5 @@
 {"ts":1796144407,"ev":"new","id":"T-389","who":"oscar@Dino","note":"ready","pts":1}
 {"ts":1796144418,"ev":"claim","id":"T-389","who":"oscar@Dino","note":"","pts":1}
 {"ts":1796144444,"ev":"handoff","id":"T-389","who":"oscar@Dino","note":""}
+{"ts":1796144572,"ev":"handoff","id":"T-387","who":"oscar@Dino","note":""}
+{"ts":1796144573,"ev":"all-review","id":"T-387","who":"oscar@Dino","note":"last lane landed — board is all review"}
