@@ -1779,3 +1779,4 @@
 {"ts":1796106178,"ev":"grant","id":"T-376","who":"oscar@Dino","note":"ops/tests/pr-one-link.expected"}
 {"ts":1796106231,"ev":"claim","id":"T-356","who":"oscar@Dino","note":"","pts":5}
 {"ts":1796106250,"ev":"claim","id":"T-375","who":"oscar@Dino","note":"","pts":8}
+{"ts":1796106269,"ev":"note","id":"T-370","who":"oscar@Dino","note":""}
