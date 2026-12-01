@@ -428,3 +428,57 @@ hour on this machine, yet its mission text said one context beats three.
   suite took <m> min` and finish runs it once. `wave_check: off` is unchanged.
 - Goldens: a wave-check command that hangs is stopped at its deadline with its output in the seal's log;
   a handoff that makes a seal due returns right after landing with the seal running as a job.
+
+## 14. One yes covers the release; a waiting question is asked once (owner plan, 2026-12-01)
+Why: on 2026-11-30 a Sonoba run built and tested a release, then waited all night for three answers
+(a What's New sign-off, production migrations + deploys + a flag, a TestFlight upload + tag) and
+re-asked them at every check-in. The kit's one approval covered only board cards (`need:` =
+schema|dependency|delete), release steps were never cards (PLANNER.md "owner-only record cards are not
+cards"), `defer` took only a command, and nothing stopped a check-in from relaying the same question.
+Owner decisions (2026-12-01): `prod`, `publish` and `content` steps run with no further yes WHEN the plan
+the owner approves lists them; the yes is given per plan (never a standing per-project yes).
+
+### 14.1 Release steps (card R1 — new module kit/ops/lib/steps.sh)
+- **Record.** `bash ops/polaris step add <slug> --kind prod|publish|content -m "<what, plain words>"
+  [-- <cmd…>]` appends one row to the board file `ops/board/steps/<slug>.tsv` (one board commit):
+  `<n>\t<kind>\t<what>\t<cmd or ->\t<state>` with state `recorded`. `prod` = production migrations,
+  server deploys, feature switches; `publish` = store/registry upload, release tag, public release;
+  `content` = user-facing text/screenshots that ship as drafted (a `content` step may have no command:
+  approving it IS the sign-off). `prod`/`publish` require a command. `step list [<slug>]` prints the rows.
+- **Approve.** `approve --plan <slug>` (cmd_approve_plan) also marks every step row present at that
+  moment `approved` (who, date, in the same board commit) and says `+ <k> release step(s)`. A row added
+  later stays `recorded`. Plain `approve <ID> <scope>` is unchanged. Auto-mode arming alone (§ 11)
+  approves NO step.
+- **Run.** `bash ops/polaris step run <slug>` runs, in order, every `approved` row not yet `done`: each
+  command under the watchdog (the `bg run` machinery, job `step-<slug>-<n>`), state → `done` or
+  `failed: <rc>`; stops at the first failure. A `content` row with no command → `done` at once. `finish`
+  calls `step run` for the run's bound plan AFTER its suite is green and base is pushed, and before its
+  close; `finish --no-steps` skips it.
+- **Gate.** `_fin_gated` lists every `recorded` or `failed` row of the run's plan as `⛔ needs you:
+  release step <n> (<kind>): <what>` — so an unapproved step parks the run (one line, never a question).
+- **Preflight.** `preflight <slug>` prints `⛔ needs you: <k> release step(s) not approved` while any row is
+  `recorded`, and reads the plan text from `plans/<slug>.md` OR `$HOME/.claude/plans/*.md` naming the slug.
+- Goldens: step-run (prod + publish + content approved → all run in order and are recorded; a row added
+  after approval waits; a failing command stops the rest; auto arming alone runs nothing) · approve-plan
+  re-pinned only by appended lines.
+
+### 14.2 Wait properly, tell once (card R2 — pulse.sh, qa.sh, core.sh)
+- `defer --ask -m "<question>"` records a waiting question with NO command (deferred.tsv row, command
+  `-`); `_fin_gated` lists it like a deferred command. `defer -m … -- <cmd>` is unchanged.
+- When everything left is owner-gated (finish's gated list non-empty and nothing claimable, active or
+  running), `pulse` line 1 says `parked` even before `finish` writes `<sid>.parked`; its note is
+  `everything left needs the owner — told once; delete this check-in (CronDelete) and stop`.
+- **Told once.** `notify_fire` de-duplicates by (event, id, note) per run: the same parked/question
+  notice fires once (marker `.polaris/run/notified/<hash>`), and `notify-gate question` uses it too.
+- An away run with no `notify:` set gets one `preflight` line: `⚠ no notify: set — the owner hears about a
+  parked run only when they look`.
+- Golden pulse-parked: a deferred question → `finish` lists it; three pulses say `parked`, the notify
+  command fires exactly once, the note names CronDelete.
+
+### 14.3 Role text (card R3)
+PLANNER's "Needs you before I start" list gains: production changes (migrations, deploys, flags), store
+upload and release tag, user-facing content sign-off, sending messages — each resolved by recording it
+as a release step (§ 14.1) so the plan's one yes covers it. Release steps the agent can run itself are
+recorded steps, never "the close". Every plan shown to the owner carries a `## Release steps this run
+will take` section (each step, its kind and command). On a wait: record it (`step`, `defer --ask`), notify
+once, delete the check-in; never a private notes file; never re-ask.
