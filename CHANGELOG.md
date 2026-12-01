@@ -4,6 +4,57 @@ Versions here are the **kit version** (`kit/ops/VERSION`), not the board protoco
 A bump in `version:` is what notifies every installed kit on its next daily check — routine
 commits to `main` deliberately do not.
 
+## 7.1.0 — 2026-12-01
+
+**Never stall — nothing hangs unnoticed, every lane shows signs of work, and a run reports every 10 minutes.**
+
+**MINOR.** Every 7.x project takes it automatically at its next session start. Plan `never-stall`,
+contract `ops/contracts/never-stall.md`.
+
+**Your steps (the owner's, once per machine):**
+
+- Re-run `python polaris-v5.zip --setup` in your own terminal once: it swaps the blanket
+  `bash ops/polaris:*` permission for POLARIS's verbs one by one (T-361).
+- To let a new MAJOR apply by itself at the next quiet moment: `bash ops/polaris prefs --set auto_major=on`
+  (default `off`, T-357).
+
+**What is new:**
+
+- **Nothing hangs unnoticed (T-355).** A `bg run` job that shows no sign of work (log, CPU, child
+  processes, file changes, beats) is warned at 5 minutes, stopped at 10, retried once and parked; a job
+  that is busy but silent is never killed; a job's budget is capped at 60 minutes. No session ends with
+  an unwatched background command: the stop hook blocks once and names `watch` (T-360). `polaris reap` stops only processes
+  POLARIS marked as its own — jobs, goldens and lanes — never by name (T-369), and a process tree is
+  never stopped after Windows reuses its process number (T-372).
+- **Signs of work on demand (T-356).** `polaris beat` records what a lane is doing; `polaris watch`
+  runs a long command under the watchdog and collects it; commands that ran long are remembered.
+- **The golden runner can never hang (T-368, T-378).** Every golden runs under a time limit with its
+  output to a file; a golden that leaves processes behind is red and cleaned up, after a 10 s grace
+  for processes about to exit.
+- **Faster goldens on Windows (T-381, T-370).** The runner defaults to 4 goldens at a time on Windows.
+  Measured on the owner's machine: one golden took 65 s alone, ~206 s at 6 at once, ~633 s at 12; a
+  30-golden sample took 712 s at 4 vs 769 s at 6. `hook-dispatch` runs its battery replays side by
+  side: 131 s → 52 s alone, every verdict byte-identical.
+- **Parallel by default (T-375).** A card starts once its dependencies have landed on the open wave;
+  `pace: fast|thrifty` (default `fast`) sends independent cards to parallel lanes, and the mission
+  names time and tokens. A seal is visible, time-limited and its own `seal-<date>` job; a handoff
+  returns right after landing (T-376).
+- **A progress line every 10 minutes (T-359).** `pulse --brief` leads with the age of the last outcome
+  and shows each lane's minutes, last beat and job state; `act overdue` at 2x the pulse, `act stop` at
+  3x; a stalled lane is nudged, then released, then parked. `migrate` works from an older major.
+- **Auto mode runs to completion (T-364).** Auto mode alone counts as away; a high-risk card filed
+  during an armed run merges on the run's approval. The guard refuses a shell call that runs in the
+  background, sets a long timeout, detaches itself or starts a command known to run long, and points at
+  `watch` / `bg run`. Every tool call marks the lane busy.
+- **`auto_major: on|off` (T-357).** A machine key: `on` lets the machine kit move to a new major by itself.
+- **Narrower permissions (T-361, T-366).** `--setup` and per-project installs pre-approve POLARIS verb
+  by verb instead of `bash ops/polaris:*`. `reap` is not pre-approved by `--setup` — the owner decides that (T-383).
+- **Role and PROTOCOL text (T-365, T-382).** A `SIGNS OF WORK` section: beat every 10 minutes and
+  before any wait, long commands under `watch` or `bg run`, heartbeat lines in scripts, park on a hung
+  job.
+- **Test fixes (T-367, T-371, T-373, T-377, T-379).** `bg-idle`, `awake-hook`, `bg-budget`,
+  `perm-tools` and `install-update` read the same on a loaded machine and leave nothing running.
+
 ## 7.0.0 — 2026-11-24
 
 **One kit for the whole computer, switched on — and nothing an agent runs grants itself a permission.**
