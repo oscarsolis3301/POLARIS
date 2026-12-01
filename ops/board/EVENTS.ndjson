@@ -1735,3 +1735,4 @@
 {"ts":1796094474,"ev":"wave-red","id":"T-355","who":"oscar@Dino","note":"bash kit/ops/polaris check --only bg-budget"}
 {"ts":1796094660,"ev":"new","id":"T-373","who":"oscar@Dino","note":"backlog","pts":2}
 {"ts":1796094681,"ev":"new","id":"T-374","who":"oscar@Dino","note":"backlog","pts":2}
+{"ts":1796094696,"ev":"retire","id":"T-374","who":"oscar@Dino","note":"→ T-373"}
