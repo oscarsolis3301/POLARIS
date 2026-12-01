@@ -619,7 +619,7 @@ if impossible, return NEEDS PATH. Existing goldens other than the owned ones sta
 - finish --no-steps works only as finish's first argument: the dispatch in kit/ops/polaris (T-385's file) passes ${1:-} alone; notify_fire de-dupes gate-severity notices only (run = armed epoch, else session id), info events fire as before
 
 ## T-387 — Agents settle release steps before the run, record them for the plan's one yes, and on a wait tell the owner once
-points 3 · risk normal · landed 348c98db (2026-12-01) · claimed 2026-12-01
+points 3 · risk normal · landed 348c98db (2026-12-01) · claimed 2026-12-01 → done 2026-12-01
 files touched: kit/.claude/output-styles/polaris.md, kit/ops/PROTOCOL.md, kit/ops/roles/BUILDER.md, kit/ops/roles/CONDUCTOR.md, kit/ops/roles/PLANNER.md, kit/ops/roles/SOLO.md, kit/ops/templates/TASK.md
 
 ### Why
@@ -639,7 +639,7 @@ steps at `step add`. kit/CLAUDE.md is at 7,991 of 8,000 bytes — do not touch i
 the doc-server page budget; re-pin doc goldens only where these lines move them.
 
 ## T-388 — finish takes all its options - the dispatch passes every argument, so finish --no-steps works in any position
-points 1 · risk normal · landed ad8e5b36 (2026-12-01) · claimed 2026-12-01
+points 1 · risk normal · landed ad8e5b36 (2026-12-01) · claimed 2026-12-01 → done 2026-12-01
 files touched: kit/ops/polaris
 
 ### Why
@@ -648,7 +648,7 @@ to cmd_finish, so a second option is dropped. Pass every argument after the verb
 shifted), exactly as the other verbs do. Every existing finish golden stays byte-identical.
 
 ## T-389 — The 7.1.0 changelog names one yes covering release steps and a wait told once
-points 1 · risk normal · landed e6a4b668 (2026-12-01) · claimed 2026-12-01
+points 1 · risk normal · landed e6a4b668 (2026-12-01) · claimed 2026-12-01 → done 2026-12-01
 files touched: CHANGELOG.md
 
 ### Why
@@ -661,3 +661,18 @@ new habit: approve a plan whose "Release steps this run will take" section lists
 what still needs the owner in person (sign-in or one-time code, spending money, deleting data that predates
 the run, a force-push) and that Claude Code's own safety check can still refuse a production command.
 No numbers that were not measured.
+
+## T-390 — The self-test and brain-once wait for the seal job before they check that a self-landed card is done
+points 2 · risk normal · landed 1bba5c6e (2026-12-01) · claimed 2026-12-01
+files touched: kit/ops/lib/selftest/board.sh, kit/ops/lib/selftest/history.sh, ops/tests/brain-once.cmd
+
+### Why
+2026-12-01, the 7.1.0 whole-suite run: T-376 (§ 13.2) made a self-landing `handoff` return right after the
+land and run the seal + done fan-out as its own `seal-<date>` job. T-376 moved four goldens to `bg wait
+seal-*` first, but missed two places that still check done/ the moment handoff returns:
+(1) ops/tests/brain-once.cmd — `-done: yes / -refreshes: 1` became `done: no / refreshes: 0`;
+(2) kit/ops/lib/selftest/board.sh:396 — `HANDOVER SELFLAND FAIL` (red in CI on ubuntu and macos, run
+46698761887). Make both collect the seal job first (`"$SELF" bg wait seal-<date> --done` or however
+self-land-finish.cmd does it — copy that), then keep every assertion. Search the rest of
+kit/ops/lib/selftest/*.sh for the same pattern (a check of done/ or a done event right after a self-landing
+handoff) and fix each the same way. brain-once.expected stays byte-identical.

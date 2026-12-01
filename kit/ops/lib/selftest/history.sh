@@ -401,6 +401,10 @@ drill_selfland() {
     printf -- '---\nid: T-SL1\ntitle: self land one\ntype: feature\nscope: src\npoints: 1\nwsjf: 5\nrisk: normal\nowner: null\nbranch: null\nstatus: ready\nfiles_owned:\n  - src/sl1.txt\nverify: []\n---\n' > ops/board/ready/T-SL1.md
     "$SELF" claim T-SL1 >/dev/null
     ( cd .polaris/wt/T-SL1 && echo sl1 > src/sl1.txt && git add -A && git commit -qm ok && "$SELF" handoff T-SL1 > "$T/sl1.out" 2>&1 ) || { cat "$T/sl1.out"; echo "SELFLAND HANDOFF RC FAIL"; exit 1; }
+    # never-stall § 13.2: a self-landing handoff returns right after the land; seal + done run as their
+    # own seal-<date> job. Collect it (its log joins the handoff's) before reading done/.
+    sl_sj="$(tr -d '\r' < "$T/sl1.out" | sed -n 's/^   collect: bash ops\/polaris bg wait \(seal-[0-9-]*\)$/\1/p' | tail -1)"
+    [ -z "$sl_sj" ] || { "$SELF" bg wait "$sl_sj" --done >/dev/null 2>&1 || true; cat ".polaris/bg/$sl_sj/log" >> "$T/sl1.out" 2>/dev/null || true; }
     grep -q 'landing: self — continuing into land T-SL1' "$T/sl1.out" || { cat "$T/sl1.out"; echo "SELFLAND NOTE FAIL (the handoff must announce the self-land)"; exit 1; }
     [ -f ops/board/done/T-SL1.md ] || { cat "$T/sl1.out"; echo "SELFLAND DONE FAIL (the task must reach done/ — landed for real, not merely un-errored)"; exit 1; }
     grep -q '^landed: ' ops/board/done/T-SL1.md || { echo "SELFLAND STAMP FAIL (done must stamp the squash SHA)"; exit 1; }
@@ -427,6 +431,10 @@ drill_selfland() {
     printf -- '---\nid: T-SLQ\ntitle: another plan waits\ntype: feature\nscope: src\npoints: 1\nwsjf: 1\nrisk: normal\nplan: pb\nowner: null\nbranch: null\nstatus: ready\nfiles_owned:\n  - src/slq.txt\nverify: []\n---\n' > ops/board/ready/T-SLQ.md
     "$SELF" claim T-SLP >/dev/null
     ( cd .polaris/wt/T-SLP && echo slp > src/slp.txt && git add -A && git commit -qm ok && "$SELF" handoff T-SLP > "$T/slp.out" 2>&1 ) || { cat "$T/slp.out"; echo "SELFLAND PLAN RC FAIL"; exit 1; }
+    # never-stall § 13.2: a self-landing handoff returns right after the land; seal + done run as their
+    # own seal-<date> job. Collect it (its log joins the handoff's) before reading done/.
+    sl_sj="$(tr -d '\r' < "$T/slp.out" | sed -n 's/^   collect: bash ops\/polaris bg wait \(seal-[0-9-]*\)$/\1/p' | tail -1)"
+    [ -z "$sl_sj" ] || { "$SELF" bg wait "$sl_sj" --done >/dev/null 2>&1 || true; cat ".polaris/bg/$sl_sj/log" >> "$T/slp.out" 2>/dev/null || true; }
     [ -f ops/board/done/T-SLP.md ] || { cat "$T/slp.out"; echo "SELFLAND PLAN SEAL FAIL (another plan's card in ready/ must not hold this run's wave open)"; exit 1; }
     git log --format=%s main | grep -q '\[T-SLP\]$' || { cat "$T/slp.out"; echo "SELFLAND PLAN MAIN FAIL (the wave must be sealed onto the base branch)"; exit 1; }
     [ -f ops/board/ready/T-SLQ.md ] || { echo "SELFLAND PLAN OTHER FAIL (the other plan's card stays in ready/, untouched)"; exit 1; }
@@ -442,6 +450,10 @@ drill_selfland() {
     "$SELF" claim T-SLC >/dev/null
     "$SELF" claim T-SLA >/dev/null
     ( cd .polaris/wt/T-SLA && echo sla > src/sla.txt && git add -A && git commit -qm ok && "$SELF" handoff T-SLA > "$T/sla.out" 2>&1 ) || { cat "$T/sla.out"; echo "SELFLAND CHAIN RC FAIL"; exit 1; }
+    # never-stall § 13.2: a self-landing handoff returns right after the land; seal + done run as their
+    # own seal-<date> job. Collect it (its log joins the handoff's) before reading done/.
+    sl_sj="$(tr -d '\r' < "$T/sla.out" | sed -n 's/^   collect: bash ops\/polaris bg wait \(seal-[0-9-]*\)$/\1/p' | tail -1)"
+    [ -z "$sl_sj" ] || { "$SELF" bg wait "$sl_sj" --done >/dev/null 2>&1 || true; cat ".polaris/bg/$sl_sj/log" >> "$T/sla.out" 2>/dev/null || true; }
     grep -q 'seal on demand: T-SLB waits only on work that just landed — sealing the wave now so it can start' "$T/sla.out" || { cat "$T/sla.out"; echo "SELFLAND CHAIN NOTE FAIL (the pinned seal-on-demand note must print)"; exit 1; }
     [ -f ops/board/done/T-SLA.md ] || { cat "$T/sla.out"; echo "SELFLAND CHAIN DONE FAIL (A must reach done/ in the same self-land)"; exit 1; }
     [ -f ops/board/ready/T-SLB.md ] || { cat "$T/sla.out"; echo "SELFLAND CHAIN PROMOTE FAIL (B must reach ready/ in the same self-land)"; exit 1; }
