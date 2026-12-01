@@ -117,3 +117,26 @@ grep -v '^approved:' .polaris/drafts/g.md | sed 's/change g/change h/; s#src/g.t
 bash ops/polaris new .polaris/drafts/h.md 2>&1 | sed 's/^/  /'
 echo "approved line before: $(grep -c '^approved:' ops/board/ready/T-009.md)"
 ship T-009 h
+# never-stall § 11.3 (T-364): a run in auto mode with no approved plan is armed by the presence guard at
+# its first new/claim/begin — <sid>.approved line 1 `<epoch> auto`. A risk: high card filed after that
+# merges on the run's approval: a `merge` entry ONLY, the § 11.3 away: line, one away-yes event. A card
+# filed before the arming is not bound, and a `needs: delete` card still waits for a human.
+echo "== auto mode, no approval: i filed before the arming, then armed, then j and k (needs: delete)"
+rm -f "$ST.approved"; printf 'auto\n' > "$ST.mode"
+for s in i j k; do
+  pl=run; nd=''; [ "$s" = i ] && pl=pre; [ "$s" = k ] && nd='needs:\n  - delete\n'
+  printf -- "---\ntitle: change %s\nplan: %s\npoints: 1\nrisk: high\nfiles_owned:\n  - src/%s.txt\ndepends_on: []\ncontract: ops/contracts/fix.md\n${nd}approved: []\nverify: []\n---\n## Why\nfixture\n" "$s" "$pl" "$s" > ".polaris/drafts/$s.md"
+done
+bash ops/polaris new .polaris/drafts/i.md 2>&1 | sed 's/^/  /'
+printf '1700000000 auto\n' > "$ST.approved"
+bash ops/polaris new .polaris/drafts/j.md .polaris/drafts/k.md 2>&1 | sed 's/^/  /'
+echo "bound slugs:"; sed -n '2,$p' "$ST.approved" | sed 's/^/  /'
+echo "presence: $(bash ops/polaris presence | head -1)"
+echo "== away by auto mode, j created during the run: merges on the run's approval"
+ship T-011 j
+echo "events: $(grep -c '"away-yes"' ops/board/EVENTS.ndjson 2>/dev/null)"
+echo "== k needs: delete: today's refusal"
+ship T-012 k
+echo "== i filed before the arming: today's refusal"
+ship T-010 i
+echo "events: $(grep -c '"away-yes"' ops/board/EVENTS.ndjson 2>/dev/null)"

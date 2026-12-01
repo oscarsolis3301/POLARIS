@@ -62,7 +62,7 @@ none  PermissionRequest            none
 none  UserPromptSubmit             none
 none  Edit                         none rc 0
 == (d) name hygiene ==
-functions defined by the four guards: 36 · duplicates: 0
+functions defined by the four guards: 39 · duplicates: 0
 sourced into one shell: the same set
 dispatcher functions: 12 · not _dp_*: 0 · shared with a guard: 0
 == (e) SessionStart ==
@@ -74,3 +74,9 @@ session: vendored vend [] seed-rc=0
 session: auto none [] seed-rc=0
   (none) rc 0
 a broken dispatch-session.sh: [] rc 0
+== (f) never-stall § 6: the watchdog deny and the every-tool beat through the full dispatcher ==
+watchdog deny (background call)              dispatcher=deny       separate=deny
+watchdog deny (detaches)                     dispatcher=deny       separate=deny
+watchdog exempt (bash ops/polaris bg wait)   dispatcher=allow      separate=allow
+deny reason: POLARIS: detaches (&) — long or detached commands run under the watchdog: bash ops/polaris watch -- <cmd> (or bg run <name> -- <cmd>)
+every-tool beat: a Read in a worktree → none, beat moved: yes

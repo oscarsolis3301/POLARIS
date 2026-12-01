@@ -348,6 +348,83 @@ cg_mutating_other() {
   return 1
 }
 
+# ---------------------------------------------------------------- the watchdog rule (never-stall § 6.1)
+# Claude Code never kills a command at its timeout — it moves it to the background, where nothing
+# watches it. So a call that runs in the background, asks for a long timeout, detaches itself, or
+# starts with a command POLARIS has seen take over 100 s is refused, with the remedy in one line:
+# run it under the watchdog. `bg …` and `watch …` ARE the watchdog, so they are exempt. Deny-only —
+# never a rewrite: Claude Code judges permissions against the rewritten line, which would ride the
+# `bash ops/polaris` allow. Builtins only. rc 0 + CG_WHY = deny; rc 1 = not this rule's business.
+# The numbers and the boolean are read with [[ =~ ]] on the raw payload: inside any JSON string a
+# quote is escaped, so `"timeout":` can only match a real key, never text inside the command.
+_cg_watch() {
+  local s t w re n lim p sec w3 pri
+  CG_WHY=''
+  s="${CG_CMD#"${CG_CMD%%[![:space:]]*}"}"
+  case "$s" in
+    'cd '*) t="${s#cd}"; t="${t#"${t%%[![:blank:]]*}"}"; w="${t%%[[:space:]]*}"; t="${t#"$w"}"
+            t="${t#"${t%%[![:blank:]]*}"}"
+            case "$t" in '&& '*) s="${t#&&}"; s="${s#"${s%%[![:blank:]]*}"}";; esac;;
+  esac
+  case "$s" in
+    'bash ops/polaris bg '*|'bash ops/polaris watch '*|'ops/polaris bg '*|'ops/polaris watch '*) return 1;;
+    'bash ops/polaris bg'|'bash ops/polaris watch'|'ops/polaris bg'|'ops/polaris watch') return 1;;
+  esac
+  re='"run_in_background"[[:space:]]*:[[:space:]]*true'
+  if [[ $IN =~ $re ]]; then CG_WHY='background call'; return 0; fi
+  re='"timeout"[[:space:]]*:[[:space:]]*([0-9]+)'
+  if [[ $IN =~ $re ]]; then
+    n="${BASH_REMATCH[1]}"; n="${n#"${n%%[!0]*}"}"; [ -n "$n" ] || n=0
+    lim=300; case "$IN" in *'"agent_id"'*) lim=170;; esac
+    if [ "${#n}" -gt 12 ]; then CG_WHY="timeout ${n:0:${#n}-3}s over ${lim}s"; return 0; fi
+    if [ "$n" -gt $(( lim * 1000 )) ]; then CG_WHY="timeout $(( n / 1000 ))s over ${lim}s"; return 0; fi
+  fi
+  case "$CG_CMD" in
+    *'&'*|*nohup*|*setsid*|*disown*|*Start-Process*|*start-process*|*Start-Job*|*start-job*) _cg_mask
+      t="$CG_O"
+      while : ; do
+        case "$t" in *'&'*) ;; *) break;; esac
+        p="${t%%&*}"; t="${t#*&}"
+        case "${t:0:1}" in '&') t="${t:1}"; continue;; '>') continue;; esac
+        case "${p: -1}" in '>'|'|') continue;; esac
+        w="${t#"${t%%[![:blank:]]*}"}"
+        case "${w:0:1}" in ''|';'|')'|$'\n') CG_WHY='detaches (&)'; return 0;; esac
+      done
+      re=$'(^|[;&|({\n])[[:blank:]]*(nohup|setsid|disown|Start-Process|start-process|Start-Job|start-job)([[:space:];]|$)'
+      if [[ $CG_O =~ $re ]]; then CG_WHY="detaches (${BASH_REMATCH[2]})"; return 0; fi;;
+  esac
+  pri="${CG_CWD//\\//}"; pri="${pri%%/.polaris/wt/*}"
+  if [ -n "$pri" ] && [ -f "$pri/.polaris/bg/long.tsv" ]; then
+    w3=''; n=0
+    case "$-" in *f*) t=1;; *) t=0; set -f;; esac
+    for w in $s; do w3="$w3${w3:+ }$w"; n=$(( n + 1 )); [ "$n" -lt 3 ] || break; done
+    [ "$t" = 1 ] || set +f
+    while IFS=$'\t' read -r p sec; do
+      p="${p%$'\r'}"; sec="${sec%$'\r'}"
+      [ -n "$p" ] || continue
+      case "$w3" in "$p"|"$p "*) CG_WHY="learned long: $p took ${sec}s"; return 0;; esac
+    done < "$pri/.polaris/bg/long.tsv"
+  fi
+  return 1
+}
+
+# _cg_mask — CG_CMD with every ; | & { between a pair of quotes turned into _ (the quotes themselves
+# stay, so the stretch still reads as opaque), left in CG_O. A \" never closes a stretch; an unclosed
+# quote runs to the end of the line. One expansion per quote, no per-character loop: this path sees
+# long commit messages.
+_cg_mask() {
+  CG_S="${CG_CMD//\\\"/__}"; CG_O=''
+  while : ; do
+    CG_H="${CG_S%%[\"\']*}"                                 # everything up to the next quote
+    [ "$CG_H" = "$CG_S" ] && { CG_O="$CG_O$CG_S"; break; }
+    CG_Q="${CG_S:${#CG_H}:1}"; CG_S="${CG_S:${#CG_H}+1}"; CG_O="$CG_O$CG_H$CG_Q"
+    CG_H="${CG_S%%"$CG_Q"*}"                                  # the quoted stretch itself
+    CG_O="$CG_O${CG_H//[;|&\{]/_}"
+    [ "$CG_H" = "$CG_S" ] && break
+    CG_O="$CG_O$CG_Q"; CG_S="${CG_S:${#CG_H}+1}"
+  done
+}
+
 # ---------------------------------------------------------------- entry
 # The body of _cg_hook (below): IN holds the payload, HOUT gets the verdict, and every `return` was
 # an `exit` of the standalone script. Top-level names carry CG_ so the four guards can share a shell.
@@ -372,6 +449,21 @@ fi
 # One-shot block: every `break` is an allow, and the only way out the bottom is a deny.
 while : ; do
   [ -n "$CG_CMD" ] || break
+  # The beat, ahead of every gate (never-stall § 6.2): every Bash/PowerShell call in a task worktree
+  # proves it is alive — touch the liveness beat (worktree-liveness.md § beat writers) with string
+  # ops and a `: >`, best effort, before any verdict — a missing dir is silently skipped and the
+  # answer never changes. `2>/dev/null` sits BEFORE the `>`: redirections are applied left to right,
+  # so the contract's literal order suppresses nothing and a missing worktrees dir would print.
+  case "${CG_CWD//\\//}" in
+    */.polaris/wt/*)
+      CG_P="${CG_CWD//\\//}"; CG_W="${CG_P##*/.polaris/wt/}"; CG_W="${CG_W%%/*}"; : 2>/dev/null > "${CG_P%%/.polaris/wt/*}/.git/worktrees/$CG_W/polaris-beat" || true;;
+  esac
+  # gate 0(never-stall § 6.1): the payload form only — --test carries no timeout, background or agent.
+  if [ "$CG_TESTMODE" = 0 ] && _cg_watch; then
+    CG_WHY="${CG_WHY//\"/\'}"; CG_WHY="${CG_WHY//\\//}"     # a learned prefix must not break the JSON
+    cg_deny watch "POLARIS: $CG_WHY — long or detached commands run under the watchdog: bash ops/polaris watch -- <cmd> (or bg run <name> -- <cmd>)"
+    return 0
+  fi
   # gate 1: no forks. Nothing here can be one of our classes, so nothing else runs.
   case "$CG_CMD" in *git*|*rm*|*Remove-Item*|*kill*|*Stop-Process*|*fuser*) ;; *) break;; esac
   [ -n "$CG_CWD" ] || CG_CWD="$(pwd)"
@@ -380,31 +472,15 @@ while : ; do
   # tell us anything the path has not already said. Backslashes fold to slashes first, because
   # Claude Code hands us a Windows cwd. Being inside a worktree excuses switching THAT checkout,
   # never removing/pruning/moving one or killing another session's processes — those fall through.
-  # The same branch is where a worktree that only ever edits files still proves it is alive: touch
-  # the liveness beat (worktree-liveness.md § beat writers) with string ops and a `: >`, best
-  # effort, before any verdict — a missing dir is silently skipped and the answer never changes.
-  # `2>/dev/null` sits BEFORE the `>`: redirections are applied left to right, so the contract's
-  # literal order suppresses nothing and a missing worktrees dir would print on every Bash call.
   case "${CG_CWD//\\//}" in
     */.polaris/wt/*)
-      CG_P="${CG_CWD//\\//}"; CG_W="${CG_P##*/.polaris/wt/}"; CG_W="${CG_W%%/*}"; : 2>/dev/null > "${CG_P%%/.polaris/wt/*}/.git/worktrees/$CG_W/polaris-beat" || true
       case "$CG_CMD" in *worktree*|*rm*|*Remove-Item*|*kill*|*Stop-Process*|*fuser*) ;; *) break;; esac;;
   esac
   # gate 3: no forks — the two pure-bash parses. Either one sets CG_HIT. A separator INSIDE quotes is
   # data, never a split: `-m "tidy ; git switch x"` is one argument. So every ; | & { between a
   # pair of quotes turns into _ first — the quotes themselves stay, so the stretch still reads as
-  # opaque. A \" never closes a stretch; an unclosed quote runs to the end of the line. One
-  # expansion per quote, no per-character loop: this path sees long commit messages.
-  CG_S="${CG_CMD//\\\"/__}"; CG_O=''
-  while : ; do
-    CG_H="${CG_S%%[\"\']*}"                                 # everything up to the next quote
-    [ "$CG_H" = "$CG_S" ] && { CG_O="$CG_O$CG_S"; break; }
-    CG_Q="${CG_S:${#CG_H}:1}"; CG_S="${CG_S:${#CG_H}+1}"; CG_O="$CG_O$CG_H$CG_Q"
-    CG_H="${CG_S%%"$CG_Q"*}"                                  # the quoted stretch itself
-    CG_O="$CG_O${CG_H//[;|&\{]/_}"
-    [ "$CG_H" = "$CG_S" ] && break
-    CG_O="$CG_O$CG_Q"; CG_S="${CG_S:${#CG_H}+1}"
-  done
+  # opaque (_cg_mask, shared with the watchdog rule).
+  _cg_mask
   cg_mutating_git "$CG_O" || cg_mutating_other "$CG_O" || break
   # gate 4: placement. Some classes end another session's work from ANY checkout — there is no
   # cwd where removing a worktree, deleting .polaris or killing by name is the right move — so

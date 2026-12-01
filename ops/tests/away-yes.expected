@@ -101,3 +101,40 @@ landed: 1
 sealed: 1
 entries:
     - merge — WHO, DATE: plan g: approved plan, owner away
+== auto mode, no approval: i filed before the arming, then armed, then j and k (needs: delete)
+  T-010 ready — nothing to wait for
+  T-011 ready — nothing to wait for
+  T-012 ready — nothing to wait for
+bound slugs:
+  run
+presence: away
+== away by auto mode, j created during the run: merges on the run's approval
+handoff rc=0
+away line: 1
+  away: T-011 merges on the run's approval (auto mode, plan run, risk: high, created during the run) — the close names it
+refusal: 0
+self-land: 1
+landed: 1
+sealed: 0
+entries:
+  [merge — WHO, DATE: plan run: the run's approval (auto mode)]
+events: 4
+== k needs: delete: today's refusal
+handoff rc=0
+away line: 0
+refusal: 1
+self-land: 0
+landed: 0
+sealed: 0
+entries:
+  []
+== i filed before the arming: today's refusal
+handoff rc=0
+away line: 0
+refusal: 1
+self-land: 0
+landed: 0
+sealed: 0
+entries:
+  []
+events: 4
