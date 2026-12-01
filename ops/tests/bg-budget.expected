@@ -29,6 +29,7 @@ status rc=4
 overrun file: no
 == d. reap: a live watchdog owns its job; past the budget with the watchdog gone, reap kills it ==
 reap with a live watchdog: 0
+start stamps recorded: yes yes
 reap from another folder: 0
 reaped: rp
 wait rc=4

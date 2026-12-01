@@ -60,4 +60,10 @@ rc=1
 ✅ updated golden: f-plain
 ✅ check: 2 golden(s), all green
 rc=0
+== the default job count: 4 on msys/cygwin, cores elsewhere, the flag still wins ==
+msys: 4
+cygwin: 4
+msys, flag 7: 7
+msys, env 6: 6
+linux: cores, 1..12
 temp left behind: 0

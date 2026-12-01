@@ -56,6 +56,11 @@ ship() { # ship <ID> — claim, one commit in the worktree, handoff from inside 
   bash ops/polaris claim "$1" >/dev/null 2>&1
   ( cd ".polaris/wt/$1" && echo y > "src/$2.txt" && git add -A && git commit -qm "change $2" ) >/dev/null 2>&1
   out="$(cd ".polaris/wt/$1" && bash ops/polaris handoff "$1" 2>&1)"; echo "handoff rc=$?"
+  # never-stall § 13.2: a due seal runs as its own job (seal-<date>) — collected here, so `sealed:`
+  # reads the handoff and that job together and the next ship starts from the sealed board
+  J="$(printf '%s\n' "$out" | tr -d '\r' | sed -n 's/^   collect: bash ops\/polaris bg wait \(seal-[0-9-]*\)$/\1/p' | tail -1)"
+  if [ -n "$J" ]; then bash ops/polaris bg wait "$J" --done >/dev/null 2>&1; out="$out
+$(tr -d '\r' < ".polaris/bg/$J/log" 2>/dev/null)"; fi
   echo "away line: $(printf '%s\n' "$out" | grep -c '^away: ')"
   printf '%s\n' "$out" | grep '^away: ' | sed 's/^/  /'
   echo "refusal: $(printf '%s\n' "$out" | grep -c 'risk: high never self-lands — a human must approve the merge; task stays in review/')"

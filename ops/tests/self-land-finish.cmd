@@ -3,7 +3,7 @@
 # The two sprints before 6.14.0 both ended with somebody tidying by hand after a self-landed lane:
 # `finish` named the merged integrate/<date> as a caveat, and the doc-overflow findings reddened qa.
 # This walks the whole lane under `landing: self` — claim → edit → verify → handoff, whose tail takes
-# the lease, lands, seals and finishes the task — then `finish`, with no `sweep` and no git by hand.
+# the lease and lands, then a seal-<date> job seals and finishes the task — then `finish`, with no `sweep` and no git by hand.
 # Pinned: verify stamps the commit and handoff says it did not re-run the checks · the task is in
 # done/ · `finish` exits 0, says it cleaned the merged wave branch, and no integrate/* is left ·
 # a Learned list over the limit is an advisory line and never a red finish · once the lane is done its
@@ -64,6 +64,11 @@ chmod +x "$FIX/engine"; : > "$FIX/starts"; : > "$FIX/engine.log"; export POLARIS
 OUT="$(cd "$W" && BASH_ENV="$FIX/benv" POLARIS_INDEX_BIN="$FIX/engine" bash "$KIT" handoff T-1 2>&1)"; echo "handoff rc=$?"
 echo "said proven, not re-run: $(printf '%s\n' "$OUT" | grep -c '^✅ verify: proven at [0-9a-f]\{7\} — not re-run$' || true)"
 echo "verify lines re-run: $(printf '%s\n' "$OUT" | grep -c 'verify\[1\]: ' || true)"
+# never-stall § 13.2: the handoff never seals inside itself — it starts seal-<date> as a job and
+# returns; the lane's done follows in that job, so the golden collects it before reading the board
+J="$(printf '%s\n' "$OUT" | tr -d '\r' | sed -n 's/^   collect: bash ops\/polaris bg wait \(seal-[0-9-]*\)$/\1/p' | tail -1)"
+echo "seal ran as its own job: $([ -n "$J" ] && echo yes || echo NO)"
+[ -z "$J" ] || bash "$KIT" bg wait "$J" --done >/dev/null 2>&1; echo "seal job rc=$?"
 echo "T-1 is in: $(col T-1)"
 
 echo '== 3. the lane is done, so its stamp is gone: run-verify runs the lines, on any tree =='

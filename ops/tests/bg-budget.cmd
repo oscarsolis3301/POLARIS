@@ -7,7 +7,8 @@
 #   b. a --budget 2 job whose shell spawns sleeping grandchildren: killed, retried ONCE, every process
 #      of both attempts gone (checked by pid AND command marker), overrun + rc 124, exit 4
 #   c. a command that itself exits 124 is an ordinary red, never a timeout
-#   d. reap: a live watchdog owns its job; with the watchdog gone, reap kills the overdue job
+#   d. reap: a live watchdog owns its job; with the watchdog gone, reap kills the overdue job; the
+#      runner's and the watchdog's start stamps are on record (pid-reuse, T-372)
 # Leaves nothing behind (check's leak scan, T-368): on exit the drill waits, at most 30 s, for every
 # watchdog and runner it started (<job>/wpid, <job>/pid, their trees) to end on its own — a watchdog
 # notices its job's verdict only on its next poll — and stops a leftover only through the kit's own
@@ -130,6 +131,8 @@ bash "$KIT" bg run rp -- sh "$FIX/rp.sh" >/dev/null 2>&1
 i=0; until [ -s "$FIX/kids2" ] || [ "$i" -ge 100 ]; do sleep 0.1; i=$((i + 1)); done
 printf '90\n' > "$BG/rp/budget"; printf '%s\n' "$(( $(date +%s) - 91 ))" > "$BG/rp/start"
 printf 'reap with a live watchdog: %s\n' "$(bash "$KIT" bg reap 2>&1 | grep -c . || true)"
+# T-372: the runner's and the watchdog's start stamps are on record, so no kill reaches a reused pid
+printf 'start stamps recorded: %s %s\n' "$([ -s "$BG/rp/stamp" ] && echo yes || echo no)" "$([ -s "$BG/rp/wstamp" ] && echo yes || echo no)"
 W="$(tr -d '\r\n' < "$BG/rp/wpid")"
 ( . "$LIB/bgwatch.sh"; _bgwatch_tree "$W" ) > "$FIX/wtree" 2>/dev/null; stop "$W"
 i=0; while kill -0 "$W" 2>/dev/null && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done

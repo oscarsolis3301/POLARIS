@@ -1,0 +1,11 @@
+== a. the kill checks the recorded start stamp ==
+stale stamp: rc 1 · decoy alive
+bg: pid <pid> not ours any more — left alone
+live match: rc 0 · gone
+stamp of a gone pid: []
+== b. reap skips a job whose pid now names someone else ==
+bg reap: [] · decoy alive
+polaris reap --dry-run: [0]
+polaris reap --dry-run, stamp matches: [would reap: job old: running with no watchdog and no verdict]
+bg reap, stamp matches: [reaped: old]
+job pid gone · rc 124

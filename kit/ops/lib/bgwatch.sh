@@ -74,11 +74,35 @@ _bgwatch_tree() { # _bgwatch_tree <pid> — the pid and every descendant, parent
       while (ch) { ch = 0; for (i = 1; i <= n; i++) { p = o[i]; if (!(p in t) && (pp[p] in t)) { t[p] = 1; print p; ch = 1 } } } }'
 }
 
-_bgwatch_kill() { # _bgwatch_kill <pid> — kill the runner's whole process tree. Git Bash: each pid's
-  # /proc/<pid>/winpid → taskkill //T //F (the Windows tree), then kill -9 the MSYS pids. POSIX: TERM
-  # the process group and every descendant, up to 5 s for them to go, then KILL. Never fatal.
+_bgwatch_stamp() { # _bgwatch_stamp <pid> — the process's start stamp, empty when it is gone: /proc/<pid>/stat
+  # field 22 (Git Bash, Linux; builtin read, counted after the last `)`), else `ps -o lstart=`.
+  local s="" a
+  case "${1:-}" in ''|*[!0-9]*) return 0;; esac
+  if [ -r "/proc/$1/stat" ]; then
+    read -r s 2>/dev/null < "/proc/$1/stat" || true; s="${s##*) }"
+    read -r -a a <<< "$s"; printf '%s\n' "${a[19]:-}"
+  else s="$(ps -o lstart= -p "$1" 2>/dev/null)" || true; printf '%s\n' "${s// /}"; fi
+}
+
+_bgwatch_mine() { # _bgwatch_mine <pid> <stampfile> — rc 0 when <pid> is still the process recorded there
+  # (Windows reuses pid numbers fast, T-372). No file (a job from before stamps) → yes; empty → no.
+  local r="" n
+  [ -f "$2" ] || return 0
+  read -r r 2>/dev/null < "$2" || true; r="${r%$'\r'}"
+  n="$(_bgwatch_stamp "$1")"
+  [ -n "$r" ] && [ "$r" = "$n" ]
+}
+
+_bgwatch_kill() { # _bgwatch_kill <pid> [<stampfile> [<log>]] — kill the runner's whole process tree. With a
+  # stampfile: only if the pid is still that process — else `not ours any more` (to <log>), rc 1. Git
+  # Bash: each pid's /proc/<pid>/winpid → taskkill //T //F (the Windows tree), then kill -9 the MSYS
+  # pids. POSIX: TERM the group and every descendant, up to 5 s for them to go, then KILL.
   local root="${1:-}" t p w i=0 left
   case "$root" in ''|*[!0-9]*) return 0;; esac
+  if [ -n "${2:-}" ] && ! _bgwatch_mine "$root" "$2"; then
+    [ -n "${3:-}" ] && printf 'bg: pid %s not ours any more — left alone\n' "$root" >> "$3"
+    return 1
+  fi
   t="$(_bgwatch_tree "$root")" || true
   case "${OSTYPE:-}" in
     msys*|cygwin*)
@@ -146,7 +170,7 @@ _bgwatch_loop() { # _bgwatch_loop <dir> <nonce> <cmd…> — the watchdog body. 
     if [ -n "$why" ]; then
       : > "$dir/killing"
       if [ -f "$dir/rc" ]; then rm -f "$dir/killing"; return 0; fi
-      _bgwatch_kill "$pid"
+      _bgwatch_kill "$pid" "$dir/stamp" "$dir/log"
       if [ "$why" = idle ]; then _progress_hung "$dir" "$ik" "$PROG_FLAT" "$now"
       else
         printf 'bg: budget %ss passed — killed the process tree (attempt %s)\n' "$b" "$a" >> "$dir/log"
@@ -160,7 +184,7 @@ _bgwatch_loop() { # _bgwatch_loop <dir> <nonce> <cmd…> — the watchdog body. 
       a=$(( a + 1 )); printf '%s\n' "$a" > "$dir/attempt"
       t0="$(date +%s)"; printf '%s\n' "$t0" > "$dir/astart"
       _bgwatch_launch "$dir" "$@"; pid="$_BGW_PID"
-      printf '%s\n' "$pid" > "$dir/pid"
+      printf '%s\n' "$pid" > "$dir/pid"; _bgwatch_stamp "$pid" > "$dir/stamp"
       rm -f "$dir/killing"
       _progress_reset "$dir" "$t0"
     fi
@@ -170,15 +194,17 @@ _bgwatch_loop() { # _bgwatch_loop <dir> <nonce> <cmd…> — the watchdog body. 
 
 bgwatch_start() { # bgwatch_start <dir> [<cmd…>] — launch ONE detached watchdog for the job in <dir>
   # (its runner already started, pid and budget already written). The command rides along so a retry
-  # re-runs exactly what bg_run ran. Writes watch (the nonce), attempt (1) and wpid.
-  local dir="${1:-}" nonce
+  # re-runs exactly what bg_run ran. Writes watch (the nonce), attempt (1), wpid, and the start stamps
+  # of both (stamp, wstamp) so no later kill reaches a process that took over a reused pid number.
+  local dir="${1:-}" nonce p=""
   [ $# -gt 0 ] && shift
   [ -d "$dir" ] || return 0
   nonce="$$.$RANDOM.$RANDOM"
   printf '%s\n' "$nonce" > "$dir/watch"
   printf '1\n' > "$dir/attempt"
+  read -r p 2>/dev/null < "$dir/pid" || true; _bgwatch_stamp "${p%$'\r'}" > "$dir/stamp"
   ( _bgwatch_loop "$dir" "$nonce" "$@" ) </dev/null >/dev/null 2>&1 &
-  printf '%s\n' "$!" > "$dir/wpid"
+  printf '%s\n' "$!" > "$dir/wpid"; _bgwatch_stamp "$!" > "$dir/wstamp"
   return 0
 }
 
@@ -239,8 +265,8 @@ bgwatch_reap() { # bgwatch_reap [<name>] — `bg reap`: for every rc-less job of
   # else the attempt's start) for the idle kill → the hung line + the idle verdict, never a retry. A
   # live watchdog owns its job; a --serve job is never reaped. One `reaped: <name>` line per job;
   # nothing to reap → silent, rc 0. A crashed job (dead runner) has nothing to kill: it stays rc 3.
-  local root="$PRIMARY/.polaris/bg" d n c me b s a p wp now="" t k m x f
-  me="${PWD//\\//}"
+  local root="$PRIMARY/.polaris/bg" d n c me b s a p wp now="" t k m x f B='\'
+  me="${PWD//"$B"//}"
   for d in "$root"/*/; do
     case "$d" in *.prev/) continue;; esac
     [ -e "$d" ] || break
@@ -248,8 +274,8 @@ bgwatch_reap() { # bgwatch_reap [<name>] — `bg reap`: for every rc-less job of
     [ -z "${1:-}" ] || [ "$n" = "$1" ] || continue
     [ -f "$d/rc" ] || [ -f "$d/serve" ] && continue
     p=""; read -r p 2>/dev/null < "$d/pid" || true; p="${p%$'\r'}"
-    bg_alive "$p" || continue
-    c=""; IFS= read -r c 2>/dev/null < "$d/cwd" || true; c="${c%$'\r'}"; c="${c//\\//}"
+    bg_alive "$p" && _bgwatch_mine "$p" "$d/stamp" || continue
+    c=""; IFS= read -r c 2>/dev/null < "$d/cwd" || true; c="${c%$'\r'}"; c="${c//"$B"//}"
     _bgwatch_same "$c" "$me" || continue
     b=""; read -r b 2>/dev/null < "$d/budget" || true; b="${b%$'\r'}"
     case "$b" in ''|*[!0-9]*) c=""; IFS= read -r c 2>/dev/null < "$d/cmd" || true; b="$(bgwatch_budget "$n" "${c%$'\r'}")";; esac
@@ -270,13 +296,13 @@ bgwatch_reap() { # bgwatch_reap [<name>] — `bg reap`: for every rc-less job of
       [ $(( now - m )) -gt "$k" ] || continue
       f=""; IFS="$POLARIS_TAB" read -r x f 2>/dev/null < "$d/warn" || true; f="${f%$'\r'}"; f="${f:-watchdog lost}"
       printf 'reaped\n' > "$d/watch"; : > "$d/killing"
-      _bgwatch_kill "$p"
+      _bgwatch_kill "$p" "$d/stamp" "$d/log"
       _progress_hung "$d" "$k" "$f" "$now"
       _bgwatch_over "$d" "$b" "$a" idle "$f"
     else
       if bg_alive "$wp" && [ $(( now - s )) -le $(( b + 15 )) ]; then continue; fi
       printf 'reaped\n' > "$d/watch"; : > "$d/killing"
-      _bgwatch_kill "$p"
+      _bgwatch_kill "$p" "$d/stamp" "$d/log"
       printf 'bg: budget %ss passed — killed the process tree (attempt %s)\n' "$b" "$a" >> "$d/log"
       _bgwatch_over "$d" "$b" "$a"
     fi
@@ -318,6 +344,7 @@ _bgwatch_reaper() { # _bgwatch_reaper [--dry-run] — `polaris reap` (never-stal
     for x in pid wpid; do
       p=""; read -r p 2>/dev/null < "$d/$x" || true; p="${p%$'\r'}"
       bg_alive "$p" || continue
+      t=stamp; [ "$x" = wpid ] && t=wstamp; _bgwatch_mine "$p" "$d/$t" || continue
       if [ -f "$d/rc" ]; then [ $(( now - e )) -gt 60 ] && L="$L$p${T}job $n: its $x still runs $(bg_age $(( now - e ))) after the job ended$N"
       elif [ "$x" = pid ] && ! bg_alive "$w"; then L="$L$p${T}job $n: running with no watchdog and no verdict$N"; fi
     done

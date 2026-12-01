@@ -49,7 +49,7 @@ rc=0
 drain = on
 temp files left: 0
 == 9. the allowlist literal == KEYS.tsv machine rows ==
-literal: 45 · machine rows: 45 · same: yes
+literal: 46 · machine rows: 46 · same: yes
 seed rows: claim
 rows not 6 fields: 0
 == 10. the zero-touch keys (shared-kit.md § 9) ride the machine layer ==

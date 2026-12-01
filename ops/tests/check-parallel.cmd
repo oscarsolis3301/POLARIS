@@ -68,4 +68,11 @@ O --only e-plain
 O --only nope
 echo '== --update with a list goes one at a time =='
 O --only f-plain,e-plain --update
+echo '== the default job count: 4 on msys/cygwin, cores elsewhere, the flag still wins =='
+J() { ( die() { echo "$*"; exit 1; }; . "$(pwd)/kit/ops/lib/check.sh" >/dev/null 2>&1; OSTYPE="$1"; unset POLARIS_CHECK_JOBS; [ -n "$3" ] && POLARIS_CHECK_JOBS="$3"; _check_jobs $2 ); }
+echo "msys: $(J msys)"
+echo "cygwin: $(J cygwin)"
+echo "msys, flag 7: $(J msys 7)"
+echo "msys, env 6: $(J msys '' 6)"
+[ "$(J linux-gnu)" -ge 1 ] && [ "$(J linux-gnu)" -le 12 ] && echo "linux: cores, 1..12"
 echo "temp left behind: $(ls -A "$FIX/tmp" | wc -l | tr -d ' ')"
