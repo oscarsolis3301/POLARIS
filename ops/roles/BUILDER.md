@@ -88,6 +88,8 @@ Two paths keep the classic ending, byte-for-byte: `landing: integrator` in `ops/
 
 An ownership violation means you revert the stray change (or hand back if it was necessary) — never argue with the gate. After the collect, report: task ID, branch, one-line summary, test results — and whether the task landed, queued, or stays in `review/`.
 
+**Run it yourself.** A command goes to the owner (or back to your conductor) only after the kit or Claude Code refused it for you, and you quote that refusal; a step you did not try is never handed over (`bash ops/polaris doc PROTOCOL "SAVE HOPS"`).
+
 **Conductor-entered? You never end the run.** Do not run `bash ops/polaris finish`, never fire
 `notify-gate done`, and never open a reply with `# 🎉 Complete!` or any `🎉`. Your task going green is
 a **handoff, not an ending** — even when your own tail landed and sealed it, the run is still checked,

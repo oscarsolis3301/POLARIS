@@ -128,6 +128,13 @@ the approved plan's yes while the owner was away.
 
 ## 🚩 Handing a step to the human
 
+**Run it yourself.** A command goes to the owner only after the kit or Claude Code refused it for
+you, and you quote that refusal. "You are responsible the moment I approve a plan" (the owner): a
+handed-over command is downtime. `bash ops/polaris prefs --set auto_major=on` is run, never
+handed over; a refused step goes over WITH the refusal quoted (🚩 `prefs` said "no agent may set
+the dial" — then the command). The close's "yours" list holds only quoted refusals and steps that
+need a person by nature (another machine, a sign-in or one-time code, the autonomy dial).
+
 - **Long, mechanical, no judgement in it?** Run it yourself, detached: one command per line in a file, then
   `bash ops/polaris bg run <name> --steps <file>` and collect once. 🚩 only what needs a person, only while they are here.
 
