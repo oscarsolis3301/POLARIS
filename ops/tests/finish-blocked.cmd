@@ -74,3 +74,19 @@ echo "== finish as a background job of its own =="
   echo "rc=$(tr -d '\r\n' < .polaris/bg/fin/rc)"
   grep -oE 'finish: (run complete|not done)' .polaris/bg/fin/log
   grep -c 'background job fin' .polaris/bg/fin/log || true )
+# never-stall § 16.6 (T-400, appended): a job record whose pid is gone and whose log is older than its
+# budget is closed by finish — `orphaned: closed by finish` in the log, rc 125 — instead of blocking the
+# close for a day. A dead record whose log is still young, and a live one, stay pending exactly as before.
+echo "== orphaned records: closed when dead AND past the budget, pending otherwise =="
+J="$R/.polaris/bg"
+mkdir -p "$J/stale" "$J/young"
+: > "$J/stale/pid"; printf '60\n' > "$J/stale/budget"; printf 'last words\n' > "$J/stale/log"
+touch -t 202001010000 "$J/stale/log"
+: > "$J/young/pid"; printf '3600\n' > "$J/young/budget"; printf 'still writing\n' > "$J/young/log"
+F
+printf '%s\n' "$OUT" | grep '^⛔ pending' | grep -o 'background job [a-z]* [a-z?]*'
+printf '%s\n' "$OUT" | grep -o 'closed orphaned background job [a-z]*'
+echo "stale rc=$(tr -d '\r\n' < "$J/stale/rc") · last log line: $(tail -n 1 "$J/stale/log")"
+[ -f "$J/young/rc" ] && echo 'young: closed (WRONG)' || echo 'young: no rc, still pending'
+rm -rf "$J/young"
+F

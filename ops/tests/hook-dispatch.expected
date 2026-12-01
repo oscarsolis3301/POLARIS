@@ -62,7 +62,7 @@ none  PermissionRequest            none
 none  UserPromptSubmit             none
 none  Edit                         none rc 0
 == (d) name hygiene ==
-functions defined by the four guards: 39 · duplicates: 0
+functions defined by the four guards: 42 · duplicates: 0
 sourced into one shell: the same set
 dispatcher functions: 12 · not _dp_*: 0 · shared with a guard: 0
 == (e) SessionStart ==
