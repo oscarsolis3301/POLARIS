@@ -1,0 +1,5 @@
+[a {tests} b] -> [a tests/api/ b]
+[run {tests} then {tests}] -> [run tests/api/ then tests/api/]
+[{tests}] -> [tests/api/ tests/d&b\x/]
+[say "{tests}" done] -> [say "tests/api/ tests/d&b\x/" done]
+[run-everything] -> [run-everything]

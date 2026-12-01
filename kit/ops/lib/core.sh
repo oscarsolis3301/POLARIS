@@ -684,8 +684,15 @@ EOF
     return 1
   fi
   [ -z "$cmds" ] || printf '%s\n' "$cmds"
-  # bash 5.2 turns patsub_replacement ON: an unquoted replacement would expand `&` — quote it.
-  [ -z "$globs" ] || printf '%s\n' "${tpl//"{tests}"/"$globs"}"
+  [ -n "$globs" ] || return 0
+  # No ${tpl//pat/rep}: bash 3.2 keeps a quoted replacement's quotes literally, and bash 5.2's
+  # patsub_replacement expands an unquoted `&`. Cut on {tests} with # and %% — portable everywhere.
+  local k='{tests}' out=""
+  while :; do
+    case "$tpl" in *"$k"*) ;; *) break;; esac
+    out="$out${tpl%%"$k"*}$globs"; tpl=${tpl#*"$k"}
+  done
+  printf '%s\n' "$out$tpl"
   return 0
 }
 suite_stamp_scope() { # suite_stamp_scope [<file>] — field 3 of the suite stamp (default
