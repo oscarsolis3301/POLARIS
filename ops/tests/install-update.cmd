@@ -72,7 +72,7 @@ OLD17() { printf 'update_hops_hint() { # a 6.12-6.17 kit: it knows the layout pa
 SAID() { sed -n 's/^✅ \(\.claude\/settings\.json: .*\)$/\1/p' "$OUT"; }
 SAME() { if cmp -s "$1" "$SJ"; then echo 'settings.json: byte-identical'; else echo 'settings.json: REWRITTEN'; fi; }
 WRITE() { # WRITE <indent> <lf|crlf> [rule] [key…] — settings.json = the kit's object, minus its last allow rule / those keys
-  python - "$KSJ" "$SJ" "$@" <<'PY'
+  PYTHONIOENCODING=utf-8 python - "$KSJ" "$SJ" "$@" <<'PY'
 import json, sys
 kit, out, indent, nl, drop = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4], sys.argv[5:]
 d = json.load(open(kit, encoding="utf-8"))
@@ -86,7 +86,7 @@ open(out, "wb").write(text.replace("\n", "\r\n" if nl == "crlf" else "\n").encod
 PY
 }
 ENDS() { # ENDS <lf|crlf> — every line's ending, on bytes; then whether the object is the kit's own now
-  python - "$SJ" "$KSJ" "$1" <<'PY' | tr -d '\r'
+  PYTHONIOENCODING=utf-8 python - "$SJ" "$KSJ" "$1" <<'PY' | tr -d '\r'
 import json, sys
 raw = open(sys.argv[1], "rb").read()
 lines = raw.split(b"\n")[:-1]
@@ -182,7 +182,7 @@ c11() { lane 11
   # walk-away § 4.3 (T-319): a 6.19.0 settings.json — the kit's object without the four 6.20.0
   # events. The update adds each exactly once, under its own event; the next update is a no-op.
   echo '--- 11. a 6.19 settings.json: the four new registrations merge once, a re-run touches nothing'
-  python - "$KSJ" "$SJ" <<'PY'
+  PYTHONIOENCODING=utf-8 python - "$KSJ" "$SJ" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1], encoding="utf-8"))
 for ev in ("SubagentStop", "StopFailure", "PermissionRequest", "PermissionDenied"):
@@ -191,7 +191,7 @@ open(sys.argv[2], "wb").write((json.dumps(d, indent=2) + "\n").encode("utf-8"))
 PY
   I VERDICT=not POLARIS_SHA=abc1234
   SAID
-  python - "$SJ" <<'PY' | tr -d '\r'
+  PYTHONIOENCODING=utf-8 python - "$SJ" <<'PY' | tr -d '\r'
 import json, sys
 h = json.load(open(sys.argv[1], encoding="utf-8"))["hooks"]
 for ev in ("Stop", "SubagentStop", "StopFailure", "PermissionRequest", "PermissionDenied"):
@@ -211,7 +211,7 @@ c12() { lane 12
   # rules in place of its verb-by-verb ones, plus a rule of the human's own. The merge removes exactly
   # the two blanket strings, adds the narrow set, keeps the human's rule once; the next install is a no-op.
   echo '--- 12. a pre-7.1 settings.json: the blanket ops/polaris rules go, the narrow set arrives, a re-run touches nothing'
-  python - "$KSJ" "$SJ" <<'PY'
+  PYTHONIOENCODING=utf-8 python - "$KSJ" "$SJ" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1], encoding="utf-8"))
 a = [r for r in d["permissions"]["allow"] if not r.startswith(("Bash(bash ops/polaris ", "Bash(ops/polaris "))]
@@ -220,7 +220,7 @@ open(sys.argv[2], "wb").write((json.dumps(d, indent=2) + "\n").encode("utf-8"))
 PY
   I VERDICT=not POLARIS_SHA=abc1234
   SAID
-  python - "$SJ" "$KSJ" <<'PY' | tr -d '\r'
+  PYTHONIOENCODING=utf-8 python - "$SJ" "$KSJ" <<'PY' | tr -d '\r'
 import json, sys
 allow = json.load(open(sys.argv[1], encoding="utf-8"))["permissions"]["allow"]
 kit = json.load(open(sys.argv[2], encoding="utf-8"))["permissions"]["allow"]

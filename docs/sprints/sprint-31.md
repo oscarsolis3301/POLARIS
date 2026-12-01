@@ -33,7 +33,7 @@ pinned there. This is the W1 owner of kit/ops/polaris, KEYS.tsv, core.sh, bg.sh 
 - [ ] api-kit: rows for bgidle_judge and the three keys only
 
 ## T-360 — "No session ends with an unwatched background command - the stop hook blocks once and names the watch remedy, and the arm-the-pulse hint defaults to every 10 minutes"
-points 3 · risk high · landed 8d358fd2 (2026-11-30) · claimed 2026-11-30
+points 3 · risk high · landed 8d358fd2 (2026-11-30) · claimed 2026-11-30 → done 2026-11-30
 files touched: kit/ops/hooks/handover-hook.sh, ops/tests/handover-stop.cmd, ops/tests/handover-stop.expected, ops/tests/stop-away.expected
 
 ### Why
@@ -103,7 +103,7 @@ for the moved lines. risk: high — covered by `approve --plan never-stall` (pla
 - grant: ops/tests/install-update.expected — re-install must remove the two old blanket allow strings (exact match, _NARROW_OLD) so existing per-project installs lose the hole too; pin it in install-update
 
 ## T-367 — The bg-idle drill never leaves a hung process behind, even when interrupted
-points 2 · risk normal · landed 0a1e87aa (2026-11-30) · claimed 2026-11-30
+points 2 · risk normal · landed 0a1e87aa (2026-11-30) · claimed 2026-11-30 → done 2026-11-30
 files touched: ops/tests/bg-idle.cmd, ops/tests/bg-idle.expected
 
 ### Why
@@ -119,7 +119,7 @@ bg-idle process survives a run. Expected output byte-identical unless a cleanup 
 - assumed: section e budget 4s→10s (conductor 2026-11-30): the cap verdict needs ≥2 samples and a loaded Windows box took <2 in 4 s; real budgets are ≥300 s
 
 ## T-368 — The golden runner can never hang - every golden runs under a time limit, and a golden that leaves processes behind is red and cleaned up
-points 5 · risk normal · landed eb6fbd1d (2026-11-30) · claimed 2026-11-30
+points 5 · risk normal · landed eb6fbd1d (2026-11-30) · claimed 2026-11-30 → done 2026-11-30
 files touched: kit/ops/lib/check.sh, ops/tests/check-runner.cmd, ops/tests/check-runner.expected
 
 ### Why
@@ -147,7 +147,7 @@ green. Every existing golden's verdict unchanged. Private `_check_*` helpers onl
 - assumed: floor 300 s / cap 1800 s (conductor 2026-11-30): this machine's CLI start is ~15 s and hook-dispatch alone is 910 s; T-370 lowers it
 
 ## T-371 — awake-hook's live path never starts a real daemon in the drill, whatever the machine load
-points 2 · risk normal · landed d12b6c89 (2026-11-30) · claimed 2026-11-30
+points 2 · risk normal · landed d12b6c89 (2026-11-30) · claimed 2026-11-30 → done 2026-11-30
 files touched: ops/tests/awake-hook.cmd
 
 ### Why
@@ -164,7 +164,7 @@ expected line byte-identical; prove it green 3 times in a row in the background.
 - awake-hook drill: daemon/beat touched to 2030 (ah_spawn's now-beat<TICK*3 test can't go stale under load); EXIT trap stops any daemon via its own stop seam, never a kill by name or by daemon/pid (holds the hook's $$). check --only awake-hook,bg-idle green, then awake-hook green 3x in a row (bg t371-x3). No kit seam needed; .expected unchanged.
 
 ## T-373 — bg-budget never trips the leak check - its jobs' watchdogs are gone before the drill ends, on any machine
-points 2 · risk normal · landed ee4de0d2 (2026-11-30) · claimed 2026-11-30
+points 2 · risk normal · landed ee4de0d2 (2026-11-30) · claimed 2026-11-30 → done 2026-11-30
 files touched: ops/tests/bg-budget.cmd
 
 ### Why
@@ -186,3 +186,16 @@ kit/ops/lib/bgwatch.sh. Prove bg-budget green 3 times in a row through the runne
 - amend: deps -T-368 — fix card for the open wave: it lands on the same wave (wave cut, it owns check.sh which the wave changed)
 - cause: section d killed the rp watchdog with a bare kill, orphaning its poll's sleep 5 (ppid 1, tagged) and finished jobs' watchdogs (orphans) exit only on their next 5 s poll — either can outlive the runner's 1 s grace on a loaded machine. Fix: drill stops the watchdog whole via _bgwatch_kill (fixture-env marker) and, on EXIT, waits <=30 s for every wpid/pid tree it started; check.sh unchanged
 - also: section d backdates start 91 s (was 100) — a reap slower than 5 s after the backdate read the live watchdog as overdue (seen once: 'reap with a live watchdog: 1'); now 14 s slack, output identical. Proof: bg-budget green 4x through the runner + check-runner green
+
+## T-377 — perm-tools and install-update print their middle dots as UTF-8 whatever Python's default encoding
+points 1 · risk normal · landed f60884b7 (2026-11-30) · claimed 2026-11-30
+files touched: ops/tests/install-update.cmd, ops/tests/perm-tools.cmd
+
+### Why
+2026-11-30: T-366's post-merge run-verify went red on perm-tools (:51) and install-update (:230) only
+because each golden's inline Python prints "·" and this Windows PC's Python writes cp1252 when stdout is a
+pipe (`python -c "import sys; print(sys.stdout.encoding)" | cat` → cp1252), so the expected `·` arrives as
+byte 0xB7. Make both Python calls write UTF-8 regardless of machine defaults (PYTHONIOENCODING=utf-8 on
+those invocations, or sys.stdout.reconfigure(encoding="utf-8") in the snippet). Expected files stay
+byte-identical.
+- amend: deps -T-366 — fix card for T-366's post-merge verify: it must land before T-366 can be done

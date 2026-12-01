@@ -38,7 +38,7 @@ printf 'union blocks intact: bootstrap.py %s · admin.sh %s\n' \
 # one verb at a time, both spellings, mirroring bootstrap.py's _NARROW_VERBS — never the blanket
 # `Bash(bash ops/polaris:*)`, which also matched `bg run x -- <anything>` and `watch -- <anything>`, so
 # auto mode never judged the command inside them. Probes use Claude Code's prefix model (setup-narrow's).
-python - "$S" <<'PY' | tr -d '\r'
+PYTHONIOENCODING=utf-8 python - "$S" <<'PY' | tr -d '\r'
 import json, sys
 allow = json.load(open(sys.argv[1], encoding="utf-8"))["permissions"]["allow"]
 def match(rule, cmd):
