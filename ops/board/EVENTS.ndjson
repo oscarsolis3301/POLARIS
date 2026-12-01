@@ -1801,3 +1801,4 @@
 {"ts":1796107782,"ev":"note","id":"T-379","who":"oscar@Dino","note":""}
 {"ts":1796107794,"ev":"promote","id":"T-369","who":"oscar@Dino","note":"deps done: T-368, T-356, T-355","pts":3}
 {"ts":1796107859,"ev":"handoff","id":"T-379","who":"oscar@Dino","note":""}
+{"ts":1796107885,"ev":"claim","id":"T-369","who":"oscar@Dino","note":"","pts":3}
