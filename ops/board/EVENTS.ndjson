@@ -1888,3 +1888,4 @@
 {"ts":1796144288,"ev":"promote","id":"T-387","who":"oscar@Dino","note":"deps done: T-385","pts":3}
 {"ts":1796144317,"ev":"new","id":"T-388","who":"oscar@Dino","note":"ready","pts":1}
 {"ts":1796144339,"ev":"claim","id":"T-388","who":"oscar@Dino","note":"","pts":1}
+{"ts":1796144343,"ev":"claim","id":"T-387","who":"oscar@Dino","note":"","pts":3}
