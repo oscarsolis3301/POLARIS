@@ -1967,3 +1967,4 @@
 {"ts":1796168056,"ev":"promote","id":"T-396","who":"oscar@Dino","note":"deps done: none","pts":5}
 {"ts":1796168059,"ev":"promote","id":"T-400","who":"oscar@Dino","note":"deps done: none","pts":3}
 {"ts":1796168125,"ev":"claim","id":"T-396","who":"oscar@Dino","note":"","pts":5}
+{"ts":1796168134,"ev":"claim","id":"T-400","who":"oscar@Dino","note":"","pts":3}
