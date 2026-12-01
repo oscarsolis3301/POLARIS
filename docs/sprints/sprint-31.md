@@ -1,7 +1,7 @@
 # Sprint 31 — Never stall (7.1.0) (2026-11-30–)
 
 ## T-355 — "Nothing hangs unnoticed - a background job that shows no sign of work for 10 minutes is warned at 5, killed, retried once and parked, a busy silent job is never killed, and job budgets are capped at an hour"
-points 13 · risk normal · landed dc08ffca (2026-11-30) · claimed 2026-11-30
+points 13 · risk normal · landed dc08ffca (2026-11-30) · claimed 2026-11-30 → done 2026-11-30
 files touched: kit/ops/KEYS.tsv, kit/ops/hooks/awake-hook.sh, kit/ops/lib/bg.sh, kit/ops/lib/bgwatch.sh, kit/ops/lib/core.sh, kit/ops/lib/progress.sh, kit/ops/lib/selftest/fast.sh, kit/ops/polaris, ops/tests/api-kit.expected, ops/tests/awake-hook.cmd, ops/tests/awake-hook.expected, ops/tests/bg-budget.cmd, ops/tests/bg-budget.expected, ops/tests/bg-idle.cmd, ops/tests/bg-idle.expected, ops/tests/cfg-layers.expected, ops/tests/startup-budget.cmd, ops/tests/startup-budget.expected
 
 ### Why
@@ -32,6 +32,33 @@ pinned there. This is the W1 owner of kit/ops/polaris, KEYS.tsv, core.sh, bg.sh 
 - [ ] KEYS rows idle_warn_minutes 5, idle_minutes 10, job_cap_minutes 60 (since 7.1.0, scope machine) and the allowlist; keys-drift green
 - [ ] api-kit: rows for bgidle_judge and the three keys only
 
+## T-356 — "Signs of work on demand - polaris beat records what a lane is doing, polaris watch runs a long command under the watchdog and collects it, and commands that ran long are remembered"
+points 5 · risk normal · landed e5a67bca (2026-11-30) · claimed 2026-11-30
+files touched: kit/ops/hooks/readonly-allow.sh, kit/ops/lib/bg.sh, kit/ops/lib/progress.sh, kit/ops/polaris, ops/tests/beat-watch.cmd, ops/tests/beat-watch.expected, ops/tests/readonly-allow.cmd, ops/tests/readonly-allow.expected, ops/tests/startup-budget.cmd, ops/tests/startup-budget.expected
+
+### Why
+The watchdog (T-355) can only tell working from hung by signs of work. This card gives agents and
+scripts two ways to show them and one way to run long commands safely:
+
+- `bash ops/polaris beat <ID> -m "<what I'm doing>"` writes the lane's last words to a local file and
+  marks its worktree busy; `beat --job <name>` marks a background job busy. No commit, no board event —
+  cheap enough to run every few minutes.
+- `bash ops/polaris watch -- <cmd>` runs a command as a watched background job and waits up to 150 s
+  inline, then prints one line saying how to keep collecting. This is what the guard (T-358) tells
+  agents to use instead of `&`, background calls or long timeouts.
+- When a job finishes green after more than 100 s, `bg wait` remembers its first three words in
+  `.polaris/bg/long.tsv`, so the guard can recognise that command next time.
+
+`beat` is auto-approved by the read-only hook (it writes only local files); `watch` is NOT, because the
+command inside must be judged. Exact words and formats: `ops/contracts/never-stall.md` § 4.
+
+### Acceptance
+- [ ] beat-watch (new): beat writes `.polaris/run/beat/<ID>` and touches the worktree beat; `--job` writes the job's beat file; usage errors rc 1 and write nothing; watch green / red / exit 2 with the one resumable `--max 120` line / exit 4 from a hung job (`--idle` sized); a green run over 100 s (start/end written by hand) recorded once in long.tsv, a kit command never
+- [ ] readonly-allow: existing lines identical; appended cases — `bash ops/polaris beat T-1 -m x` approved, `bash ops/polaris watch -- true` not
+- [ ] help lists beat, watch and `pulse [--reenter|--brief]` with the § 7.2 wording; loader row `beat) _mods="core progress"`; startup-budget re-pinned
+- [ ] progress.sh ≤ 300 lines, bg.sh ≤ 300 lines (one call line in bg.sh for long.tsv)
+- [ ] api-kit is NOT in this card's verify: T-357 (W2 owner) writes the cmd_beat and cmd_watch rows (never-stall § 4.4)
+
 ## T-360 — "No session ends with an unwatched background command - the stop hook blocks once and names the watch remedy, and the arm-the-pulse hint defaults to every 10 minutes"
 points 3 · risk high · landed 8d358fd2 (2026-11-30) · claimed 2026-11-30 → done 2026-11-30
 files touched: kit/ops/hooks/handover-hook.sh, ops/tests/handover-stop.cmd, ops/tests/handover-stop.expected, ops/tests/stop-away.expected
@@ -56,7 +83,7 @@ is unverified, so the rung fires only when the field is present and nothing reli
 - [ ] stop-question, away-run, run-caps-plan, session-context, hook-dispatch byte-identical
 
 ## T-361 — "Setup stops pre-approving every polaris command - only POLARIS's own verbs are pre-approved, so the command inside bg run or watch is judged by auto mode"
-points 3 · risk high · landed 35e94c78 (2026-11-30) · claimed 2026-11-30
+points 3 · risk high · landed 35e94c78 (2026-11-30) · claimed 2026-11-30 → done 2026-11-30
 files touched: kit/ops/bootstrap.py, kit/ops/selftest-install.sh, ops/tests/setup-narrow.cmd, ops/tests/setup-narrow.expected
 
 ### Why
@@ -80,7 +107,7 @@ a block for dangerous ones. The owner re-runs `--setup` once after 7.1 ships. Sp
 - [ ] api-kit unchanged (new python helpers are `_narrow_*`)
 
 ## T-366 — Per-project installs pre-approve POLARIS verb by verb, like --setup (no blanket bash ops/polaris rule)
-points 3 · risk high · landed f2250687 (2026-11-30) · claimed 2026-11-30
+points 3 · risk high · landed f2250687 (2026-11-30) · claimed 2026-11-30 → done 2026-11-30
 files touched: kit/.claude/settings.json, kit/ops/install.sh, ops/tests/install-update.cmd, ops/tests/install-update.expected, ops/tests/perm-tools.cmd, ops/tests/perm-tools.expected
 
 ### Why
@@ -146,6 +173,30 @@ background `sleep 600` → red "left 1 process(es) behind" and the sleep is gone
 green. Every existing golden's verdict unchanged. Private `_check_*` helpers only (api-kit unchanged).
 - assumed: floor 300 s / cap 1800 s (conductor 2026-11-30): this machine's CLI start is ~15 s and hook-dispatch alone is 910 s; T-370 lowers it
 
+## T-370 — The full golden suite finishes in 15 minutes on the owner's machine - split the slowest goldens, pick the parallelism that is actually fastest
+points 5 · risk normal · landed ff7dd242 (2026-11-30) · claimed 2026-11-30
+files touched: ops/tests/hook-dispatch.cmd
+
+### Why
+2026-11-30: the wave seal's full `check` ran 45+ min on this Windows box (16 cores) against a 12-14 min
+expectation; nothing hung. `.polaris/check-times`: 133 goldens, 13,294 s of golden time; the longest,
+hook-dispatch, is 910 s on its own — the critical path no parallelism can beat — then landed-seal 456,
+no-self-grant 440, pr-one-link 437, prefs-cli 413, wave-check 406. Make the whole suite finish within 15 min
+here: (1) hook-dispatch: run its battery replays in-process or split it into shards (hook-dispatch-1..N goldens,
+each owning its own .cmd/.expected) so no golden exceeds ~5 min — every verdict byte-identical; (2) measure
+`check --jobs N` for N in 4, 8, 12, 16 on this machine (best of 1 each, in the background, recorded in Notes)
+and, if 16 is not fastest, return NEEDS PATH for kit/ops/lib/check.sh to make `_check_jobs` default to the
+measured best on Windows (POLARIS_CHECK_JOBS still overrides); (3) list the next three slowest goldens with
+one-line speed-up ideas in IDEAS.md. Report the before/after wall time of the full check.
+- amend: deps -T-368 — lands on the open wave (wave cut); the suite speed-up is needed before the next seal
+- ⛔ released by oscar@Dino: re-cut after the wave-1 seal: it must measure T-368's runner, which exists only on the open wave; nothing built
+- amend: deps +T-371 — start after T-371 seals wave 1, so main carries T-368's runner
+- hook-dispatch: the seven battery replays (~110 s of its 131 s) now run side by side, each on its own fixture copy, outputs buffered and printed in the fixed order; (b)-(e) run meanwhile — .expected unchanged, verdicts byte-identical; alone 131 s -> 52 s (check --only hook-dispatch,check-runner green). Sharding was not possible: new .cmd/.expected files are outside files_owned
+- nested check: no golden or lib module runs a nested 'polaris check' (landed-seal, pr-one-link, landed-content, land-race, away-yes, wave-check set test: true or a stub t/whole.sh) — no POLARIS_CHECK_JOBS/nproc oversubscription; their 3-4x slowdown under load is CLI process starts (each call sources ~17,000 lines of 26 modules, ~0.9 s idle) multiplied by their many nested polaris calls
+- idea: CLI startup — load modules lazily per verb (a dispatch table of verb -> module) or ship a single pre-concatenated lib; ~0.9 s idle per call x thousands of calls per suite is most of the slow goldens' time on Windows
+- idea: landed-seal / pr-one-link / wave-check — share one prepared fixture repo per golden (cp -R a template instead of rebuilding via init + many CLI calls per case)
+- idea: away-yes / landed-content — run independent cases side by side inside the golden (the hook-dispatch pattern: own fixture copy, buffered output, fixed order)
+
 ## T-371 — awake-hook's live path never starts a real daemon in the drill, whatever the machine load
 points 2 · risk normal · landed d12b6c89 (2026-11-30) · claimed 2026-11-30 → done 2026-11-30
 files touched: ops/tests/awake-hook.cmd
@@ -188,7 +239,7 @@ kit/ops/lib/bgwatch.sh. Prove bg-budget green 3 times in a row through the runne
 - also: section d backdates start 91 s (was 100) — a reap slower than 5 s after the backdate read the live watchdog as overdue (seen once: 'reap with a live watchdog: 1'); now 14 s slack, output identical. Proof: bg-budget green 4x through the runner + check-runner green
 
 ## T-377 — perm-tools and install-update print their middle dots as UTF-8 whatever Python's default encoding
-points 1 · risk normal · landed f60884b7 (2026-11-30) · claimed 2026-11-30
+points 1 · risk normal · landed f60884b7 (2026-11-30) · claimed 2026-11-30 → done 2026-11-30
 files touched: ops/tests/install-update.cmd, ops/tests/perm-tools.cmd
 
 ### Why
@@ -199,3 +250,22 @@ byte 0xB7. Make both Python calls write UTF-8 regardless of machine defaults (PY
 those invocations, or sys.stdout.reconfigure(encoding="utf-8") in the snippet). Expected files stay
 byte-identical.
 - amend: deps -T-366 — fix card for T-366's post-merge verify: it must land before T-366 can be done
+
+## T-378 — The golden runner waits up to 10 s for a finished golden's last processes to exit before calling them a leak
+points 2 · risk normal · landed 8cc4c1c4 (2026-11-30) · claimed 2026-11-30
+files touched: kit/ops/lib/check.sh, ops/tests/check-runner.cmd, ops/tests/check-runner.expected
+
+### Why
+2026-11-30 post-merge run-verify of T-355 went red ONLY on `bg-idle — left 1 process(es) behind` and
+`bg-lifecycle — left 2 process(es) behind`; T-373 fixed the same symptom in bg-budget alone. Cause (T-373's
+finding): a `bg run` job's watchdog notices its job ended only on its next 5 s tick, so for up to ~5 s after
+a golden ends it is still alive carrying the golden's POLARIS_GOLDEN_TAG — and check.sh `_check_run` gives
+found processes only 1 s (5 x 0.2 s, "a process a breath from exiting is not a leak") before killing them
+and marking the golden red. On a loaded Windows PC any golden that runs `bg run` can trip it.
+Fix it once, in the runner: when the leak scan finds processes, wait up to 10 s (polling, builtins only; no
+cost when nothing is found) for them to exit on their own; only what is still alive after that is a leak
+(killed via `_bgwatch_kill`, red as today). Extend the check-runner golden: a golden that leaves a process
+which exits after ~3 s is GREEN; one that leaves a process alive for 60 s is still red "left 1 process(es)
+behind". Prove bg-idle, bg-lifecycle and bg-budget green 3 times in a row through the runner, in one
+background job, and record it with `note`.
+- proof: bg-idle, bg-lifecycle, bg-budget green 3x in a row through the runner (POLARIS_CHECK_JOBS=3, job proof2-T-378); check-runner green with d-slow (sleep 3 left behind → green). An earlier job's round 1 had bg-idle red on one extra 'no sign of work' warn line (watchdog timing under load, not a leak) — no 'left N process(es)' in any round

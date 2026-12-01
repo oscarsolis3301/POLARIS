@@ -3,10 +3,12 @@
 # and its whole tree is killed past it; a process still carrying its POLARIS_GOLDEN_TAG after it
 # exits is a leak — killed, and red even when the output matched.
 #
-# A scratch repo with three goldens: a-block blocks forever (cat on a fifo with no writer), b-leak
+# A scratch repo with four goldens: a-block blocks forever (cat on a fifo with no writer), b-leak
 # passes but leaves a background sleep 600 holding its stdout (with the old runner the serial path,
-# and the parallel "alone" re-run, waited on that sleep for ten minutes), c-clean passes. Run side by
-# side, then one at a time: the same lines both ways (a-block, red beside others, runs once more
+# and the parallel "alone" re-run, waited on that sleep for ten minutes), c-clean passes, d-slow
+# passes and leaves a sleep 3 that exits on its own — green: the runner waits up to 10 s for a found
+# process to go before calling it a leak (T-378), while b-leak's sleep outlives that and stays red.
+# Run side by side, then one at a time: the same lines both ways (a-block, red beside others, runs once more
 # alone and times out again — three starts in all). After each run every pid the goldens wrote down
 # is gone, and so is every process of that check: the inner check runs with a marker variable
 # (CR_MARK) that its workers, deadline timers and goldens all inherit, and none may outlive it — a
@@ -35,11 +37,14 @@ echo never > "$T/a-block.expected"
 printf '%s\n' 'sleep 600 & echo $! >> ../leak.pids; echo leaky' > "$T/b-leak.cmd"
 echo leaky > "$T/b-leak.expected"
 echo 'echo fine' > "$T/c-clean.cmd"; echo fine > "$T/c-clean.expected"
+printf '%s
+' 'sleep 3 > /dev/null 2>&1 & echo $! >> ../slow.pids; echo slow' > "$T/d-slow.cmd"
+echo slow > "$T/d-slow.expected"
 C() { ( cd "$R" && CR_MARK="$MARK" POLARIS_CHECK_LIMIT=3 bash "$KIT" check "$@" 2>&1; echo "rc=$?" ) | tr -d '\r'; }
 
-echo '== three goldens, side by side =='
-C --jobs 3 > "$FIX/three"; cat "$FIX/three"; gone
-echo '== the same three, one at a time =='
+echo '== four goldens, side by side =='
+C --jobs 4 > "$FIX/three"; cat "$FIX/three"; gone
+echo '== the same four, one at a time =='
 C --jobs 1 > "$FIX/one"
 cmp -s "$FIX/one" "$FIX/three" && echo "same output: yes" || { echo "same output: no"; diff "$FIX/three" "$FIX/one"; }
 gone

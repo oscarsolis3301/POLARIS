@@ -9,3 +9,4 @@ selftest-modules-every-other-command 0
 bgwatch-progress-pulse-after-bg 2
 join-migrate-need-scoped 1
 join-before-env 1
+beat-need-scoped 1

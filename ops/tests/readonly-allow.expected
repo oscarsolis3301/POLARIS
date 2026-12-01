@@ -154,3 +154,10 @@ sourced json PowerShell allow: rc 0/0 same · {"hookSpecificOutput":{"hookEventN
 sourced json Bash ask: rc 0/0 same
 sourced json another tool: rc 0/0 same
 sourced no stdin at all: rc 0/0 same
+allow  bash ops/polaris beat T-1 -m x
+allow  bash ops/polaris beat T-356 -m "building the watch verb"
+allow  bash ops/polaris beat --job qa -m "running tests"
+allow  bash ops/polaris beat T-1 -m x && bash ops/polaris bg status
+ask  bash ops/polaris watch -- true
+ask  bash ops/polaris watch --name t --max 60 -- npm test
+ask  bash ops/polaris beat T-1 -m x && bash ops/polaris watch -- true

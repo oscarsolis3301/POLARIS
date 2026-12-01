@@ -4,6 +4,9 @@
 #     call becomes `bash "<that dir>/dispatch.sh" --as <guard>`, inside a machine-project fixture
 #     (CLAUDE_PROJECT_DIR = a dir whose ops/polaris is the launcher, no ops/lib/); its output must
 #     equal the battery's own .expected byte for byte. The batteries themselves are never edited.
+#     SPEED (T-370): the seven replays run side by side, each from its own copy of the fixture, while
+#     (b)-(e) run in this shell; every output is buffered to a file and printed in the fixed order, so
+#     the bytes are the sequential run's. Sequential this golden was the suite's critical path.
 # (b) MERGE — the full dispatcher against the deny > ask > allow composition of the separate scripts.
 # (c) STAND-DOWN — vendored and non-POLARIS dirs: model-guard's verdict and nothing else.
 # (d) NAME HYGIENE — the four guards and the dispatcher share one shell with no collision.
@@ -24,7 +27,8 @@ rp() { # rp <battery> <the battery's guard variable> <guard>
       -e "s#cp \"\\\$H\" \"\\\$HK\";#cp \"\$H\" \"\$HK\"; cp kit/ops/hooks/dispatch.sh \"\${HK%/*}/\";#" \
       "ops/tests/$1.cmd" > "$T/$1.cmd"
   n="$(grep -c -- "--as $3" "$T/$1.cmd")"
-  got="$(CLAUDE_PROJECT_DIR="$T/mp" POLARIS_PREFS= bash -c "$(cat "$T/$1.cmd")" 2>/dev/null)"; rc=$?
+  cp -R "$T/mp" "$T/mp-$1"   # its own fixture copy: the replays run side by side
+  got="$(CLAUDE_PROJECT_DIR="$T/mp-$1" POLARIS_PREFS= bash -c "$(cat "$T/$1.cmd")" 2>/dev/null)"; rc=$?
   want=0; [ -f "ops/tests/$1.rc" ] && want="$(tr -d ' \r\n' < "ops/tests/$1.rc")"
   if [ "$n" -gt 0 ] && [ "$rc" = "$want" ] && printf '%s\n' "$got" | diff -q - "ops/tests/$1.expected" >/dev/null 2>&1; then
     echo "$1: identical"
@@ -32,13 +36,11 @@ rp() { # rp <battery> <the battery's guard variable> <guard>
     echo "$1: DIFFERS (calls rewritten: $n, rc $rc)"; printf '%s\n' "$got" | diff "ops/tests/$1.expected" - | head -20
   fi
 }
-rp readonly-allow H readonly-allow
-rp checkout-guard-denies H checkout-guard
-rp presence-guard H presence-guard
-rp model-guard-v2 H model-guard
-rp ownership-primary HK ownership-guard
-rp permission-hook H permission-hook
-rp handover-stop HOOK handover-hook
+RP=""
+for b in "readonly-allow H readonly-allow" "checkout-guard-denies H checkout-guard" "presence-guard H presence-guard"          "model-guard-v2 H model-guard" "ownership-primary HK ownership-guard" "permission-hook H permission-hook"          "handover-stop HOOK handover-hook"; do
+  set -- $b; rp "$@" > "$T/rp.$1" 2>/dev/null & RP="$RP $!"
+done
+{
 
 export HOME="$T/home" USERPROFILE="$T/home" POLARIS_AWAKE_HOME="$T/home" CLAUDE_CONFIG_DIR="$T/home/.claude"
 export POLARIS_PREFS= CLAUDECODE=1 PYTHONIOENCODING=utf-8
@@ -165,3 +167,7 @@ for d in mp vend none; do
 done
 printf 'syntax ((( error\n' > "$K/dispatch-session.sh"
 o="$(cd "$T/mp" && printf '%s' "$SS" | CLAUDE_PROJECT_DIR="$T/mp" bash "$K/dispatch.sh" SessionStart 2>/dev/null)"; echo "a broken dispatch-session.sh: [${o}] rc $?"
+} > "$T/rest" 2>/dev/null
+wait $RP
+for b in readonly-allow checkout-guard-denies presence-guard model-guard-v2 ownership-primary permission-hook handover-stop; do cat "$T/rp.$b"; done
+cat "$T/rest"

@@ -210,6 +210,9 @@ ra_polaris_ok() {
     find|show|board-fm|status|brain|metrics|why|drift|rules|version|help|history|report|triage|pack|route|--help|-h|'') return 0;;
     # `role`, `doc` and `router` only print kit documents (doc-server § 4): every form is a read.
     role|doc|router) return 0;;
+    # `beat` writes only local files (.polaris/run/beat/<ID>, a worktree or job beat — never-stall § 4.1):
+    # no commit, no board, no spawn — every form is safe. `watch` is NOT here: its command must be judged.
+    beat) return 0;;
     # `prefs` bare shows the layers; `--set`/`--unset`/`--seed`/`--yield` write this computer's
     # preferences or this repo's CONVENTIONS (machine-prefs § 7), so any argument keeps its prompt.
     prefs) [ $# -le 1 ] && return 0 || return 1;;

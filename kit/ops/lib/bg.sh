@@ -257,6 +257,7 @@ bg_wait() { # bg wait <name> [--max <s> | --done] — poll ~2s until the rc file
       [ -n "$s" ] && [ -n "$e" ] && dur="$(bg_age $(( e - s )))"
       bg_tail "$name"
       if [ "$r" = "0" ]; then
+        _progress_long "$name" "$d"   # never-stall § 4.3: a green run over 100 s is remembered in long.tsv
         say "'$name' green — rc 0 in $dur"
         return 0
       fi

@@ -738,11 +738,14 @@ _check_run() {
     _check_late "$out" "$p"
   fi
   _check_leaks "$tag"
-  # a process a breath from exiting is not a leak: up to 1 s for the found ones to go on their own
-  while [ -n "$_CHECK_LEFT" ] && [ "$i" -lt 5 ]; do
+  # a process on its way out is not a leak: up to 10 s for the found ones to go on their own — a
+  # `bg run` watchdog notices its job ended only on its next 5 s tick (T-378). Polled with kill -0
+  # (builtin), 0.2 s steps for the first second, then 0.5 s; nothing found → no wait at all.
+  # i counts tenths of a second waited.
+  while [ -n "$_CHECK_LEFT" ] && [ "$i" -lt 100 ]; do
     alive=""; for p in $_CHECK_LEFT; do kill -0 "$p" 2>/dev/null && alive="$alive $p"; done
     _CHECK_LEFT="$alive"; [ -n "$alive" ] || break
-    sleep 0.2; i=$((i + 1))
+    if [ "$i" -lt 10 ]; then sleep 0.2; i=$((i + 2)); else sleep 0.5; i=$((i + 5)); fi
   done
   [ -n "$_CHECK_LEFT" ] || return 0
   for p in $_CHECK_LEFT; do

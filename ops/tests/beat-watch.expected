@@ -1,0 +1,71 @@
+== a. usage errors: rc 1, nothing written ==
+beat T-1: rc=1
+beat T-1 -m: rc=1
+beat T-1 -x hi: rc=1
+beat bad/id -m hi: rc=1
+beat --job -m hi: rc=1
+beat T-1 -m hi extra: rc=1
+beat T-1 -m '': rc=1
+⛔ beat: no job nope — bash ops/polaris bg status lists them
+rc=1
+beat dir: none
+== b. beat <ID> ==
+beat: T-1 · building the thing now
+rc=0
+<epoch>	building the thing now
+worktree beat: touched
+beat: T-9 · no worktree here
+rc=0
+<epoch>	no worktree here
+text length: 160
+board and tree: untouched
+== c. beat --job <name> ==
+beat: quick · compiling
+rc=0
+<epoch>	compiling
+== d. watch ==
+✅ bg: 'ok' started (pid <pid>) — log: <reg>/ok/log · collect: bash ops/polaris bg wait ok
+hello
+✅ 'ok' green — rc 0 in <t>
+rc=0
+✅ bg: 'bad' started (pid <pid>) — log: <reg>/bad/log · collect: bash ops/polaris bg wait bad
+oops
+⛔ bad red — rc 3 in <t> · full log: <reg>/bad/log
+rc=1
+✅ bg: 'w-<epoch>' started (pid <pid>) — log: <reg>/w-<epoch>/log · collect: bash ops/polaris bg wait w-<epoch>
+default name
+✅ 'w-<epoch>' green — rc 0 in <t>
+rc=0
+✅ bg: 'slow' started (pid <pid>) — log: <reg>/slow/log · collect: bash ops/polaris bg wait slow
+still running — bash ops/polaris bg wait slow --max 120
+rc=2
+slow collected: rc=0
+hung: rc=4
+hung lines in the log: 3
+⛔ stuck hung — no sign of work for 2s (flat: log cpu kid
+watch : rc=1
+watch sh -c true: rc=1
+watch --name x: rc=1
+watch --: rc=1
+watch --max x -- true: rc=1
+watch --bogus -- true: rc=1
+== e. long.tsv ==
+100 s, not over:
+  (none)
+✅ 'build' green — rc 0 in <t>
+150 s:
+  npm run build	150
+waited again:
+  npm run build	150
+same prefix:
+  npm run build	150
+two words:
+  npm run build	150
+  make all	200
+kit commands:
+  npm run build	150
+  make all	200
+a red run:
+  npm run build	150
+  make all	200
+marker: yes
