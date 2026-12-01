@@ -1772,3 +1772,4 @@
 {"ts":1796106152,"ev":"promote","id":"T-375","who":"oscar@Dino","note":"deps done: T-355","pts":8}
 {"ts":1796106155,"ev":"promote","id":"T-356","who":"oscar@Dino","note":"deps done: T-355","pts":5}
 {"ts":1796106162,"ev":"grant","id":"T-376","who":"oscar@Dino","note":"ops/tests/land-race.cmd"}
+{"ts":1796106165,"ev":"grant","id":"T-376","who":"oscar@Dino","note":"ops/tests/land-race.expected"}
