@@ -517,61 +517,54 @@ self_land() { # self_land <ID> <notice> — T-088 (ops/contracts/shared-checkout
     fi
     note "seal on demand: $_SL_SUCC waits only on work that just landed — sealing the wave now so it can start"
   fi
-  # last lane out seals the wave, then finishes every LANDED review task (a refused risk: high
-  # task has no landed commit and stays in review/ for the human lane).
-  local src=0
-  ( cd "$PRIMARY" && "$SELF" seal ) || src=$?
-  if [ "$src" -ne 0 ]; then
-    int_off
-    note "⚠ wave not sealed (rc $src) — $id is landed and safe; close the wave with: bash ops/polaris seal"
-    return 0
+  # never-stall § 13.2 (Separate): a handoff never seals inside itself. Seal, the done fan-out and the
+  # promote run as ONE watched job, `bg run seal-<date>`, started from the PRIMARY after this lane lets
+  # go of the lease (the job takes its own: seal and each done int_on as any lane does, and the token
+  # is unset so the job never re-enters this frame's hold). The handoff returns right after the land.
+  # The tail the job runs is the one this function ran inline (worktree-liveness v1.3): every LANDED
+  # review task gets its done — a refused risk: high task has no landed commit and stays in review/ —
+  # the lane's own id LAST (Guard 1 in wt_remove keeps the worktree $SELF lives in, so `done <own-ID>`
+  # is safe), its beat quieted once it is in done/ (minutes.md § 7), then `next --do` when a card of
+  # this plan waits only on what this seal finishes (hour.md § 7).
+  local sd pr=""
+  [ -n "${_SL_SUCC:-}" ] || _sl_chain "$slpl" wait
+  [ -z "${_SL_SUCC:-}" ] || pr=1
+  sd="$(git -C "$PRIMARY" for-each-ref --format='%(refname:short)' refs/heads/integrate/ 2>/dev/null | sed -n 's#^integrate/##p' | tr -d '\r' | sort | tail -1)"
+  [ -n "$sd" ] || sd="$(date +%Y-%m-%d)"
+  int_off
+  # shellcheck disable=SC2016 # the tail's own variables expand in the job, not here
+  if ( cd "$PRIMARY" && unset POLARIS_INT_TOKEN && "$SELF" bg run "seal-$sd" --budget 7200 -- bash -c '
+S="$1"; B="$2"; own="$3"; bd="$4"; gcd="$5"; pr="$6"; ol=""
+POLARIS_SEAL_TAIL=1 "$S" seal || exit $?
+for f in "$bd/review/"*.md; do
+  [ -f "$f" ] || continue
+  t="${f##*/}"; t="${t%.md}"; ok=""
+  while IFS= read -r s; do case "$s" in *"[$t]") ok=1;; esac; done <<EOT
+$(git log --fixed-strings --grep "[$t]" --format=%s "$B" -- 2>/dev/null | tr -d "\r")
+EOT
+  [ -n "$ok" ] || continue
+  if [ "$t" = "$own" ]; then ol="$t"; continue; fi
+  "$S" done "$t" || printf "   ⚠ done %s failed — finish it by hand: bash ops/polaris done %s\n" "$t" "$t"
+done
+if [ -n "$ol" ]; then
+  if "$S" done "$ol"; then
+    if [ -f "$bd/done/$ol.md" ] && [ -d "$gcd/worktrees/$ol" ]; then printf "1\n" 2>/dev/null > "$gcd/worktrees/$ol/polaris-beat" || true; fi
+  else
+    printf "   ⚠ done %s failed — finish it by hand: bash ops/polaris done %s\n" "$ol" "$ol"
   fi
-  # worktree-liveness.md v1.3 supersedes v1.2's Guard 2: the fan-out finishes EVERY landed review
-  # task including its own, and the lane's own id goes LAST. v1.2 skipped it, which stranded the
-  # task in review/ after every self-land and broke the whole promise of `landing: self` — one
-  # command carrying a task from claim to done. Skipping was only ever a proxy for the real danger:
-  # we are executing from inside .polaris/wt/$id, so $SELF is that worktree's ops/polaris, and the
-  # pre-T-114 `done $id` deleted the directory the running script lived in, killing every remaining
-  # `done` in the loop (2026-09-02, T-104's lane: six landed tasks stranded).
-  # T-114 fixed that at the source: Guard 1 in wt_remove refuses — LEFT, rc 1, nothing touched —
-  # whenever the target worktree holds $SELF or the caller's $PWD, and it is evaluated BEFORE beat
-  # age, so no stale beat, no caller and no --fix can lift it. So `done <own-ID>` is now safe: the
-  # worktree is LEFT, cmd_done keeps feat/$id (it deletes the branch only on wt_remove rc 0 or 2),
-  # the board still moves to done/, and $SELF survives to the end of this function. The leftover
-  # worktree is sweep --fix's job, once the beat goes quiet.
-  # Own-LAST, not own-first: Guard 1 makes the deletion impossible, but ordering costs nothing and
-  # means that if that one `done` ever fails for some other reason, it cannot strand the siblings
-  # queued behind it. The two v1.2 non-fixes stay forbidden: this loop must NOT be taught to
-  # tolerate a vanished $SELF, and nothing here re-beats to survive the landing tail.
-  local f tid own_last=""
-  for f in "$BOARD/review/"*.md; do
-    [ -f "$f" ] || continue
-    tid="$(fm_get id "$f" 2>/dev/null || true)"
-    [ -n "$tid" ] || continue
-    landed_sha "$tid" >/dev/null 2>&1 || continue
-    if [ "$tid" = "$id" ]; then own_last="$tid"; continue; fi
-    ( cd "$PRIMARY" && "$SELF" done "$tid" ) \
-      || note "⚠ done $tid failed — finish it by hand: bash ops/polaris done $tid"
-  done
-  if [ -n "$own_last" ]; then
-    if ( cd "$PRIMARY" && "$SELF" done "$own_last" ); then
-      # The lane has walked away (minutes.md § 7): its task is in done/, so its own beat goes quiet
-      # here, and the next lossless clear-up (finish, qa, sweep --fix) may take the worktree it
-      # left — the same "fake-idle" the drills write. Quieting is the safe side of the beat, never a
-      # re-beat, and Guard 1 still refuses any worktree a caller is standing in.
-      if [ -f "$BOARD/done/$own_last.md" ] && [ -d "$GCD/worktrees/$own_last" ]; then
-        printf '1\n' 2>/dev/null > "$GCD/worktrees/$own_last/polaris-beat" || true
-      fi
-    else
-      note "⚠ done $own_last failed — finish it by hand: bash ops/polaris done $own_last"
-    fi
+fi
+[ -z "$pr" ] || "$S" next --do || true
+exit 0' seal-tail "$SELF" "$BASE" "$id" "$BOARD" "$GCD" "$pr" ) >/dev/null 2>&1; then
+    say "$id landed — the wave seals as its own job: seal-$sd"
+    note "collect: bash ops/polaris bg wait seal-$sd"
+    # `wrap` is the one command that carries a card to finish (minutes.md § 14): it collects the job
+    # here, in the open, so its `next` reads the sealed board — the seal still runs as its own job.
+    case " ${FUNCNAME[*]} " in
+      *" cmd_wrap "*) ( cd "$PRIMARY" && "$SELF" bg wait "seal-$sd" --done ) || true;;
+    esac
+  else
+    note "⚠ the seal job did not start (one may already be running: bash ops/polaris bg status seal-$sd) — $id is landed and safe; close the wave with: bash ops/polaris seal"
   fi
-  # hour.md § 7, promote in the same step: a card of this plan whose every depends_on is now in done/
-  # moves to ready/ here, once, still inside the lease (lease → mutex order holds). None → no call,
-  # so the tail is byte-identical to before.
-  _sl_chain "$slpl" ready
-  [ -z "$_SL_SUCC" ] || ( cd "$PRIMARY" && "$SELF" next --do ) || true
-  int_off                            # the tail is over — the lane is free for the next one
   return 0
 }
 

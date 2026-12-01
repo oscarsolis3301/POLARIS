@@ -1,0 +1,27 @@
+== a. a hanging wave-check command is stopped at its deadline, its output in the seal
+seal rc=1
+   wave check: bash t/hang.sh
+started
+   timed out after 2s (killed)
+⛔ wave check red — integrate/<date> stays open: bash t/hang.sh
+     started
+     timed out after 2s (killed)
+wave: open · on: main
+sleeper left running: no
+== b. a last suite of 600 s or more: the whole test: is left to finish
+seal rc=0
+   wave check: whole test: left to finish — last suite took 15 min
+✅ sprint 1 sealed
+wave: merged
+== c. a self-landing handoff returns right after the land; the seal is its own job
+claim rc=0
+handoff rc=0
+landed: 1
+sealed inside the handoff: 0
+last two lines:
+✅ T-9 landed — the wave seals as its own job: seal-<date>
+   collect: bash ops/polaris bg wait seal-<date>
+T-9 is in: review
+seal job rc=0
+seal job log: 1 sealed line, 1 left-to-finish note
+T-9 is in: done

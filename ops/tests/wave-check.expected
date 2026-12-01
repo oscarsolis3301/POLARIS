@@ -5,6 +5,7 @@ wave check lines: 0
 stamp: none
 == b. a mapped test goes red — the wave stays open and names its card
 seal rc=1
+   wave check: bash t/rows.sh tests/m.*
 ⛔ wave check red — integrate/<date> stays open: bash t/rows.sh tests/m.*
      the m part is bad
    cards: T-2
@@ -14,6 +15,7 @@ wave-red events: 1 · board: chore(board): wave check red integrate/<date> — T
 stamp: none
 == c. the fix card lands on the same wave — green, sealed, stamped
 seal rc=0
+   wave check: bash t/rows.sh tests/m.*
 ✅ wave check — 1 command(s) green (rows: 1)
 ✅ sprint 1 re-sealed
 wave: merged · rows ran: 2 · whole ran: 0
@@ -27,6 +29,7 @@ seal rc=0
 rows ran: 3
 == e. an unmapped path runs test: verbatim, once
 seal rc=0
+   wave check: bash t/whole.sh
 ✅ wave check — 1 command(s) green (rows: 0, whole test:)
 ✅ sprint 1 re-sealed
 rows ran: 3 · whole ran: 1
@@ -34,6 +37,7 @@ stamp: 3 fields · tip is the wave that merged · last whole green recorded · p
 == f. inside the window — the rows still run, the whole test: waits
 seal rc=0
    wave check: whole test: not due — last green <m> min ago; it runs at the first seal after <k> more min (wave_check: 60)
+   wave check: bash t/rows.sh tests/m.*
 ✅ wave check — 1 command(s) green (rows: 1)
 ✅ sprint 1 re-sealed
 the two numbers add up to the window: yes
@@ -41,24 +45,28 @@ rows ran: 4 · whole ran: 1
 stamp: 3 fields · tip is the wave that merged · last whole green recorded · pending T-6
 == g. past the window (the stamp moved back an hour) — the whole test: runs, a red names every card since its last green
 seal rc=1
+   wave check: bash t/whole.sh
 ⛔ wave check red — integrate/<date> stays open: bash t/whole.sh
      something is bad
    cards: T-6, T-7
    fix: file a fix card for them (it lands on this wave), then: bash ops/polaris seal
 on: main · wave: open · whole ran: 2
 seal rc=0
+   wave check: bash t/whole.sh
 ✅ wave check — 1 command(s) green (rows: 0, whole test:)
 ✅ sprint 1 re-sealed
 whole ran: 3
 stamp: 3 fields · tip is the wave that merged · last whole green recorded · pending -
 == h. wave_check: 0 — the whole test: at every seal
 seal rc=0
+   wave check: bash t/whole.sh
 ✅ wave check — 1 command(s) green (rows: 0, whole test:)
 ✅ sprint 1 re-sealed
 whole ran: 4
 == i. wave_check: off — never at a seal, the rows still do
 seal rc=0
    wave check: whole test: off at the seal (wave_check: off) — finish runs it
+   wave check: bash t/rows.sh tests/m.*
 ✅ wave check — 1 command(s) green (rows: 1)
 ✅ sprint 1 re-sealed
 rows ran: 5 · whole ran: 4
@@ -74,6 +82,7 @@ rows ran: 5 · skipped events: 1 · its why: the runner is broken
 == k. nothing of the run left to build — the rows run, the whole test: is left to finish
 seal rc=0
    wave check: whole test: left to finish — nothing of this run is left to build
+   wave check: bash t/rows.sh tests/m.*
 ✅ wave check — 1 command(s) green (rows: 1)
 ✅ sprint 1 re-sealed
 rows ran: 6 · whole ran: 4

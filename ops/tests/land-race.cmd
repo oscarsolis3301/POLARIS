@@ -64,6 +64,12 @@ done
 sleep 1
 : > "$FIX/go"
 wait
+# never-stall § 13.2: the last lane out seals as its own job (seal-<date>) and its handoff returns —
+# collect that job, so the facts below read the board after its seal and done fan-out.
+for id in $IDS; do
+  J="$(tr -d '\r' < "$FIX/out/$id.log" | sed -n 's/^   collect: bash ops\/polaris bg wait \(seal-[0-9-]*\)$/\1/p' | tail -1)"
+  [ -z "$J" ] || bash "$KIT" bg wait "$J" --done >/dev/null 2>&1
+done
 
 # Facts only.
 for id in $IDS; do

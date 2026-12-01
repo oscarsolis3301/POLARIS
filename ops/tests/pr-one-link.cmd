@@ -48,7 +48,10 @@ build() { # build <n> — claim, write the file in the worktree (proving the ear
   ( set -e; cd ".polaris/wt/T-$1"
     [ "$1" = 1 ] || ls src/f*.txt >/dev/null
     echo "built $1" > "src/f$1.txt"; git add -A; git commit -qm "feat: T-$1 chained"
-    bash "$KIT" handoff "T-$1" >/dev/null 2>&1 ) || true
+    bash "$KIT" handoff "T-$1" > "$FIX/handoff.log" 2>&1 ) || true
+  # never-stall § 13.2: a due seal runs as its own job (seal-<date>) — collect it before reading done/
+  J="$(tr -d '\r' < "$FIX/handoff.log" 2>/dev/null | sed -n 's/^   collect: bash ops\/polaris bg wait \(seal-[0-9-]*\)$/\1/p' | tail -1)"
+  [ -z "$J" ] || bash "$KIT" bg wait "$J" --done >/dev/null 2>&1
   printf 'T-%s: done=%s\n' "$1" "$([ -f "ops/board/done/T-$1.md" ] && echo yes || echo no)"
 }
 refs() { git ls-remote origin 2>/dev/null | awk '{print $2}' | grep -v 'polaris/board' | grep -v 'refs/tags/' | sort | Q; }
