@@ -88,13 +88,37 @@ def out(msg="", always=False):
 # every pipeline, which prefix rules cannot match at all — are handled by the far stricter parser
 # in ops/hooks/readonly-allow.sh. These rules exist so the commonest one-word reads never even
 # spawn that hook. Adding a verb here is a real decision: it authorizes every flag it will ever have.
+#
+# POLARIS's own CLI is pre-approved ONE VERB AT A TIME (never-stall.md § 8), never as the blanket
+# `Bash(bash ops/polaris:*)` it was until 7.1: that prefix also matched `bg run x -- <anything>` and
+# `watch -- <anything>`, so the command INSIDE them was never judged by auto mode. Every dispatched
+# verb of ops/polaris is here, plus find/show/hops/help/version/init-board/beat, EXCEPT the ones that
+# run or grant something of the caller's choosing: `bg` (only its wait/status/tail), `watch`,
+# `approve` (a human's yes) and `uninstall`; `_`-prefixed and hidden verbs are internal. A literal
+# list, read off the dispatch case when it was written: a new verb is a new decision, and the
+# setup-narrow golden reds until it is made here.
+_NARROW_VERBS = (
+    "init-board", "new", "begin", "wrap", "claim", "pack", "resume", "verify", "handoff", "release",
+    "park", "unpark", "tune", "fold", "retire", "grant", "note", "amend", "kickback", "audit",
+    "run-verify", "done", "task-commit-msg", "land", "seal", "sync", "history", "report", "learned",
+    "rollback", "status", "brain", "where", "check", "harness", "board-fm", "sweep", "doctor",
+    "metrics", "why", "triage", "route", "drift", "rules", "surfaces", "shots", "qa", "speed",
+    "depth", "presence", "pulse", "preflight", "defer", "awake", "next", "promote", "finish",
+    "notify-gate", "dash", "fleet", "upgrade", "adopt", "heal", "interview", "slim", "skill",
+    "version", "role", "doc", "router", "prefs", "update", "migrate", "join",
+    "find", "show", "hops", "help", "beat",
+    "bg wait", "bg status", "bg tail",
+)
+# The two blanket rules every kit before 7.1 wrote. --setup removes exactly these strings, nothing else.
+_NARROW_OLD = ("Bash(bash ops/polaris:*)", "Bash(ops/polaris:*)")
+
 PERMS = [
     "Bash(python polaris-v5.zip)",
     "Bash(python polaris-v5.zip:*)",
     "Bash(cp ~/.claude/skills/polaris-install/polaris-v5.zip:*)",
     "Bash(curl -fsSLO https://github.com/oscarsolis3301/POLARIS/releases/latest/download/polaris-v5.zip)",
-    "Bash(bash ops/polaris:*)",
-    "Bash(ops/polaris:*)",
+    # --- POLARIS's own verbs, both spellings (see _NARROW_VERBS above) ---
+    *[f"Bash({cli} {verb}:*)" for verb in _NARROW_VERBS for cli in ("bash ops/polaris", "ops/polaris")],
     # --- read-only verbs: safe under every flag they accept ---
     "Bash(grep:*)", "Bash(egrep:*)", "Bash(fgrep:*)", "Bash(rg:*)",
     "Bash(cat:*)", "Bash(head:*)", "Bash(tail:*)", "Bash(wc:*)", "Bash(ls:*)",
@@ -207,8 +231,11 @@ def perm_snippet(why=None):
     return False
 
 
-def merge_permissions(settings):
+def merge_permissions(settings, prune=False):
     """Append POLARIS's Bash rules to permissions.allow AND arm auto mode. Both set-if-absent.
+
+    prune (--setup only, never-stall.md § 8): also remove the two blanket rules an older kit wrote
+    (_NARROW_OLD, matched as exact strings) — no other rule, the user's own included, is touched.
 
     Fails OPEN, always. This file is the user's entire Claude Code config — other people's hooks,
     statusline, permissions. If we cannot parse it we do NOT rewrite it: an unreadable settings
@@ -232,6 +259,9 @@ def merge_permissions(settings):
     if not isinstance(allow, list):
         return perm_snippet(f'{settings}: "permissions.allow" is not a list — left untouched')
 
+    removed = [rule for rule in allow if prune and rule in _NARROW_OLD]
+    if removed:
+        allow[:] = [rule for rule in allow if rule not in _NARROW_OLD]
     added = [rule for rule in PERMS if rule not in allow]
     allow.extend(added)
 
@@ -252,7 +282,7 @@ def merge_permissions(settings):
             data[key] = True
             auto_changed = True
 
-    if not added and not auto_changed:
+    if not added and not removed and not auto_changed:
         out(f"✅ permissions:           already authorized in {settings}")
         return False
 
@@ -271,10 +301,18 @@ def merge_permissions(settings):
             pass
         return perm_snippet(f"could not write {settings} — {exc}")
 
+    if removed:
+        out(f"✅ permissions:           {len(removed)} blanket POLARIS rule(s) removed from {settings}")
+        for rule in removed:
+            out(f"   - {rule}")
     if added:
         out(f"✅ permissions:           {len(added)} rule(s) added to {settings}")
+        verbs = [rule for rule in added if rule.startswith(("Bash(bash ops/polaris ", "Bash(ops/polaris "))]
         for rule in added:
-            out(f"   + {rule}")
+            if rule not in verbs:
+                out(f"   + {rule}")
+        if verbs:
+            out(f"   + {len(verbs)} POLARIS verb rules — Bash(bash ops/polaris <verb>:*), both spellings")
     if auto_changed:
         out(f"✅ auto mode:             armed in {settings} — non-destructive commands run unprompted")
     return True
@@ -568,7 +606,7 @@ def arm_machine(archive, permissions=True, setup=False):
     if permissions:
         merge_awake_hooks(archive, find_bash())
         merge_model_guard(archive, find_bash(), fold=setup)
-        if merge_permissions(os.path.join(os.path.expanduser("~"), ".claude", "settings.json")):
+        if merge_permissions(os.path.join(os.path.expanduser("~"), ".claude", "settings.json"), prune=setup):
             changed = True
     elif _agent_run():
         # Run by an agent (shared-kit.md § 11): the settings file is the owner's to grant, so no rule

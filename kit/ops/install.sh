@@ -367,7 +367,12 @@ def owned(entry):
                     re.findall(r"ops/hooks/([A-Za-z0-9._+-]+)", cmd.replace("\\", "/"))}
     return out
 
-added_hooks, updated_hooks, added_perms = [], [], []
+added_hooks, updated_hooks, added_perms, removed_perms = [], [], [], []
+# never-stall.md § 8 (T-366): every kit before 7.1 shipped these two blanket rules, which also matched
+# `bg run x -- <anything>` and `watch -- <anything>`. The union below only ever adds, so a re-install
+# would keep them beside the narrow set and the hole would stay open. Exactly these strings go (as
+# --setup's _NARROW_OLD) — no other rule, the human's own included, is touched.
+NARROW_OLD = ("Bash(bash ops/polaris:*)", "Bash(ops/polaris:*)")
 for event, entries in (kit.get("hooks") or {}).items():
     have = tgt.setdefault("hooks", {}).setdefault(event, [])
     if not isinstance(have, list):
@@ -392,7 +397,11 @@ perms = tgt.setdefault("permissions", {})
 if isinstance(perms, dict):
     allow = perms.setdefault("allow", [])
     if isinstance(allow, list):
-        for rule in (kit.get("permissions") or {}).get("allow", []):
+        kit_allow = (kit.get("permissions") or {}).get("allow", [])
+        removed_perms = [r for r in allow if r in NARROW_OLD and r not in kit_allow]
+        if removed_perms:
+            allow[:] = [r for r in allow if r not in removed_perms]
+        for rule in kit_allow:
             if rule not in allow:
                 allow.append(rule)
                 added_perms.append(rule)
@@ -430,6 +439,8 @@ if updated_hooks:
     bits.append("updated " + ", ".join(sorted(set(updated_hooks))))
 if added_perms:
     bits.append("%d permission rule(s)" % len(added_perms))
+if removed_perms:
+    bits.append("%d blanket ops/polaris rule(s) removed" % len(removed_perms))
 if report_p and bits:
     open(report_p, "w", encoding="utf-8").write("; ".join(bits) + "\n")
 EOF

@@ -155,3 +155,8 @@ T-298" — a risk: high security-fix card created mid-run, so no approved plan c
   the approve/handover paths that read them, roles text (CONDUCTOR, SOLO, kit/CLAUDE.md STOP AND ASK + Invariant
   9 wording), contracts away.md + one-yes.md new sections; goldens presence-guard, stop-away, plan-covers /
   one-yes goldens (find them), every existing verdict byte-identical where the run is not armed.
+
+## Revised 2026-11-30 (owner): nothing stuck for hours after approval
+See ops/contracts/never-stall.md § 12: the pulse judges outcomes and flags `overdue` at 2x / `stop` at 3x the
+measured time (cards G and H); a scoped, pre-approved `polaris reap` stops only processes POLARIS started
+(card R2); the golden runner can never hang (T-368) and the bg-idle drill cleans up (T-367).

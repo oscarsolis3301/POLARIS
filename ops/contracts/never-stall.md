@@ -359,3 +359,29 @@ the § 11.3 line and only a `merge` entry; one filed before does not; a `needs: 
 
 ## Changelog
 - v1 2026-11-30: created for plan `never-stall` (T-355 … T-363).
+
+## § 12 Added 2026-11-30 (owner, mid-run): results over activity, a hard ceiling, and a scoped reap
+Owner: "You should not have the issue running scripts especially once we have approved a plan. We need to
+fix that as well; This should not be getting stuck for HOURS." Seen this run: the wave-1 seal hung > 3 h
+(golden runner re-ran a leaking golden through command substitution — T-368), the conductor's pulse counted
+"tests still starting" as progress, and the harness refused a raw `kill` of the run's own leaked processes.
+### 12.1 Pulse judges outcomes (card G / T-359 — binding addition)
+`pulse --brief` line 2 becomes `last outcome <age> ago (<what>) · landed n of m · <plan> · <run age>`
+(outcome = a card reached done/, a wave sealed, a release step finished — read from EVENTS + `.polaris/bg`
+rc files; no git log scan). Each running step (lane, ship/seal/qa/finish job) prints `elapsed vs expected`,
+expected = `.polaris/check-times` sum for check/seal/qa, `speed` history per points for a lane, else 30 min.
+Line 1 verdicts gain `act overdue <step>` at ≥ 2x expected and `act stop <step>` at ≥ 3x expected (or 60 min
+without history). Golden pulse-brief pins both thresholds with a faked clock.
+### 12.2 Conductor duty (card H / T-365 — binding addition)
+On `act overdue`: in the same turn, identify the cause (the running test/command, its age, whether it is
+blocked) and either stop + restart the step under the fixed tooling or park it with the cause. On
+`act stop`: stop it (`bash ops/polaris bg run <job> --force -- true` for a job this run started, or `reap`,
+§ 12.3) and fix the cause; never wait out a budget. "Tests are still starting" is never progress.
+### 12.3 `bash ops/polaris reap [--dry-run]` (card R2)
+Stops ONLY processes POLARIS itself started and marked: bg jobs (by job dir pid/wpid with no rc), goldens
+(by the `POLARIS_GOLDEN_TAG` T-368 exports, scanned from /proc/<pid>/environ on Git Bash, `ps eww` / /proc
+elsewhere), and this repo's lanes (processes whose cwd/env names `.polaris/wt/<ID>` and whose card is not
+active). Whole tree via `_bgwatch_kill`; never by name; one line per stop with the reason, appended to
+`.polaris/bg/reaped.tsv`. `--dry-run` lists without stopping. Pre-approved: `reap` joins `_NARROW_VERBS`
+(bootstrap.py), kit/.claude/settings.json and setup-narrow/perm-tools. The conductor runs `reap` before every
+seal and on every `act overdue`/`act stop`. Processes without a POLARIS marker are never touched.

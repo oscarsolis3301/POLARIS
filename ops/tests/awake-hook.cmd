@@ -8,13 +8,26 @@
 # HERMETIC AND KEY-PRESS-FREE BY CONSTRUCTION: POLARIS_AWAKE_HOME points at a mktemp registry, so the
 # owner's real ~/.claude/polaris/awake is never even created; POLARIS_AWAKE_PRESSER replaces the
 # presser wholesale, so no synthetic key ever reaches a real desktop; POLARIS_AWAKE_SPAWN=inline and a
-# freshly stamped daemon/beat mean no daemon is ever forked (only `--test tick` runs, and that is one
+# FUTURE-dated daemon/beat mean no daemon is ever forked (only `--test tick` runs, and that is one
 # verdict pass that never sleeps and never spawns) — the absence is asserted at the end, not assumed.
+# The beat is dated 2030, not "now": ah_spawn's freshness test is `now - beat < TICK*3` (3 s here), so a
+# beat stamped "now" went stale on a loaded machine before the hook read it and `busy` forked a real
+# daemon (7.1.0 wave-1 seal, T-371). A future mtime is fresh whatever the load. Belt and braces: the
+# EXIT trap asks any daemon this run did start to leave through its own `stop` seam (never a kill by
+# name, never a pid from daemon/pid — that holds the hook's $$, which may be reused) and waits for it.
 # CLAUDE_PID is unset so line 3 of every session file is the deterministic `-`; a live pid would be
 # the one machine-specific byte the hook writes that carries no contract.
 H="$(pwd)/kit/ops/hooks/awake-hook.sh"
 FIX="$(mktemp -d)"
-trap 'rm -rf "$FIX"' EXIT
+_ah_drill_exit() { # stop a daemon this drill started (its lock dir is the proof one runs), then clean up
+  local i=0
+  if [ -d "$FIX/awake/lock" ]; then
+    : > "$FIX/awake/stop"
+    while [ "$i" -lt 100 ] && [ -d "$FIX/awake/lock" ]; do sleep 0.1; i=$((i + 1)); done
+  fi
+  rm -rf "$FIX"
+}
+trap _ah_drill_exit EXIT
 mkdir -p "$FIX/repo" "$FIX/tx"
 export POLARIS_AWAKE_HOME="$FIX/awake"
 export POLARIS_AWAKE_PRESSER="touch \"$FIX/pressed\""
@@ -80,7 +93,7 @@ echo '== the registry this run built, paths normalized =='
 
 echo '== THE LIVE PATH: zero bytes on stdout and rc 0, for every one of the four =='
 for s in start busy idle end; do
-  date +%s > "$A/daemon/beat"              # fresh: ah_spawn has nothing to do, so `busy` forks nothing
+  touch -t 203001010000 "$A/daemon/beat"   # future-dated: fresh under ANY load, so `busy` forks nothing
   J s2 "$FIX/tx/s2.jsonl" "$WT" Live | bash "$H" "$s" > "$FIX/live.out" 2>/dev/null; rc=$?
   printf 'live %-5s rc %s  live-stdout-bytes: %s\n' "$s" "$rc" "$(wc -c < "$FIX/live.out" | tr -d ' ')"
 done
@@ -141,3 +154,19 @@ ir=0; HOME="$FIX/agenthome" USERPROFILE="$FIX/agenthome" CLAUDECODE=1 bash "$H" 
 printf 'rc %s · stdout bytes %s · needs-you lines %s\n' "$ir" "$(wc -c < "$FIX/inst.out" | tr -d ' ')" \
   "$(grep -c '^⛔ needs you: python ".*" --setup in your own terminal (permissions and hooks are yours to grant)$' "$FIX/inst.err")"
 [ -e "$FIX/agenthome/.claude/settings.json" ] && echo 'settings.json: WRITTEN' || echo 'settings.json: not created'
+# --- never-stall § 2.7 (T-355): a job whose watchdog tick is over 180 s old (the watchdog died or is
+#     stuck) also asks `bg reap`, inside its budget; a fresh tick does not. The old past-budget job is
+#     given its verdict first so it no longer asks. The job runs in its own folder and the stub now also
+#     records the folder it was called from, so a late reap of an earlier case can never be counted here;
+#     exactly one call counted = the fresh tick asked nothing.
+echo '== armed: a stale watchdog tick asks `bg reap`; a fresh one does not =='
+printf '0\n' > "$J/rc"; rm -rf "$R/.polaris/bg/young"
+printf 'printf "%%s @ %%s\\n" "$*" "${PWD##*/}" >> "%s"\n' "$CALLS" > "$R/ops/polaris"
+printf '%s\n' "$(date +%s)" > "$RUN/s9.armed"
+K="$R/.polaris/bg/ticking"; mkdir -p "$K" "$R/tickdir"
+printf '%s\n' "$(date +%s)" > "$K/start"; printf '900\n' > "$K/budget"; printf '%s\n' "$R/tickdir" > "$K/cwd"
+printf '%s\n' "$(date +%s)" > "$K/wtick"
+bash "$H" --test tick >/dev/null
+printf '%s\n' "$(( $(date +%s) - 500 ))" > "$K/wtick"
+bash "$H" --test tick >/dev/null
+seen 'bg reap @ tickdir'

@@ -1,0 +1,47 @@
+== a. hung: warned, killed, retried once, parked ==
+wait rc=4
+⛔ stuck hung — no sign of work for 2s (flat: log cpu kids files beat), 2 attempts · log: <reg>/stuck/log · park it: bash ops/polaris defer -m "stuck hung" -- cat <fix>/fifo
+bg: no sign of work for 1s (flat: log cpu kids files beat) — killed at 2s unless it moves
+bg: hung — idle 2s · flat: log cpu kids files beat · last lines:
+bg: no sign of work for 1s (flat: log cpu kids files beat) — killed at 2s unless it moves
+bg: no sign of work for 1s (flat: log cpu kids files beat) — killed at 2s unless it moves
+bg: hung — idle 2s · flat: log cpu kids files beat · last lines:
+bg: no sign of work for 1s (flat: log cpu kids files beat) — killed at 2s unless it moves
+bg: hung — idle 2s · flat: log cpu kids files beat · last lines:
+bg: no sign of work for 1s (flat: log cpu kids files beat) — killed at 2s unless it moves
+bg: no sign of work for 1s (flat: log cpu kids files beat) — killed at 2s unless it moves
+attempt: 2
+overrun: 2 idle log cpu kids files beat
+== b. busy and silent: CPU rising, never warned ==
+wait rc=0
+watchdog lines: 0 · silent marker: yes
+== c. chatty: never warned ==
+wait rc=0
+watchdog lines: 0 · moved on the log: yes
+== d. beating: never warned ==
+wait rc=0
+watchdog lines: 0 · moved on: beat
+== e. cap: busy past its budget — killed once, no retry ==
+wait rc=4
+⛔ capped ran past its 10s cap while busy · log: <reg>/capped/log · park it: bash ops/polaris defer -m "capped hung" -- sh -c while :; do echo tick; sleep 0.3; done
+bg: budget 10s passed — killed the process tree (attempt 1)
+attempt: 1 · overrun: 10 1 cap
+== f. lost watchdog: bg reap does the idle kill ==
+reap from another folder: 0
+reaped: lost
+wait rc=4
+⛔ lost hung — no sign of work for 2s (flat: watchdog lost), 1 attempts · log: <reg>/lost/log · park it: bash ops/polaris defer -m "lost hung" -- cat <fix>/fifo2
+bg: hung — idle 2s · flat: watchdog lost · last lines:
+== g. not a git folder: the deep check counts as moved ==
+bg: deep check unavailable (git status) — counted as moved
+killed: no
+wait rc=0
+== h. --serve: a service is never idle-killed, has no budget, a reap leaves it ==
+both flags: ⛔ bg run: --serve has no budget and no idle kill — drop --budget/--idle
+web serving — pid <pid> · <age> · collect: bash ops/polaris bg wait web
+web	serving
+budget file: no
+reap: 0
+wait rc=0
+== z. cleanup: nothing this run started survives it ==
+left running: 0

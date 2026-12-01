@@ -168,3 +168,33 @@ SP "$P/.polaris/wt/T-9" SubagentStop | bash "$HOOK" --test substop
 SP "$P/.polaris/wt/T-9" StopFailure ',"error":"rate_limit","error_details":"429"' | bash "$HOOK" --test stopfail
 SP "$P/.polaris/wt/T-9" StopFailure ',"error":"no such type!"' | bash "$HOOK" stopfail | wc -c | tr -d ' '
 printf 'stopfail.tsv: %s\n' "$(sed 's/^[0-9][0-9]*\t/<epoch>|/' "$P/.polaris/run/stopfail.tsv" | tr '\n' ' ')"
+# --- never-stall § 6.3 (T-360): THE SAFETY NET, first in Stop and SubagentStop, armed or not. A
+#     background_tasks shell whose command is not `ops/polaris bg …` / `ops/polaris watch …` blocks ONCE
+#     per task id (<state dir>/unwatched-<id>); the next stop for that id falls to today's verdict.
+#     `next` says wait here, so "today's verdict" is allow:wait and the fall-through writes nothing.
+rm -f "$P/.polaris/run/hs-sid.armed" "$D/hops" "$D/hopped-event"
+BT() { printf '{"session_id":"hs-sid","transcript_path":"%s","cwd":"%s","stop_hook_active":false,"hook_event_name":"Stop"%s}' "$TR" "$P" "$1" \
+  | POLARIS_HANDOVER_NEXT=wait bash "$HOOK" ${2---test} stop; }
+sh1() { printf '{"id":"%s","type":"shell","status":"running","description":"%s","command":"%s"}' "$1" "$2" "$3"; }
+echo "--- safety net: an unwatched shell blocks once, then falls through"
+UW=",\"background_tasks\":[$(sh1 b7x 'npm test' 'npm test -- --watch=false')],\"session_crons\":[]"
+BT "$UW"
+printf 'state: %s\n' "$([ -f "$D/unwatched-b7x" ] && echo present || echo absent)"
+BT "$UW"
+echo "--- safety net: the exact line, raw (a fresh id)"
+BT ",\"background_tasks\":[$(sh1 r2 'long build' 'make all')]" ''
+echo "--- safety net: watched shells, other task types, empty and absent lists keep today's verdict"
+BT ",\"background_tasks\":[$(sh1 w1 'ship' 'bash ops/polaris bg wait x --done')]"
+BT ",\"background_tasks\":[$(sh1 w2 'tests' 'bash ops/polaris watch -- npm test')]"
+BT ',"background_tasks":[{"id":"a1","type":"agent","status":"running","description":"helper"}]'
+BT ',"background_tasks":[],"session_crons":[]'
+BT ',"background_tasks": [ ],"session_crons":[]'
+BT ''
+echo "--- safety net: a watched entry first, braces and quotes inside strings, a key-named value"
+BT ",\"background_tasks\":[$(sh1 w3 'ship' 'bash ops/polaris bg wait y'),{\"description\":\"id\",\"id\":\"q9\",\"type\":\"shell\",\"command\":\"node -e \\\"x={a:[1]}\\\"\"}]" ''
+printf 'state: %s\n' "$([ -f "$D/unwatched-q9" ] && echo present || echo absent)"
+echo "--- safety net: SubagentStop with the field blocks once; without it, unchanged"
+SP "$P/.polaris/wt/T-9" SubagentStop ",\"background_tasks\":[$(sh1 s1 'dev server' 'npm run dev')]" | bash "$HOOK" --test substop
+SP "$P/.polaris/wt/T-9" SubagentStop ",\"background_tasks\":[$(sh1 s1 'dev server' 'npm run dev')]" | bash "$HOOK" --test substop
+SP "$P/.polaris/wt/T-9" SubagentStop | bash "$HOOK" --test substop
+SP "$P/.polaris/wt/T-9" SubagentStop ',"background_tasks":[]' | bash "$HOOK" --test substop

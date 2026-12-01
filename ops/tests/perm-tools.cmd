@@ -34,3 +34,27 @@ printf 'gates absent (ExitPlanMode AskUserQuestion): settings.json %s · bootstr
 printf 'union blocks intact: bootstrap.py %s · admin.sh %s\n' \
   "$(grep -c 'added = \[rule for rule in PERMS' "$B")" \
   "$(grep -c 'for rule in rules:' kit/ops/lib/admin.sh)"
+# never-stall § 8 at project level (T-366): the settings a per-project install writes pre-approve POLARIS
+# one verb at a time, both spellings, mirroring bootstrap.py's _NARROW_VERBS — never the blanket
+# `Bash(bash ops/polaris:*)`, which also matched `bg run x -- <anything>` and `watch -- <anything>`, so
+# auto mode never judged the command inside them. Probes use Claude Code's prefix model (setup-narrow's).
+python - "$S" <<'PY' | tr -d '\r'
+import json, sys
+allow = json.load(open(sys.argv[1], encoding="utf-8"))["permissions"]["allow"]
+def match(rule, cmd):
+    if not (rule.startswith("Bash(") and rule.endswith(")")):
+        return False
+    inner = rule[5:-1]
+    if inner.endswith(":*"):
+        return cmd == inner[:-2] or cmd.startswith(inner[:-2] + " ")
+    return cmd == inner
+print("blanket POLARIS rules: %d · verb rules: %d (bash ops/polaris) · %d (ops/polaris)" % (
+    sum(1 for r in allow if r in ("Bash(bash ops/polaris:*)", "Bash(ops/polaris:*)")),
+    sum(1 for r in allow if r.startswith("Bash(bash ops/polaris ")),
+    sum(1 for r in allow if r.startswith("Bash(ops/polaris "))))
+for cmd in ("bash ops/polaris bg run x -- rm -rf x", "ops/polaris watch -- rm -rf x",
+            "bash ops/polaris approve T-1 merge -m x", "bash ops/polaris uninstall --yes",
+            "bash ops/polaris next", "ops/polaris bg wait x --max 150"):
+    hit = [r for r in allow if match(r, cmd)]
+    print("  %-40s %s" % (cmd, "allowed by " + hit[0] if hit else "no allow rule"))
+PY

@@ -58,3 +58,14 @@ the object: the kit's own
 rc 0 · live-board · tune-up lines 0 · upgrade lines 0 · ▶ NEXT lines 0
 .claude/settings.json: hooks + permissions + output style merged (idempotent)
 settings.json: byte-identical
+--- 12. a pre-7.1 settings.json: the blanket ops/polaris rules go, the narrow set arrives, a re-run touches nothing
+rc 0 · live-board · tune-up lines 0 · upgrade lines 0 · ▶ NEXT lines 0
+.claude/settings.json: hooks + permissions + output style merged (idempotent) — 164 permission rule(s); 2 blanket ops/polaris rule(s) removed
+old Bash(bash ops/polaris:*)   gone
+old Bash(ops/polaris:*)        gone
+user Bash(make:*): 1 time(s)
+POLARIS verb rules: 82 (bash ops/polaris) · 82 (ops/polaris)
+allow = the kit's rules + the user's rule: yes
+rc 0 · live-board · tune-up lines 0 · upgrade lines 0 · ▶ NEXT lines 0
+.claude/settings.json: hooks + permissions + output style merged (idempotent)
+settings.json: byte-identical

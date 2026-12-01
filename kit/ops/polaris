@@ -301,7 +301,7 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  the changed paths map to (every changed path needs a row, else
                                  the whole suite runs); the stamp records full|scoped.
                                  --full runs test: verbatim. `finish` runs this for you at the close.
-  bg run <name> [--force] [--budget <s>] [--steps <file>] [-- <cmd…>]
+  bg run <name> [--force] [--budget <s>] [--idle <s>] [--serve] [--steps <file>] [-- <cmd…>]
                                  detach a suite past the harness's 600s tool cap and keep working:
                                  a bare CONVENTIONS suite key (test test_fast lint typecheck build
                                  uat — runs in the CALLER's cwd; qa — always the PRIMARY, so its
@@ -311,11 +311,16 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  finished same-name job rotates to <name>.prev — archived, never
                                  deleted. Never writes the board, EVENTS.ndjson, or any lock.
                                  Every job has a BUDGET (--budget <s>, else 3 × its longest green
-                                 run, else its class or 3 × the last full suite; floor 300 s) and
-                                 one watchdog: past it the whole process tree is killed, retried
-                                 once (bg_retries), then the job ends timed out. --steps <file> runs
-                                 each command line of <file> in order as ONE job, stopping at the
-                                 first red
+                                 run, else its class or 3 × the last full suite; floor 300 s, at
+                                 most job_cap_minutes) and one watchdog: past it the whole process
+                                 tree is killed, retried once (bg_retries), then the job ends timed
+                                 out. No sign of work (output, CPU, new processes, file changes,
+                                 beats) for idle_minutes (10; --idle <s> for this job): warned at
+                                 half, killed, retried once, then parked as hung; a busy job is
+                                 never idle-killed. --serve runs a long-lived service (a dev
+                                 server): no budget, never idle-killed, `serving` in status.
+                                 --steps <file> runs each command line of <file> in order as ONE
+                                 job, stopping at the first red
   bg status [<name>] | bg tail <name> [-n N] | bg wait <name> [--max <s> | --done] | bg reap [<name>]
                                  collect it in bounded chunks: status is rc-file-FIRST (0 green ·
                                  1 red · 2 running · 3 unknown: dead pid + no rc — crashed, or
@@ -441,11 +446,11 @@ case "${1:-}" in
   _match|_rules|_guard) _mods="core ownership" ;;
   role|doc|router) _mods="core docs" ;;
   prefs)         _mods="core ownership prefs" ;;
-  doctor)        _mods="core ownership workspace surfaces visual builder integrate knowledge search observe drift check route qa admin bg bgwatch pulse awake handover presence skills author tune flow docs prefs store join
+  doctor)        _mods="core ownership workspace surfaces visual builder integrate knowledge search observe drift check route qa admin bg bgwatch progress pulse awake handover presence skills author tune flow docs prefs store join
                         selftest/spine selftest/board selftest/history selftest/report
                         selftest/brain selftest/policy selftest/remote selftest/fast selftest/hops" ;;
   join|migrate)  _mods="core ownership admin bg store join" ;;   # shared-kit §§ 6-7 (module-layout v12; bg: board_quiescent's bg_alive)
-  *)             _mods="core ownership workspace surfaces visual builder integrate knowledge search observe drift check route qa admin bg bgwatch pulse awake handover presence skills author tune flow" ;;
+  *)             _mods="core ownership workspace surfaces visual builder integrate knowledge search observe drift check route qa admin bg bgwatch progress pulse awake handover presence skills author tune flow" ;;
 esac
 # The kit store (shared-kit.md § 1, § 5) rides only the verbs that reach it: `update` (the machine
 # update) and the hidden `__quiet` (the quiescence probe the machine update runs in each project).

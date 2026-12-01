@@ -1,0 +1,25 @@
+== --setup run by an agent (CLAUDECODE=1) ==
+   rc=2 · settings.json: byte-identical
+== --setup run by the owner ==
+   rc=0
+   bash ops/polaris bg run x -- rm -rf x      no allow rule
+   bash ops/polaris watch -- rm -rf x         no allow rule
+   ops/polaris bg run x -- rm -rf x           no allow rule
+   ops/polaris watch -- rm -rf x              no allow rule
+   bash ops/polaris approve T-1 merge -m x    no allow rule
+   bash ops/polaris uninstall --yes           no allow rule
+   bash ops/polaris next                      allowed by Bash(bash ops/polaris next:*)
+   bash ops/polaris bg wait x --max 150       allowed by Bash(bash ops/polaris bg wait:*)
+   bash ops/polaris beat T-1 -m x             allowed by Bash(bash ops/polaris beat:*)
+   ops/polaris next                           allowed by Bash(ops/polaris next:*)
+   bash ops/polaris bg status                 allowed by Bash(bash ops/polaris bg status:*)
+   bash ops/polaris bg tail x                 allowed by Bash(bash ops/polaris bg tail:*)
+   old Bash(bash ops/polaris:*)     gone
+   old Bash(ops/polaris:*)          gone
+   user Bash(make:*)                1 time(s)
+   user Bash(bash ops/polaris status:*) 1 time(s)
+   POLARIS verb rules: 82 (bash ops/polaris) · 82 (ops/polaris)
+== a second --setup ==
+   rc=0 · settings.json: byte-identical
+== every dispatched verb is decided ==
+   dispatched, neither pre-approved nor excluded: none
