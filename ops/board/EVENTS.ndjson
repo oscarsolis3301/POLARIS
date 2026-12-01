@@ -1730,3 +1730,5 @@
 {"ts":1796084392,"ev":"release","id":"T-370","who":"oscar@Dino","note":"→ backlog: re-cut after the wave-1 seal: it must measure T-368's runner, which exists only on the open wave; nothing built"}
 {"ts":1796084442,"ev":"amend","id":"T-370","who":"oscar@Dino","note":"deps +T-371"}
 {"ts":1796084919,"ev":"note","id":"T-371","who":"oscar@Dino","note":""}
+{"ts":1796085525,"ev":"handoff","id":"T-371","who":"oscar@Dino","note":""}
+{"ts":1796085532,"ev":"all-review","id":"T-371","who":"oscar@Dino","note":"last lane landed — board is all review"}
