@@ -333,6 +333,9 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  log and the defer command that parks it. --done waits with no
                                  --max cap (the budget bounds it). reap = do a dead watchdog's kill
                                  for this folder's jobs past their budget; silent when none
+  reap [--dry-run]               stop what POLARIS started and left behind — leaked jobs, goldens past
+                                 any deadline, lanes of cards no longer active — whole tree, never by
+                                 name; one reaped: line each (.polaris/bg/reaped.tsv). --dry-run lists
   beat <ID> -m "<what>" | beat --job <name> -m "<what>"
                                  a sign of work: writes the lane's last words to .polaris/run/beat/<ID>
                                  and marks its worktree busy; --job marks a background job busy (the
@@ -459,6 +462,7 @@ case "${1:-}" in
   doctor)        _mods="core ownership workspace surfaces visual builder integrate knowledge search observe drift check route qa admin bg bgwatch progress pulse awake handover presence skills author tune flow docs prefs store join
                         selftest/spine selftest/board selftest/history selftest/report
                         selftest/brain selftest/policy selftest/remote selftest/fast selftest/hops" ;;
+  reap)          _mods="core bg bgwatch" ;;   # never-stall § 12.3: no board, no workspace
   beat)          _mods="core progress" ;;   # never-stall § 4.1: a sign of work, cheap enough to run every few minutes
   join|migrate)  _mods="core ownership admin bg store join" ;;   # shared-kit §§ 6-7 (module-layout v12; bg: board_quiescent's bg_alive)
   *)             _mods="core ownership workspace surfaces visual builder integrate knowledge search observe drift check route qa admin bg bgwatch progress pulse awake handover presence skills author tune flow" ;;
@@ -609,6 +613,7 @@ case "${1:-}" in
   bg)         shift; case "${1:-}" in run) awake_ensure || true;; esac; cmd_bg "$@";;   # no update_check_maybe:
               # run/status/tail/wait ride hot agent loops — keep them quiet + pure. Only `run` ensures the
               # keep-awake daemon: a detached suite is exactly the stretch where nobody touches the keyboard.
+  reap)       shift; _bgwatch_reaper "$@";;   # only what POLARIS marked, never by name (never-stall § 12.3)
   beat)       shift; cmd_beat "$@";;        # local files only, never the board (never-stall § 4.1)
   watch)      shift; awake_ensure || true; cmd_watch "$@";;   # bg run + bg wait (never-stall § 4.2)
   pulse)      shift; cmd_pulse "$@";;       # no update_check_maybe: a timer-woken session runs it (walk-away § 2.2)

@@ -1,0 +1,21 @@
+== a. --dry-run lists, stops nothing ==
+would reap: golden reapgold left behind <age> ago
+would reap: job leak: running with no watchdog and no verdict
+would reap: lane T-1: its card is not active
+  job alive
+  golden alive
+  decoy alive
+  lane T-1 alive
+  lane T-2 alive
+reaped.tsv: no
+== b. reap stops the marked ones only ==
+reaped: golden reapgold left behind <age> ago
+reaped: job leak: running with no watchdog and no verdict
+reaped: lane T-1: its card is not active
+  job gone
+  golden gone
+  decoy alive
+  lane T-1 gone
+  lane T-2 alive
+reaped.tsv lines: 3
+second reap: 0

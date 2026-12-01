@@ -139,3 +139,6 @@ bash "$KIT" bg wait rp --max 30 >/dev/null 2>&1; echo "wait rc=$?"
 printf 'overrun: %s\n' "$(tr '\t' ' ' < "$BG/rp/overrun" | tr -d '\r\n')"
 left=0; for k in $(cat "$FIX/kids2"); do ps -ef 2>/dev/null | awk -v p="$k" '$2 == p && /sleep/ { f = 1 } END { exit !f }' && left=$((left + 1)); done
 echo "grandchildren alive: $left"
+
+echo '== e. polaris reap: every job here has a verdict and no runner left behind =='
+printf 'reap --dry-run, jobs: %s\n' "$(bash "$KIT" reap --dry-run 2>&1 | grep -c '^would reap: job ' || true)"
