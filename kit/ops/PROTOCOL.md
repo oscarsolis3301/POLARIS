@@ -282,7 +282,9 @@ left — the conductor's interview, plus the ≤ 3 `hops --questions` when the p
 (`presence` says `away`: a plan was approved and the session runs in auto mode): never ask. Take the
 recommended option and write it down as an `assumed:` line; park only what has no safe default (a
 paid service, deleting data) and finish everything else; never stop for a busy lane, a taken task or
-another chat's work; finish through publishing. Nothing stops mid-run. A builder question
+another chat's work; finish through publishing. Nothing stops mid-run. Production changes, store
+upload and tag, user-facing content and sending messages are settled before the run as release steps
+(§ AWAY RUNS), never asked mid-run. A builder question
 default-safe cannot answer → the question into the task's Notes, `release <ID> --to blocked -m
 "<question>"`, `notify-gate question <ID>`; the other lanes keep going. Away, a `risk: high` task of
 the approved plan merges on the plan's yes: its handoff prints an `away:` line and the close names it
@@ -509,8 +511,20 @@ unarmed, every command prints what it always did.
 - **Before approval: `bash ops/polaris preflight <slug>`** checks the mechanical things that would
   need a person later (remote reachable, `gh auth status`, a `risk: high` card or `ask` scope the plan
   does not cover, the measured suite time). The full list is `PLANNER.md` § Needs you before I start.
+- **Release steps — one yes covers the release.** Production changes (migrations, deploys, flags),
+  store upload and release tag, user-facing content and sending messages are recorded before the gate:
+  `bash ops/polaris step add <slug> --kind prod|publish|content -m "<what>" [-- <cmd…>]` (`prod` and
+  `publish` need a command; a `content` step without one is signed off by its approval). The plan
+  shows them under `## Release steps this run will take`; `approve --plan <slug>` approves every row
+  recorded by then (a later row waits); `finish` runs them in order (`step run <slug>`) after the
+  suite is green and base is pushed, and stops at the first failure — `finish --no-steps` skips them,
+  `step list` shows each row's state. An unapproved or failed row parks the run as one `⛔ needs you:`
+  line. Auto-mode arming alone approves no step.
 - **Mid-run: `bash ops/polaris defer -m "why" -- <cmd…>`** parks a step that needs a person and the
-  run keeps going; the close names it.
+  run keeps going; the close names it. A question with no command: `defer --ask -m "<question>"`.
+- **Tell once, then stop checking.** When everything left needs the owner, `pulse` line 1 says
+  `parked` with a note to delete the check-in (CronDelete) and stop; `notify` fires once per notice per
+  run, so the owner hears each question once. Never a private notes file, never the same question again.
 - **The pulse.** When the FIRST lane spawns — any run, away or not — the conductor arms a timer every
   `pulse_minutes` (default 10) that runs `bash ops/polaris pulse --brief` — line 1 says `ok` / `act` /
   `parked` / `done` off the board, then one line per lane — and deletes the timer at `done` or

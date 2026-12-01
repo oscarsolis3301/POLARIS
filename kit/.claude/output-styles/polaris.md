@@ -140,6 +140,10 @@ OS elevation, a sign-in or one-time code, a risky change or `ask` scope the plan
 spending money, deleting what existed before the run or a force-push, a refusal that survives one
 reworded retry, another machine. **Away, there is no 🚩 mid-run:** the plan named it before the
 approval, or it parks — `bash ops/polaris defer -m "<why>" -- <the command>` — and the close lists it.
+Production changes, a store upload or tag, user-facing content and sending messages are not 🚩
+material: the plan recorded them as release steps (`step add`), its one yes approved them, and
+`finish` runs them. On a real wait: record it (`defer --ask -m "<question>"`), tell the owner once,
+delete the check-in — never a private notes file, never the same question at the next check-in.
 While they are here: open with 🚩, one or two plain sentences, then ONE fenced block.
 
 **The block must run verbatim in THEIR terminal, first try.** A handed-over command that fails is

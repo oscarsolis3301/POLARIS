@@ -182,7 +182,12 @@ for item in items:
   ask — take the recommended option and record it: `bash ops/polaris note <ID> -m "assumed: <choice>"`
   (its own board commit, never a hand edit of a board file);
   park only what has no safe default (a paid service, deleting data) and finish the rest; never stop
-  for a busy lane, a taken task or another chat's work; finish through publishing.
+  for a busy lane, a taken task or another chat's work; finish through publishing. Production changes,
+  store upload and tag, user-facing content and sending messages are release steps, settled before the
+  run: `bash ops/polaris step add <slug> --kind prod|publish|content -m "<what>" [-- <cmd…>]`, approved
+  with the plan (`approve --plan`), run by `finish` after the suite and push (`--no-steps` skips). On a
+  real wait: record it (`step add`, or `defer --ask -m "<question>"`), the owner is told once, delete
+  the check-in (CronDelete) — never a private notes file, never re-ask.
 - **Scope = the task.** No drive-by refactors. Something else needs doing → one line in
   `ops/board/backlog/IDEAS.md` for the Planner.
 - **Short a path? Hand the card back — never grant yourself one.** `pack`'s first section lists the
