@@ -58,3 +58,59 @@
    rc=0
    bootstrap, a human     user settings.json:       CHANGED
    bootstrap, a human     user settings.local.json: byte-identical
+== arm (CLAUDECODE=1), a machine never set up: nothing stored ==
+   rc=0
+      store: not set up on this machine — skipped
+   ⛔ needs you: python "<zip>" --setup in your own terminal (permissions and hooks are yours to grant)
+   kit store: none
+   arm, not set up        user settings.json:       byte-identical
+   arm, not set up        user settings.local.json: byte-identical
+== arm 0.0.2 on a machine set up at 0.0.1, no joined project: current moves ==
+   rc=0
+   ✅ kit stored:            <PH>/kit/0.0.2 (current: 0.0.2)
+   ⛔ needs you: python "<zip>" --setup in your own terminal (permissions and hooks are yours to grant)
+   current: 0.0.2 · next: none
+   .stored sha256: the archive's · zip beside it: verbatim
+   arm, set up            user settings.json:       byte-identical
+   arm, set up            user settings.local.json: byte-identical
+== arm 0.0.2 again: nothing new ==
+   rc=0
+   ✅ kit stored:            <PH>/kit/0.0.2 (current: 0.0.2)
+   ⛔ needs you: python "<zip>" --setup in your own terminal (permissions and hooks are yours to grant)
+   current: 0.0.2 · next: none
+== arm 0.0.3 while a joined project has a card in flight: staged as next ==
+   rc=0
+      kit staged: 0.0.3 (next — it switches when <F>/a6 is quiet (active: 1))
+   ⛔ needs you: python "<zip>" --setup in your own terminal (permissions and hooks are yours to grant)
+   current: 0.0.2 · next: 0.0.3
+   arm, project busy      user settings.json:       byte-identical
+   arm, project busy      user settings.local.json: byte-identical
+== arm 1.0.0 (a MAJOR), the project quiet, auto_major off: staged with the major line ==
+   rc=0
+      kit staged: 1.0.0 (next — a MAJOR update (you have 0.0.2) — it will not apply itself; when you want it: bash ops/polaris update --major)
+   ⛔ needs you: python "<zip>" --setup in your own terminal (permissions and hooks are yours to grant)
+   current: 0.0.2 · next: 1.0.0
+== arm 1.0.0 again with auto_major: on in the machine prefs: current moves ==
+   rc=0
+   ✅ kit stored:            <PH>/kit/1.0.0 (current: 1.0.0)
+   ⛔ needs you: python "<zip>" --setup in your own terminal (permissions and hooks are yours to grant)
+   current: 1.0.0 · next: none
+== agent arm, nothing set up: the dispatcher is missing, so ⛔ ==
+   rc=0
+      store: not set up on this machine — skipped
+   ⛔ needs you: python "<zip>" --setup in your own terminal (permissions and hooks are yours to grant)
+== agent arm after the owner ran --setup: nothing would change, no line at all ==
+   rc=0
+   ✅ kit stored:            <PH>/kit/<KV> (current: <KV>)
+   arm, set up            user settings.json:       byte-identical
+   arm, set up            user settings.local.json: byte-identical
+== one POLARIS rule gone, a blanket rule back: one optional line, no ⛔ ==
+   rc=0
+   ✅ kit stored:            <PH>/kit/<KV> (current: <KV>)
+      optional: python "<zip>" --setup in your own terminal — 2 rule(s)/hook(s) would change (narrows bash ops/polaris:* to POLARIS verbs, adds 1 permission rule(s)); nothing waits on it
+   arm, rules drifted     user settings.json:       byte-identical
+   arm, rules drifted     user settings.local.json: byte-identical
+== the dispatcher entries removed: ⛔ again ==
+   rc=0
+   ✅ kit stored:            <PH>/kit/<KV> (current: <KV>)
+   ⛔ needs you: python "<zip>" --setup in your own terminal (permissions and hooks are yours to grant)

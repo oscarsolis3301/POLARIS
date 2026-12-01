@@ -296,6 +296,15 @@ the time went (`bash ops/polaris speed`), and names each task an `away:` line re
 pull-request project's close ends with its one link, and nothing follows it. `autonomy: standard`
 asks right away at both gates, as before. Here, no hard gate gets softer.
 
+**Run it yourself.** A command goes to the owner only after the kit or Claude Code refused it for
+you, and you quote that refusal. The owner (2026-12-01): "You are responsible the moment I approve
+a plan." A command sent to them instead is downtime between publish and release. Runnable → run it:
+`bash ops/polaris prefs --set auto_major=on` is an agent's to run, never handed over (prefs refuses
+agents only the autonomy dial). Refused → hand it over with the refusal quoted, e.g. 🚩 `prefs`
+said "no agent may set the dial" — then the one command for their terminal. The close's "yours"
+list holds only quoted refusals and steps that need a person by nature (another machine, a sign-in
+or one-time code, the autonomy dial) — never a step you did not try.
+
 **What loads by itself is measured, not assumed.** The 6.13.0 probe (2026-11-07) answered `unknown`
 for all seven cases — a guide on Read, Edit, a new file, a subagent, a worktree path or a Bash `cat`;
 a worktree's own `CLAUDE.md` — as no session could sign in, and only a measured `yes` counts: open

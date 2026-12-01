@@ -4,6 +4,33 @@ Versions here are the **kit version** (`kit/ops/VERSION`), not the board protoco
 A bump in `version:` is what notifies every installed kit on its next daily check — routine
 commits to `main` deliberately do not.
 
+## 7.1.1 — 2026-12-01
+
+**Agents run it themselves — the owner gets a command only after it was refused.**
+
+**PATCH.** Every 7.x project takes it automatically at its next session start. Contract
+`ops/contracts/never-stall.md` § 15.
+
+**Your steps:** none. `python polaris-v5.zip --setup` stays optional, and the installer now says so.
+
+**What is new:**
+
+- **Caching a kit updates the machine store (T-391).** When this machine was set up once, `--claude-skill`
+  also stores the new kit, with no owner step: it becomes `current` when every joined project is quiet,
+  else it is staged as `next` and the line says why. A new MAJOR moves only with `auto_major: on`. It
+  writes no permission rule, auto-mode key or hook. A machine never set up is skipped with one line.
+- **"Needs you" only when true (T-391).** Under Claude Code the installer compares what `--setup` would
+  write with what is there. Nothing would change → no line. Something would → one `optional:` line naming
+  how many rules or hooks would change, and nothing waits on it. The `⛔` mark stays only when a hook
+  the kit needs is missing.
+- **Agents run it themselves (T-392).** The roles, PROTOCOL and the output style say: run the command
+  yourself; a command reaches the owner only after the kit or Claude Code refused it, with that refusal
+  quoted. A close lists under "yours" only refused steps or steps that need a person by nature.
+- **`finish` can run as a background job (T-393).** `bg run <name> -- polaris finish` used to refuse
+  itself: its own job had no verdict yet, so finish called it "still running". finish now skips the job
+  it runs inside (found by walking up its parent processes, or named by `$POLARIS_BG_JOB`); every other
+  unfinished job still holds the run open.
+
 ## 7.1.0 — 2026-12-01
 
 **Never stall — nothing hangs unnoticed, every lane shows signs of work, and a run reports every 10 minutes.**

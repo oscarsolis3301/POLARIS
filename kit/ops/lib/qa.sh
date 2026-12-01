@@ -571,6 +571,34 @@ _fin_parked() { # _fin_parked <gated lines> <armed epoch> — walk-away § 5.1: 
   _fin_runline "$e"
 }
 
+_fin_own_job() { # _fin_own_job <job dir> — never-stall § 15.4: is this job the one running THIS finish?
+  # `bg run <name> -- polaris finish` leaves its own dir with no rc while finish walks the registry, so
+  # finish used to refuse itself ("still running — collect it"). Yes when the job's name is
+  # $POLARIS_BG_JOB (when bg run exports it) or its recorded pid is an ancestor of this process. The
+  # walk reads parents with builtins (/proc/<p>/ppid on Git Bash, /proc/<p>/stat on Linux) and falls
+  # back to ONE `ps -o ppid=` per hop elsewhere; at most 32 hops, and only for a job with no rc.
+  local d="${1%/}" n jp p q i=0 st
+  n="${d##*/}"
+  [ -n "${POLARIS_BG_JOB:-}" ] && [ "$n" = "$POLARIS_BG_JOB" ] && return 0
+  jp=""; read -r jp 2>/dev/null < "$d/pid" || true; jp="${jp%$'\r'}"; jp="${jp// /}"
+  case "$jp" in ''|*[!0-9]*) return 1;; esac
+  p="$$"
+  while [ "$i" -lt 32 ]; do
+    case "$p" in ''|0|1|*[!0-9]*) return 1;; esac
+    [ "$p" = "$jp" ] && return 0
+    q=""
+    if [ -r "/proc/$p/ppid" ]; then read -r q 2>/dev/null < "/proc/$p/ppid" || q=""
+    elif [ -r "/proc/$p/stat" ]; then
+      st=""; read -r st 2>/dev/null < "/proc/$p/stat" || st=""
+      st="${st##*) }"; st="${st#* }"; q="${st%% *}"
+    else q="$(ps -o ppid= -p "$p" 2>/dev/null | tr -d ' \r\n')"
+    fi
+    [ "$q" = "$p" ] && return 1
+    p="$q"; i=$(( i + 1 ))
+  done
+  return 1
+}
+
 cmd_finish() { # finish [--force] — is the RUN over? (ops/contracts/run-finish.md). The mechanical
   # half of CONDUCTOR.md's "the run is over ONLY when" list, in ONE call: nothing building, nothing
   # waiting to land, ready/ drained per drain:, no unmerged integrate/<date>, no orphan lock, clean
@@ -719,6 +747,7 @@ EOF
     bgn="${bgd%/}"; bgn="${bgn##*/}"
     case "$bgn" in *.prev) continue;; esac
     [ -f "$bgd/rc" ] && continue
+    _fin_own_job "$bgd" && continue   # never-stall § 15.4: the job running this finish is not pending
     bgp="$(cat "$bgd/pid" 2>/dev/null | tr -d ' \r\n')"
     if [ -n "$bgp" ] && kill -0 "$bgp" 2>/dev/null; then
       fin_pending "background job $bgn still running — collect it: bash ops/polaris bg wait $bgn"
