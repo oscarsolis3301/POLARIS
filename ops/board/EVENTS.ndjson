@@ -1742,3 +1742,5 @@
 {"ts":1796094792,"ev":"claim","id":"T-373","who":"oscar@Dino","note":"","pts":2}
 {"ts":1796095637,"ev":"note","id":"T-373","who":"oscar@Dino","note":""}
 {"ts":1796095642,"ev":"note","id":"T-373","who":"oscar@Dino","note":""}
+{"ts":1796095757,"ev":"handoff","id":"T-373","who":"oscar@Dino","note":""}
+{"ts":1796095759,"ev":"all-review","id":"T-373","who":"oscar@Dino","note":"last lane landed — board is all review"}
