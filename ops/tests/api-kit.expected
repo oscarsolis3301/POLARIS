@@ -31,6 +31,7 @@ kit/README.md	heading	POLARIS v5 — parallel-sprint protocol
 kit/README.md	heading	The one idea
 kit/README.md	heading	The pieces
 kit/ops/KEYS.tsv	key	adhd
+kit/ops/KEYS.tsv	key	auto_major
 kit/ops/KEYS.tsv	key	auto_setup
 kit/ops/KEYS.tsv	key	auto_update
 kit/ops/KEYS.tsv	key	autolaunch
@@ -549,6 +550,8 @@ kit/ops/lib/ownership.sh	fn	rule_scan_path
 kit/ops/lib/ownership.sh	fn	run_verify_cmds
 kit/ops/lib/prefs.sh	fn	cmd_prefs
 kit/ops/lib/progress.sh	fn	bgidle_judge
+kit/ops/lib/progress.sh	fn	cmd_beat
+kit/ops/lib/progress.sh	fn	cmd_watch
 kit/ops/lib/pulse.sh	fn	cmd_defer
 kit/ops/lib/pulse.sh	fn	cmd_preflight
 kit/ops/lib/pulse.sh	fn	cmd_pulse

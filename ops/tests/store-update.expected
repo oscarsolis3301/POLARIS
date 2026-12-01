@@ -1,0 +1,20 @@
+== auto_major unset (off): a MAJOR only asks ==
+   rc=0
+   ⬆ POLARIS 1.0.0 is a MAJOR update (you have 0.0.1) — it will not apply itself; when you want it: bash ops/polaris update --major
+   current: 0.0.1 · next: none
+== auto_major: on, b has a card in flight: staged in kit/next, no flip ==
+   rc=0
+   kit 1.0.0 is ready — it switches when <F>/b is quiet (active: 1)
+   current: 0.0.1 · next: 1.0.0
+== b quiet: the session-start --auto flips the staged major and says so ==
+   rc=0
+   ✅ POLARIS kit 0.0.1 → 1.0.0 (major · auto_major: on) — 2 project(s) moved
+   current: 1.0.0 · next: none
+== auto_major: on, every project quiet: the session-start --auto applies the next major ==
+   rc=0
+   ✅ POLARIS kit 1.0.0 → 2.0.0 (major · auto_major: on) — 2 project(s) moved
+   current: 2.0.0 · next: none
+== a vendored install with auto_major: on: the unchanged notice, nothing moves ==
+   rc=0
+   ⬆ POLARIS 2.0.0 is a MAJOR update (you have 0.0.1) — it will not apply itself; when you want it: bash ops/polaris update
+   vendored version: 0.0.1
