@@ -58,6 +58,17 @@ upto() { i=0; until grep -q "$2" "$1" 2>/dev/null || [ "$i" -ge 300 ]; do sleep 
 # feed <fifo> <job dir>: end a `cat <fifo>` job without ever blocking — open the fifo read-write (no
 # reader needed), close it, until the job has an rc (at most 30 s)
 feed() { i=0; until [ -f "$2/rc" ] || [ "$i" -ge 300 ]; do { exec 3<>"$1"; exec 3>&-; } 2>/dev/null; sleep 0.1; i=$((i + 1)); done; }
+# lose_watchdog <job dir>: kill the job's watchdog (not the job), then the watchdog's own children
+# (its poll `sleep`), listed before the kill — an orphaned `sleep 5` outlived the golden on a loaded
+# machine and was counted as a leak. The job's tree is left alone.
+lose_watchdog() {
+  local w j t q
+  w="$(tr -d '\r\n' < "$1/wpid")"; j="$(tr -d '\r\n' < "$1/pid")"
+  t="$( . "$LIB/bgwatch.sh"; _bgwatch_tree "$w")"; j=" $( . "$LIB/bgwatch.sh"; _bgwatch_tree "$j" | tr '\n' ' ')"
+  kill "$w" 2>/dev/null
+  for q in $t; do case "$j" in *" $q "*) ;; *) [ "$q" = "$w" ] || kill -9 "$q" 2>/dev/null;; esac; done
+  return 0
+}
 mkfifo "$FIX/fifo" "$FIX/fifo2" "$FIX/fifo3" "$FIX/fifo4"
 printf '0 1 x\n' > "$FIX/flat"
 printf '0 1 x\n' > "$FIX/cpu"
@@ -77,7 +88,11 @@ mv "$O/.git" "$FIX/other.git"
 echo '== a. hung: warned, killed, retried once, parked =='
 out="$(bash "$KIT" bg wait stuck --max 60 2>&1)"; echo "wait rc=$?"
 printf '%s\n' "$out" | N
-grep '^bg:' "$BG/stuck/log" | N
+# each distinct watchdog line once, in first-seen order: how often the warning repeats depends on the
+# machine's load (a deep check that sees the native tree's CPU tick opens a new idle stretch, and every
+# hung line quotes the log's last lines), so the count is not pinned — that it warned, then hung, is.
+# The retry is pinned by `attempt: 2` and the ⛔ line's "2 attempts".
+grep '^bg:' "$BG/stuck/log" | N | awk '!seen[$0]++'
 printf 'attempt: %s\n' "$(tr -d '\r\n' < "$BG/stuck/attempt")"
 printf 'overrun: %s\n' "$(cut -f2- "$BG/stuck/overrun" | tr '\t' ' ' | tr -d '\r\n')"
 
@@ -101,7 +116,7 @@ printf 'attempt: %s · overrun: %s\n' "$(tr -d '\r\n' < "$BG/capped/attempt")" "
 
 echo '== f. lost watchdog: bg reap does the idle kill =='
 bash "$KIT" bg run lost --idle 2 -- cat "$FIX/fifo2" >/dev/null 2>&1
-W="$(tr -d '\r\n' < "$BG/lost/wpid")"; kill "$W" 2>/dev/null
+W="$(tr -d '\r\n' < "$BG/lost/wpid")"; lose_watchdog "$BG/lost"
 i=0; while kill -0 "$W" 2>/dev/null && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
 rm -f "$BG/lost/prog" "$BG/lost/silent" "$BG/lost/warn"
 printf '%s\n' "$(( $(date +%s) - 10 ))" > "$BG/lost/start"
@@ -128,7 +143,7 @@ bash "$KIT" bg run --serve web -- cat "$FIX/fifo4" >/dev/null 2>&1
 bash "$KIT" bg status web 2>&1 | sed -e 's/pid [0-9][0-9]*/pid <pid>/' -e 's/ · [0-9][0-9]*[smh] · / · <age> · /'
 bash "$KIT" bg status 2>&1 | grep '^web	' | cut -f1-2
 printf 'budget file: %s\n' "$([ -f "$BG/web/budget" ] && echo yes || echo no)"
-W="$(tr -d '\r\n' < "$BG/web/wpid")"; kill "$W" 2>/dev/null
+W="$(tr -d '\r\n' < "$BG/web/wpid")"; lose_watchdog "$BG/web"
 printf '%s\n' "$(( $(date +%s) - 4000 ))" > "$BG/web/start"
 printf 'reap: %s\n' "$(bash "$KIT" bg reap 2>&1 | grep -c . || true)"
 feed "$FIX/fifo4" "$BG/web"
