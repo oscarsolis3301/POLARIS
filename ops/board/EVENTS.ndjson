@@ -1980,3 +1980,4 @@
 {"ts":1796168990,"ev":"grant","id":"T-400","who":"oscar@Dino","note":"ops/tests/hook-dispatch.expected"}
 {"ts":1796169010,"ev":"new","id":"T-403","who":"oscar@Dino","note":"backlog","pts":1}
 {"ts":1796169033,"ev":"step-add","id":"v720","who":"oscar@Dino","note":"1 publish"}
+{"ts":1796169040,"ev":"step-add","id":"v720","who":"oscar@Dino","note":"2 publish"}
