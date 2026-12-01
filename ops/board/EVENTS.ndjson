@@ -1760,3 +1760,4 @@
 {"ts":1796106050,"ev":"claim","id":"T-376","who":"oscar@Dino","note":"","pts":5}
 {"ts":1796106053,"ev":"claim","id":"T-370","who":"oscar@Dino","note":"","pts":5}
 {"ts":1796106069,"ev":"done","id":"T-360","who":"oscar@Dino","note":"","pts":3}
+{"ts":1796106097,"ev":"new","id":"T-378","who":"oscar@Dino","note":"ready","pts":2}
