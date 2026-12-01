@@ -385,3 +385,46 @@ active). Whole tree via `_bgwatch_kill`; never by name; one line per stop with t
 `.polaris/bg/reaped.tsv`. `--dry-run` lists without stopping. Pre-approved: `reap` joins `_NARROW_VERBS`
 (bootstrap.py), kit/.claude/settings.json and setup-narrow/perm-tools. The conductor runs `reap` before every
 seal and on every `act overdue`/`act stop`. Processes without a POLARIS marker are never touched.
+
+## 13. Parallel by default, and a seal that never blocks or hides (owner plan, 2026-11-30 evening)
+Why: on 2026-11-30 the 7.1.0 run took 12 hours for 8 cards. Seals ran inside handoffs, silent and
+unbounded, for 74-180 min; and no card could start while its dependencies were landed but unsealed, so
+building stopped during every seal. The kit's own `speed` shows 5 parallel lanes land the most cards per
+hour on this machine, yet its mission text said one context beats three.
+
+### 13.1 Card P — parallel by default
+- **Ready gate.** A `depends_on` entry is satisfied when the card is in done/, OR in review/ AND its
+  landed commit (subject ending `[<ID>]`) is on the open `integrate/<date>` wave. `promote` and `next`
+  promote such a card; the held line for an unlanded review card is unchanged.
+- **Cut.** A card promoted on a landed-not-sealed dependency is cut from the wave tip: `_wave_cut <ID>`
+  returns the open wave when any of its `depends_on` is in review/ and landed there (today it does so
+  only when the card owns a path the wave changed). Recorded in `branch.feat/<ID>.polaris-cut` as now.
+- **`pace: fast | thrifty`** (machine preference and CONVENTIONS key; default `fast`). `triage` with two
+  or more claimable tasks, pairwise disjoint `files_owned` and no `depends_on` between them, answers
+  `full` (parallel lanes) under `fast`, with the note `pace: fast — <n> independent tasks build side by
+  side`; under `thrifty` the solo budget rule decides exactly as today. A single task is unchanged.
+- **Mission text.** PROTOCOL.md § TOKEN DISCIPLINE and the block `heal` appends name TWO costs: the
+  owner's time and tokens. Independent cards build in parallel by default; thrift targets waste
+  (re-reading, a whole suite for a small diff, a strong model running plain commands, idle waiting). The
+  sentence "twenty-five subagents in a day is a failure" is removed. `heal` replaces the old bullet
+  "Prefer ONE context over three" in an existing block ONLY when that line is byte-identical to what an
+  older heal wrote; an edited line is left alone.
+- Goldens: a card whose dependency is landed-not-sealed is promoted and cut from the wave tip; `triage`
+  on three independent small tasks answers `full` under `pace: fast` and `solo` under `pace: thrifty`.
+
+### 13.2 Card Q — a seal is visible, bounded and separate
+- **Visible.** Every wave-check command's output is appended to the seal's own output as it runs (one
+  `   wave check: <cmd>` header, then its lines), not hidden in a temp file.
+- **Bounded.** Each wave-check command runs under a deadline: 3x its measured time (`.polaris/
+  last-suite-seconds` for the whole `test:`, else 1800 s), floor 300 s, cap 3600 s,
+  `POLARIS_SEAL_LIMIT=<s>` overrides. Past it: the command's whole tree is stopped through
+  `_bgwatch_kill`, the wave is red with `timed out after <s>s`, exit 1. The lease is re-stamped at least
+  every 60 s while a command runs.
+- **Separate.** `handoff` under `landing: self` never runs a seal inside itself. When a seal is due (last
+  lane out, or seal on demand) it starts it as its own watched job — `bg run seal-<date> -- polaris seal`
+  — prints the collect line, and returns 0 right after the land.
+- **Whole suite only when short.** With `wave_check` a number, the whole `test:` runs at a seal only when
+  `last-suite-seconds` is under 600; otherwise the note `wave check: whole test: left to finish — last
+  suite took <m> min` and finish runs it once. `wave_check: off` is unchanged.
+- Goldens: a wave-check command that hangs is stopped at its deadline with its output in the seal's log;
+  a handoff that makes a seal due returns right after landing with the seal running as a job.
