@@ -1886,3 +1886,4 @@
 {"ts":1796144274,"ev":"done","id":"T-386","who":"oscar@Dino","note":"","pts":5}
 {"ts":1796144278,"ev":"done","id":"T-385","who":"oscar@Dino","note":"","pts":5}
 {"ts":1796144288,"ev":"promote","id":"T-387","who":"oscar@Dino","note":"deps done: T-385","pts":3}
+{"ts":1796144317,"ev":"new","id":"T-388","who":"oscar@Dino","note":"ready","pts":1}
