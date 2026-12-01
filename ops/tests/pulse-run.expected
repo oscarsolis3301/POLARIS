@@ -83,3 +83,20 @@ pulse
 ok
    not armed — lanes are out: bash ops/polaris pulse --brief shows each one
 rc 0
+== defer --ask: a waiting question, command - ; with a command, or with no -m: usage ==
+⛔ usage: polaris defer --ask -m "the question" (no command)
+rc 1
+⛔ usage: polaris defer --ask -m "the question" (no command)
+rc 1
+asked: ship the What's New text as drafted? — finish lists it
+rc 0
+row: <epoch> | ship the What's New text as drafted? | - | fields 3
+== preflight (never-stall § 14): a recorded release step needs a yes; armed with no notify: warns ==
+✅ no origin remote — nothing to reach
+⛔ needs you: 2 release step(s) not approved
+⚠ no notify: set — the owner hears about a parked run only when they look
+✅ suite time: 2m (the last full run)
+preflight: 1 need you
+rc 1
+== preflight: the plan text from $HOME/.claude/plans naming the slug (it names gh) ==
+1
