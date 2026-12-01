@@ -1867,3 +1867,4 @@
 {"ts":1796112659,"ev":"handoff","id":"T-383","who":"oscar@Dino","note":""}
 {"ts":1796112757,"ev":"release","id":"T-363","who":"oscar@Dino","note":"→ ready: conductor: re-cut from main so the drill includes T-383; the two commits are saved as patches and reapplied"}
 {"ts":1796112772,"ev":"new","id":"T-384","who":"oscar@Dino","note":"backlog","pts":2}
+{"ts":1796112779,"ev":"retire","id":"T-363","who":"oscar@Dino","note":"→ T-384"}
