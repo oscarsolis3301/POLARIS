@@ -514,3 +514,46 @@ a person by nature (another machine, a sign-in, the autonomy dial), never a step
 ### 15.4 finish ignores its own job (card U4 — qa.sh)
 `finish`'s pending-jobs walk skips the job whose pid is an ancestor of the running finish (or whose name is
 `$POLARIS_BG_JOB` when bg run exports it), so `bg run <name> -- polaris finish` can finish.
+
+## 16. Fewer hops, measured; no dead ends on old or big repos (owner plan, 2026-12-01 — 7.2.0)
+Why: on 2026-12-01 a Mac repo (`atlas`, 5,679 files, 1,264 test files, 6.19) took most of a day per small
+card. Measured causes: a 50-60 min full suite at every seal, 308 always-red tests forcing an extra hour of
+proof per wave, chats queued behind each other's heavy jobs, 30 min handoffs, and no record of real hops.
+
+### 16.1 Real hops (card H1 — dispatch.sh, index.py)
+The PreToolUse dispatcher appends ONE line per Read, Grep, Glob, Edit, Write and MultiEdit call made inside
+a task worktree to `<primary>/.polaris/hops/<ID>.tsv`: `<epoch>\t<tool>\t<path or pattern>` — builtins only,
+no fork, no network (hook-budget stays green). `bash ops/polaris hops --real [<ID>…]` prints one line per
+card: `<ID>  opened <n> files · edited <m> · searches <s> · reads before first edit <r>` and, with no ID, the
+last 10 cards plus a median line. `tune` names `hops` when the median reads-before-first-edit exceeds 15.
+
+### 16.2 `pack` lands the builder on the line (card H2 — builder.sh, author.sh)
+`pack <ID>` adds, for each owned file and each context file: the top 5 symbol locations (`path:line name`,
+from `find --api`-like index data with line numbers), the files that changed together with it in the last
+180 days (top 3, count ≥ 3), and the test files that name it (from `_card_reach`). `new` prints `⚠ <path>
+usually changes with <owned path> (<n> times) — add it to files_owned?` for each such sibling not on the card.
+
+### 16.3 Big and old repos (card H3 — knowledge.sh, admin.sh)
+`pack`'s "where this lives" is built per owned folder from the index (`hops --facts <dir>`), so no folder
+falls off an alphabetical cut. The brain code-map caps per folder (≤ 12 lines each) instead of 300 lines
+overall. `heal` writes the root `## Where things live` block when it is missing (as INIT does).
+`claim` writes the folder guide (`hops --owned` for that folder only) when a card touches a folder of 5+
+files with no guide.
+
+### 16.4 Known-failures baseline (card B1 — integrate.sh)
+When a wave-check command fails, the seal re-runs THAT command on the base branch in a scratch worktree
+(once per base sha, cached in `.polaris/baseline/<sha>/<cmd-hash>.ids`) and compares failure identifiers
+(pytest node ids, golden names, or failing lines for other runners). Only failures the base does not have
+make the wave red; the report lists them. `wave_baseline: on|off` (default on). Identical base → green
+with the note `wave check: <n> failure(s) already on <base> — not this wave's`.
+
+### 16.5 Stock macOS bash (card B2 — core.sh, ci.yml)
+No bash ≥ 4 behaviour on paths that run on macOS /bin/bash 3.2: core.sh:688's pattern substitution with
+quoted operands is replaced by a portable loop. CI gains a macOS step that runs `doctor --fast` with
+`/bin/bash` explicitly.
+
+### 16.6 No dead ends (card B3 — qa.sh, checkout-guard.sh)
+`finish` closes a job record whose pid is gone and whose log is older than its budget (writes `rc 125`
+and `orphaned: closed by finish` to the log) instead of blocking. The checkout guard allows `git merge` and
+`git rebase` (not `--onto` another branch's ref switch) when the command's working directory is inside
+`.polaris/wt/<ID>` and that worktree's branch is `feat/<ID>`.
