@@ -1912,3 +1912,4 @@
 {"ts":1796150967,"ev":"handoff","id":"T-392","who":"oscar@Dino","note":""}
 {"ts":1796151013,"ev":"step-add","id":"run-it-yourself","who":"oscar@Dino","note":"1 publish"}
 {"ts":1796151016,"ev":"step-add","id":"run-it-yourself","who":"oscar@Dino","note":"2 publish"}
+{"ts":1796151019,"ev":"step-add","id":"run-it-yourself","who":"oscar@Dino","note":"3 publish"}
