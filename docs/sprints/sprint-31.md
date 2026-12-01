@@ -579,7 +579,7 @@ conductor's release ritual — not this card's.
 - [ ] the joined-tree golden run green (verify line 3)
 
 ## T-385 — Release steps the plan's one yes covers - record them, approve them with the plan, run them in order
-points 5 · risk normal · landed c09f3fbe (2026-12-01) · claimed 2026-12-01
+points 5 · risk normal · landed c09f3fbe (2026-12-01) · claimed 2026-12-01 → done 2026-12-01
 files touched: kit/ops/bootstrap.py, kit/ops/lib/builder.sh, kit/ops/lib/steps.sh, kit/ops/polaris, ops/tests/api-kit.expected, ops/tests/plan-approval.cmd, ops/tests/plan-approval.expected, ops/tests/setup-narrow.cmd, ops/tests/step-run.cmd, ops/tests/step-run.expected
 
 ### Why
@@ -599,7 +599,7 @@ gains appended cases only. Another card (R2) wires `finish`/`_fin_gated`/`prefli
 documented format — do not edit qa.sh or pulse.sh.
 
 ## T-386 — A waiting question is recorded, finish and pulse see it, the owner is told once and the check-in stops
-points 5 · risk normal · landed bbfd328d (2026-12-01) · claimed 2026-12-01
+points 5 · risk normal · landed bbfd328d (2026-12-01) · claimed 2026-12-01 → done 2026-12-01
 files touched: kit/ops/lib/core.sh, kit/ops/lib/pulse.sh, kit/ops/lib/qa.sh, ops/tests/pulse-parked.cmd, ops/tests/pulse-parked.expected, ops/tests/pulse-run.cmd, ops/tests/pulse-run.expected
 
 ### Why
@@ -617,3 +617,47 @@ reads the plan from plans/<slug>.md or $HOME/.claude/plans/*.md. Add NO new top-
 lib-census/api-kit goldens list (R1 owns those goldens) — extend existing functions or use local helpers;
 if impossible, return NEEDS PATH. Existing goldens other than the owned ones stay byte-identical.
 - finish --no-steps works only as finish's first argument: the dispatch in kit/ops/polaris (T-385's file) passes ${1:-} alone; notify_fire de-dupes gate-severity notices only (run = armed epoch, else session id), info events fire as before
+
+## T-387 — Agents settle release steps before the run, record them for the plan's one yes, and on a wait tell the owner once
+points 3 · risk normal · landed 348c98db (2026-12-01) · claimed 2026-12-01
+files touched: kit/.claude/output-styles/polaris.md, kit/ops/PROTOCOL.md, kit/ops/roles/BUILDER.md, kit/ops/roles/CONDUCTOR.md, kit/ops/roles/PLANNER.md, kit/ops/roles/SOLO.md, kit/ops/templates/TASK.md
+
+### Why
+ops/contracts/never-stall.md § 14.3. On 2026-11-30 a Sonoba run waited all night for a production step, a
+store upload and a content sign-off, and re-asked at every check-in: PLANNER.md:20 sends owner-only steps to
+"the close", PLANNER.md:66-76 ("Needs you before I start", called exhaustive) has no entry for them, and the
+away text gives only "(a paid service, deleting data)" as examples of no safe default. Change the text:
+(1) PLANNER "Needs you before I start" gains production changes (migrations, deploys, flags), store upload
+and release tag, user-facing content sign-off, and sending messages — each resolved by recording it with
+`step add <slug> --kind prod|publish|content` so `approve --plan` covers it; release steps the agent can run
+itself are recorded steps, not "the close". (2) Every plan shown to the owner carries a `## Release steps
+this run will take` section (each step, kind, command) — the anchor the verify greps is the slug word
+`release-steps` in a heading or example. (3) CONDUCTOR/BUILDER/SOLO/PROTOCOL/the output style: on a wait,
+record it (`step`, `defer --ask`), notify once, delete the check-in; never a private notes file; never
+re-ask; `finish` runs approved steps after the suite and push. (4) TASK.md's `needs:` comment points release
+steps at `step add`. kit/CLAUDE.md is at 7,991 of 8,000 bytes — do not touch it. Role pages stay within
+the doc-server page budget; re-pin doc goldens only where these lines move them.
+
+## T-388 — finish takes all its options - the dispatch passes every argument, so finish --no-steps works in any position
+points 1 · risk normal · landed ad8e5b36 (2026-12-01) · claimed 2026-12-01
+files touched: kit/ops/polaris
+
+### Why
+T-386 added `finish --no-steps` (§ 14.1) but the `finish)` arm in kit/ops/polaris passes only `"${1:-}"`
+to cmd_finish, so a second option is dropped. Pass every argument after the verb (`"$@"` once the verb is
+shifted), exactly as the other verbs do. Every existing finish golden stays byte-identical.
+
+## T-389 — The 7.1.0 changelog names one yes covering release steps and a wait told once
+points 1 · risk normal · landed e6a4b668 (2026-12-01) · claimed 2026-12-01
+files touched: CHANGELOG.md
+
+### Why
+7.1.0 is not tagged yet and gains never-stall § 14 (T-385, T-386, T-387, T-388). Add to the existing
+`## 7.1.0 — 2026-12-01` entry, in its style, one block: release steps the plan's one yes covers (`step add
+<slug> --kind prod|publish|content`, `approve --plan` approves them, `finish` runs them in order after the
+suite and push, `--no-steps` skips; auto mode alone approves none); a waiting question is recorded (`defer
+--ask`), the owner is told once, the pulse says `parked` and the check-in deletes itself; the owner's one
+new habit: approve a plan whose "Release steps this run will take" section lists the steps. State plainly
+what still needs the owner in person (sign-in or one-time code, spending money, deleting data that predates
+the run, a force-push) and that Claude Code's own safety check can still refuse a production command.
+No numbers that were not measured.
