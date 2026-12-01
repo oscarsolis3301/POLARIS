@@ -94,3 +94,23 @@ sourced json deny: rc 0/0 same · {"hookSpecificOutput":{"hookEventName":"PreToo
 sourced json allow: rc 0/0 same
 sourced json no command: rc 0/0 same
 sourced no stdin at all: rc 0/0 same
+watch: background call        ls ,"run_in_background":true
+watch: timeout 600s over 300s ls ,"timeout":600000
+watch: timeout 200s over 170s ls ,"timeout":200000 ,"agent_id":"a1"
+watch: none                   ls ,"timeout":200000
+watch: none                   ls ,"timeout":300000
+watch: detaches (&)           sleep 9 &
+watch: detaches (&)           (sleep 9 &)
+watch: detaches (nohup)       nohup x
+watch: detaches (Start-Process) Start-Process x
+watch: none                   a && b
+watch: none                   x 2>&1
+watch: none                   x &> f
+watch: none                   echo \"a & b\"
+watch: none                   bash ops/polaris watch -- npm test ,"timeout":600000
+watch: none                   cd x && bash ops/polaris bg wait j --done ,"run_in_background":true
+watch: learned long: npm run build took 240s npm run build --prod
+watch: none                   npm run test
+watch: learned long: npm run build took 240s npm run build
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"POLARIS: detaches (&) — long or detached commands run under the watchdog: bash ops/polaris watch -- <cmd> (or bg run <name> -- <cmd>)"}}
+pinned-watch-lines: 1

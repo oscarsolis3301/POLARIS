@@ -164,3 +164,35 @@ SR 'json allow' '{"cwd":"/tmp/fakerepo","tool_name":"Bash","tool_input":{"comman
 SR 'json no command' '{"cwd":"/tmp/fakerepo","tool_name":"Read","tool_input":{"file_path":"a"}}'
 SR 'no stdin at all' ''
 rm -rf "$SRF"
+# never-stall § 6.1 (T-364): the watchdog rule — a background call, a timeout over 170 s in a subagent
+# or 300 s otherwise, a detaching command, or one POLARIS learned is long (.polaris/bg/long.tsv) is
+# refused with the remedy. Real JSON payloads on stdin; `bg …` and `watch …` are the watchdog, so exempt.
+WF="$(mktemp -d)"; mkdir -p "$WF/p/.polaris/bg" "$WF/p/.polaris/wt/T-9"
+printf 'npm run build\t240\n' > "$WF/p/.polaris/bg/long.tsv"
+WJ() { # WJ <cwd under the fixture> <command, JSON-escaped> [extra tool_input fields] [extra top-level fields]
+  local o
+  o="$(printf '{"session_id":"s","cwd":"%s","tool_name":"Bash","tool_input":{"command":"%s"%s}%s}' "$WF/$1" "$2" "${3:-}" "${4:-}" | bash "$H")"
+  o="${o#*permissionDecisionReason\":\"POLARIS: }"; o="${o%% — long or detached*}"
+  printf 'watch: %-22s %s%s%s\n' "${o:-none}" "$2" "${3:+ $3}" "${4:+ $4}"
+}
+WJ p 'ls' ',"run_in_background":true'
+WJ p 'ls' ',"timeout":600000'
+WJ p 'ls' ',"timeout":200000' ',"agent_id":"a1"'
+WJ p 'ls' ',"timeout":200000'
+WJ p 'ls' ',"timeout":300000'
+WJ p 'sleep 9 &'
+WJ p '(sleep 9 &)'
+WJ p 'nohup x'
+WJ p 'Start-Process x'
+WJ p 'a && b'
+WJ p 'x 2>&1'
+WJ p 'x &> f'
+WJ p 'echo \"a & b\"'
+WJ p 'bash ops/polaris watch -- npm test' ',"timeout":600000'
+WJ p 'cd x && bash ops/polaris bg wait j --done' ',"run_in_background":true'
+WJ p 'npm run build --prod'
+WJ p 'npm run test'
+WJ p/.polaris/wt/T-9 'npm run build'
+printf '{"session_id":"s","cwd":"%s","tool_name":"Bash","tool_input":{"command":"sleep 9 &"}}' "$WF/p" | bash "$H"
+printf 'pinned-watch-lines: %s\n' "$(grep -c 'long or detached commands run under the watchdog' "$H")"
+rm -rf "$WF"

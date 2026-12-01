@@ -20,3 +20,6 @@ current with CRLF: deny-exit2
 == no fork on that path: the shim and the HOT PATH regions of dispatch.sh ==
 hot path regions: 2 · lines with $( or a backtick or a pipe: 0
 shim lines: 22 (≤ 30: yes)
+== the every-tool beat (never-stall § 6.2): a Read in a task worktree, PATH emptied ==
+worktree Read: none · beat moved: yes
+primary Read: none · beat moved: no

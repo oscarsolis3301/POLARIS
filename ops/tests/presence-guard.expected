@@ -1,5 +1,5 @@
---- no approval on record: here, whatever the mode
-allow:here
+--- no approval on record, auto mode: away all the same (never-stall § 11.1)
+deny:away
   rc=0 stderr=0
   s1.approved: absent
 --- ExitPlanMode went through (PostToolUse): the approval is on record
@@ -158,3 +158,46 @@ allow:not-question
   here under --test: rc 0/0 same · stdout 11 bytes: allow:here
   garbage under --test: rc 0/0 same · stdout 12 bytes: allow:error
   no stdin at all: rc 0/0 same · stdout 0 bytes
+--- arming: bash ops/polaris new in auto mode, no approval — approved `<epoch> auto` and armed
+allow:not-question
+  rc=0 stderr=0
+  n1.approved: <epoch> auto · lines: 1
+  n1.armed line 1: <epoch>
+  n1.armed line 2: []
+  n1.armed line 3: reentries 0
+--- arming: cd <dir> && bash ops/polaris claim in bypassPermissions — armed
+allow:not-question
+  rc=0 stderr=0
+  n2.approved: <epoch> auto · lines: 1
+  n2.armed line 1: <epoch>
+  n2.armed line 2: []
+  n2.armed line 3: reentries 0
+--- arming: ops/polaris begin in dontAsk — armed
+allow:not-question
+  rc=0 stderr=0
+  n3.approved: <epoch> auto · lines: 1
+  n3.armed line 1: <epoch>
+  n3.armed line 2: []
+  n3.armed line 3: reentries 0
+--- arming: ls, and a read-only polaris verb — nothing
+allow:not-question
+  rc=0 stderr=0
+  n4.approved: absent
+  n4.armed: absent
+allow:not-question
+  rc=0 stderr=0
+  n4.approved: absent
+  n4.armed: absent
+--- arming: default mode — nothing
+allow:not-question
+  rc=0 stderr=0
+  n5.approved: absent
+  n5.armed: absent
+--- arming: an approval on record is never overwritten
+allow:not-question
+  rc=0 stderr=0
+  n6.approved: 1700000000 walk-away 
+  n6.armed: absent
+--- arming: after it, the question tool is refused as away
+deny:away
+  rc=0 stderr=0

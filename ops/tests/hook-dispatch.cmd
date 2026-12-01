@@ -171,3 +171,17 @@ o="$(cd "$T/mp" && printf '%s' "$SS" | CLAUDE_PROJECT_DIR="$T/mp" bash "$K/dispa
 wait $RP
 for b in readonly-allow checkout-guard-denies presence-guard model-guard-v2 ownership-primary permission-hook handover-stop; do cat "$T/rp.$b"; done
 cat "$T/rest"
+echo '== (f) never-stall § 6: the watchdog deny and the every-tool beat through the full dispatcher =='
+pw() { # pw <dir> <command> <extra tool_input fields> — a PreToolUse Bash payload with more fields
+  printf '{"session_id":"op","hook_event_name":"PreToolUse","cwd":"%s","tool_name":"Bash","tool_input":{"command":"%s"%s}}' "$T/$1" "$2" "$3"
+}
+mx 'watchdog deny (background call)' mp "$(pw mp 'git status' ',"run_in_background":true')"
+mx 'watchdog deny (detaches)' mp "$(pw mp 'sleep 9 &' '')"
+mx 'watchdog exempt (bash ops/polaris bg wait)' mp "$(pw mp 'bash ops/polaris bg wait j' ',"timeout":600000')"
+dsp mp PreToolUse "$(pw mp 'sleep 9 &' '')"; r="${DO#*permissionDecisionReason\":\"}"; echo "deny reason: ${r%%\"*}"
+mkdir -p "$T/mp/.polaris/wt/T-1" "$T/mp/.git/worktrees/T-1"
+: > "$T/mp/.git/worktrees/T-1/polaris-beat"; touch -d '2000-01-01' "$T/mp/.git/worktrees/T-1/polaris-beat"
+: > "$T/ref"; touch -d '2001-01-01' "$T/ref"
+dsp mp/.polaris/wt/T-1 PreToolUse "$(pj op mp/.polaris/wt/T-1 Read)"
+[ "$T/mp/.git/worktrees/T-1/polaris-beat" -nt "$T/ref" ] && m=yes || m=NO
+echo "every-tool beat: a Read in a worktree → $(word "$DR" "$DO"), beat moved: $m"

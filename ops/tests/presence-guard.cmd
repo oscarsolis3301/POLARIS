@@ -17,7 +17,7 @@ P() { # P <event> <sid> <tool> [mode] — one payload, the word, the rc
 A() { [ -f "$S/$1.approved" ] && echo "  $1.approved: present" || echo "  $1.approved: absent"; }
 M() { if [ -f "$S/$1.mode" ]; then echo "  $1.mode: $(head -n 1 "$S/$1.mode")"; else echo "  $1.mode: absent"; fi; }
 
-echo '--- no approval on record: here, whatever the mode'
+echo '--- no approval on record, auto mode: away all the same (never-stall § 11.1)'
 P PreToolUse s1 AskUserQuestion auto; A s1
 echo '--- ExitPlanMode went through (PostToolUse): the approval is on record'
 P PostToolUse s1 ExitPlanMode auto; A s1
@@ -52,7 +52,7 @@ echo '--- HOME unset: allow:error'
 ( unset HOME; P PreToolUse s1 AskUserQuestion auto )
 echo '--- the real output: the pinned deny line, and nothing at all when here'
 printf '{"session_id":"s1","permission_mode":"auto","hook_event_name":"PreToolUse","tool_name":"AskUserQuestion","tool_input":{}}' | bash "$H"; echo "rc=$?"
-printf '{"session_id":"s2","permission_mode":"auto","hook_event_name":"PreToolUse","tool_name":"AskUserQuestion","tool_input":{}}' | bash "$H" | wc -c | tr -d ' '
+printf '{"session_id":"s2","permission_mode":"default","hook_event_name":"PreToolUse","tool_name":"AskUserQuestion","tool_input":{}}' | bash "$H" | wc -c | tr -d ' '
 echo '--- lib/presence.sh under set -eu: bind appends once, only to an approval on record; covers needs away + the slug'
 (
   set -eu
@@ -161,3 +161,27 @@ IJ='{"session_id":"q2","permission_mode":"default","hook_event_name":"PreToolUse
 SR 'here: no opinion'; SR 'here under --test' --test
 IJ='not json at all'; SR 'garbage under --test' --test
 IJ=''; SR 'no stdin at all'
+# --- never-stall § 11.2 (T-364): in auto mode with no approval, the run's first ops/polaris new | claim
+#     | begin ARMS it — <sid>.approved = `<epoch> auto` and the armed file, exactly as an approval does.
+#     The verdict of that call is unchanged; nothing else arms, and an approval on record is kept.
+PB() { # PB <sid> <mode> <command> — a PreToolUse Bash payload with a real cwd, the word
+  printf '{"session_id":"%s","cwd":"%s","permission_mode":"%s","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"%s"}}' \
+    "$1" "$ESC" "$2" "$3" | bash "$H" --test 2>"$FIX/err"; echo "  rc=$? stderr=$(wc -c < "$FIX/err" | tr -d ' ')"
+}
+AP() { if [ -f "$S/$1.approved" ]; then echo "  $1.approved: $(sed -n 1p "$S/$1.approved" | sed 's/^[0-9][0-9]*/<epoch>/') · lines: $(wc -l < "$S/$1.approved" | tr -d ' ')"; else echo "  $1.approved: absent"; fi; }
+echo '--- arming: bash ops/polaris new in auto mode, no approval — approved `<epoch> auto` and armed'
+PB n1 auto 'bash ops/polaris new T --title x'; AP n1; AR n1
+echo '--- arming: cd <dir> && bash ops/polaris claim in bypassPermissions — armed'
+PB n2 bypassPermissions 'cd sub && bash ops/polaris claim T-1'; AP n2; AR n2
+echo '--- arming: ops/polaris begin in dontAsk — armed'
+PB n3 dontAsk 'ops/polaris begin'; AP n3; AR n3
+echo '--- arming: ls, and a read-only polaris verb — nothing'
+PB n4 auto 'ls -la'; AP n4; AR n4
+PB n4 auto 'bash ops/polaris status'; AP n4; AR n4
+echo '--- arming: default mode — nothing'
+PB n5 default 'bash ops/polaris new T --title x'; AP n5; AR n5
+echo '--- arming: an approval on record is never overwritten'
+printf '1700000000\nwalk-away\n' > "$S/n6.approved"
+PB n6 auto 'bash ops/polaris new T --title x'; echo "  n6.approved: $(tr '\n' ' ' < "$S/n6.approved")"; AR n6
+echo '--- arming: after it, the question tool is refused as away'
+PA PreToolUse n1 AskUserQuestion auto "$ESC"

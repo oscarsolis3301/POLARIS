@@ -436,6 +436,20 @@ _handoff_away_yes() { # _handoff_away_yes <ID> <taskfile> — away.md § 4, call
 $(approved_entries "$tf")
 EOF
   who
+  # never-stall § 11.3: a run armed by auto mode alone (`<epoch> auto` on line 1) approves `merge`
+  # ONLY — a card that needs: delete / schema / dependency still waits for a human.
+  local l1=""
+  { IFS= read -r l1 < "$PRESENCE_F.approved"; } 2>/dev/null || true
+  case "${l1%$'\r'}" in
+    *" auto")
+      [ "$(fm_get risk "$tf" 2>/dev/null || true)" = "high" ] || return 0
+      [ -z "$(fm_list needs "$tf" 2>/dev/null || true)" ] || return 0
+      case "$(approved_entries "$tf")" in *"merge|$slug"*) return 0;; esac
+      _approved_ensure "$tf" && fm_append_item approved "merge — $WHO, $(date +%F): plan $slug: the run's approval (auto mode)" "$tf" || return 0
+      awayl="away: $id merges on the run's approval (auto mode, plan $slug, risk: high, created during the run) — the close names it"
+      evt away-yes "$id"
+      return 0;;
+  esac
   _approve_plan_entries "$tf" "$slug" "approved plan, owner away"
   [ -n "$_APE_MERGE" ] || return 0
   awayl="away: $id merges on the approved plan's yes (plan $slug, risk: high) — the close names it"

@@ -57,3 +57,15 @@ echo '== no fork on that path: the shim and the HOT PATH regions of dispatch.sh 
   | grep -v '^[[:space:]]*#' > "$T/hot"
 echo "hot path regions: $(grep -c '^# >>> HOT PATH' kit/ops/hooks/dispatch.sh) · lines with \$( or a backtick or a pipe: $(grep -cE '\$\(|`|\|' "$T/hot")"
 echo "shim lines: $(wc -l < kit/ops/hooks/shim.sh | tr -d ' ') (≤ 30: $( [ "$(wc -l < kit/ops/hooks/shim.sh)" -le 30 ] && echo yes || echo NO))"
+echo '== the every-tool beat (never-stall § 6.2): a Read in a task worktree, PATH emptied =='
+printf '7.0.0\n' > "$PH/kit/current"
+mkdir -p "$T/mp/.polaris/wt/T-1" "$T/mp/.git/worktrees/T-1"
+: > "$T/mp/.git/worktrees/T-1/polaris-beat"; touch -d '2000-01-01' "$T/mp/.git/worktrees/T-1/polaris-beat"
+: > "$T/ref"; touch -d '2001-01-01' "$T/ref"
+run mp/.polaris/wt/T-1 "$T/empty" PreToolUse "$(pj op mp/.polaris/wt/T-1 Read)"
+[ "$T/mp/.git/worktrees/T-1/polaris-beat" -nt "$T/ref" ] && m=yes || m=NO
+echo "worktree Read: $(word) · beat moved: $m"
+: > "$T/mp/.git/worktrees/T-1/polaris-beat"; touch -d '2000-01-01' "$T/mp/.git/worktrees/T-1/polaris-beat"
+run mp "$T/empty" PreToolUse "$(pj op mp Read)"
+[ "$T/mp/.git/worktrees/T-1/polaris-beat" -nt "$T/ref" ] && m=yes || m=no
+echo "primary Read: $(word) · beat moved: $m"

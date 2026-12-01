@@ -60,7 +60,7 @@ command inside must be judged. Exact words and formats: `ops/contracts/never-sta
 - [ ] api-kit is NOT in this card's verify: T-357 (W2 owner) writes the cmd_beat and cmd_watch rows (never-stall § 4.4)
 
 ## T-357 — "Major updates can apply themselves on this machine - a new auto_major setting lets the machine kit move to a new major at the next quiet moment, and says so at session start"
-points 3 · risk normal · landed b407ab48 (2026-11-30) · claimed 2026-11-30
+points 3 · risk normal · landed b407ab48 (2026-11-30) · claimed 2026-11-30 → done 2026-11-30
 files touched: kit/ops/KEYS.tsv, kit/ops/lib/core.sh, kit/ops/lib/store.sh, ops/tests/api-kit.expected, ops/tests/cfg-layers.expected, ops/tests/store-update.cmd, ops/tests/store-update.expected
 
 ### Why
@@ -132,6 +132,50 @@ a block for dangerous ones. The owner re-runs `--setup` once after 7.1 ships. Sp
 - [ ] the agent-run path (CLAUDECODE set) still writes nothing (no-self-grant unchanged)
 - [ ] selftest-install.sh asserts `Bash(bash ops/polaris next:*)` present and `Bash(bash ops/polaris:*)` absent
 - [ ] api-kit unchanged (new python helpers are `_narrow_*`)
+
+## T-364 — "Long commands cannot slip past the watchdog, and auto mode never stops for a yes - the guard refuses background, long-timeout, detached and known-long calls, every tool call in a task folder counts as a sign of work, auto mode alone counts as away, and a risk: high card created during the run merges on the run's approval"
+points 10 · risk high · landed 2860bcc3 (2026-11-30) · claimed 2026-11-30
+files touched: kit/ops/hooks/checkout-guard.sh, kit/ops/hooks/dispatch.sh, kit/ops/hooks/presence-guard.sh, kit/ops/lib/builder.sh, kit/ops/lib/presence.sh, ops/tests/away-yes.cmd, ops/tests/away-yes.expected, ops/tests/checkout-guard-denies.cmd, ops/tests/checkout-guard-denies.expected, ops/tests/hook-budget.cmd, ops/tests/hook-budget.expected, ops/tests/hook-dispatch.cmd, ops/tests/hook-dispatch.expected, ops/tests/presence-guard.cmd, ops/tests/presence-guard.expected, ops/tests/presence-installed.expected
+
+### Why
+Claude Code does not kill a foreground command at its timeout — it moves it to the background — and a
+desktop session has no limit on background commands. So a builder that runs a slow script directly, or
+with `&`, or with a long timeout, is not watched by anything, and a hung script can run forever. That is
+the stall the owner keeps seeing.
+
+This card closes that path in the guard every Bash/PowerShell call already passes (checkout-guard: the
+standalone hook in a per-project install, and folded into the one dispatcher in a joined project). A
+call that runs in the background, sets a timeout over 170 s in a subagent or 300 s otherwise, detaches
+itself (`&`, `nohup`, `Start-Process` …), or starts with a command POLARIS has seen take over 100 s
+(`.polaris/bg/long.tsv`, written by T-356) is DENIED with one line naming the remedy:
+`bash ops/polaris watch -- <cmd>`. `bash ops/polaris bg …` and `watch …` themselves are exempt. It is
+deny-only on purpose: rewriting the command was rejected because Claude Code judges permissions against
+the rewritten command, so a rewrite would ride the `bash ops/polaris` allow rule.
+
+It also makes every tool call inside a task worktree count as a sign of work: the dispatcher touches the
+worktree's beat file with one builtin redirect before its early return, and checkout-guard's existing
+touch moves ahead of its first gate (today it only beats when a command mentions git, rm or kill).
+Spec: `ops/contracts/never-stall.md` §§ 6.1-6.2.
+
+The last two steps are card T, added by the owner mid-planning ("They are in auto mode, why do i keep
+having to say yes to specific tasks? It should fully and completely seamlessly run to completion."). A
+run stopped asking for a yes on a `risk: high` card it had created itself, because no approved plan
+covered it. Now auto mode alone counts as away (`presence` says away, questions are refused), the
+presence guard arms the run at its first `new`/`claim`/`begin` when no plan was approved, and a
+`risk: high` card filed during that run merges on the run's approval once green — `merge` only, so
+deleting data, schema and dependency changes, cards that predate the run, money and force-pushes still
+wait. It rides in this card because presence-guard.sh is SURFACES-mapped and a separate card could
+share no wave with this one (never-stall § 0, § 11). risk: high — the plan's yes covers it (`approve --plan`).
+
+### Acceptance
+- [ ] checkout-guard-denies: every existing line byte-identical; appended stdin-payload cases — run_in_background true → deny; timeout 600000 → deny; 200000 with agent_id → deny, without → allow-through; `sleep 9 &`, `nohup x`, `Start-Process x` → deny; `a && b`, `x 2>&1`, `x &> f`, `echo "a & b"` → no deny; `bash ops/polaris watch -- npm test` with timeout 600000 and `cd x && bash ops/polaris bg wait j --done` with run_in_background → exempt; a long.tsv prefix → deny with `learned long:`; the reason text exactly as § 6.1
+- [ ] hook-dispatch: replay lines stay `identical`; appended cases — the deny verdict through the full dispatcher, and the every-tool beat (a Read payload whose cwd is in a worktree moves the beat file)
+- [ ] hook-budget: existing lines identical; appended case proves the beat touch on the hot path with PATH emptied (no fork)
+- [ ] no other guard battery changes (readonly-allow, model-guard-v2, ownership-primary, permission-hook); presence-guard changes only in its auto-mode-without-approval cases
+- [ ] presence-installed: "a session, no plan approved" (auto) re-pins to `away` with the § 11.1 why line; every other case identical
+- [ ] presence-guard: appended arming cases (§ 11.5) — `new` in auto mode writes `.approved` `<epoch> auto` + the armed file; `ls`, `default` mode and an existing approval write nothing
+- [ ] away-yes: appended — a card filed after an auto-mode arming hands off with only a `merge` entry, the § 11.3 line and one away-yes event; one filed before, and a `needs: delete` card, do not merge
+- [ ] plan-approval, plan-approval-gates, away-run, stop-away, heavy-slot byte-identical (re-pin an owned one only if § 11 moves it, with the reason)
 
 ## T-366 — Per-project installs pre-approve POLARIS verb by verb, like --setup (no blanket bash ops/polaris rule)
 points 3 · risk high · landed f2250687 (2026-11-30) · claimed 2026-11-30 → done 2026-11-30
@@ -258,7 +302,7 @@ expected line byte-identical; prove it green 3 times in a row in the background.
 - awake-hook drill: daemon/beat touched to 2030 (ah_spawn's now-beat<TICK*3 test can't go stale under load); EXIT trap stops any daemon via its own stop seam, never a kill by name or by daemon/pid (holds the hook's $$). check --only awake-hook,bg-idle green, then awake-hook green 3x in a row (bg t371-x3). No kit seam needed; .expected unchanged.
 
 ## T-372 — Stopping a process tree never hits an unrelated program after Windows reuses a process number
-points 3 · risk normal · landed 4e9d1492 (2026-11-30) · claimed 2026-11-30
+points 3 · risk normal · landed 4e9d1492 (2026-11-30) · claimed 2026-11-30 → done 2026-11-30
 files touched: kit/ops/lib/bgwatch.sh, ops/tests/bg-budget.cmd, ops/tests/bg-budget.expected, ops/tests/pid-reuse.cmd, ops/tests/pid-reuse.expected
 
 ### Why
@@ -327,7 +371,7 @@ line why, in your first minutes. Existing goldens other than the ones owned stay
 - for T-365: CONDUCTOR.md should say triage 'full' under pace: fast means one builder per independent ready card at once, and a card may start once its dependencies landed on the open wave (no wait for the seal)
 
 ## T-376 — A seal is visible, bounded and its own job - a handoff returns right after landing and no seal hides or hangs
-points 5 · risk normal · landed fb04ce3b (2026-11-30) · claimed 2026-11-30
+points 5 · risk normal · landed fb04ce3b (2026-11-30) · claimed 2026-11-30 → done 2026-11-30
 files touched: kit/ops/lib/builder.sh, kit/ops/lib/integrate.sh, ops/tests/away-yes.cmd, ops/tests/land-race.cmd, ops/tests/pr-one-link.cmd, ops/tests/seal-bounded.cmd, ops/tests/seal-bounded.expected, ops/tests/self-land-finish.cmd, ops/tests/self-land-finish.expected, ops/tests/wave-check.expected
 
 ### Why
@@ -411,7 +455,7 @@ job, and record it with `note`.
 - proof: POLARIS_CHECK_JOBS=6 check --only bg-idle, 5 rounds in one bg job (bgidle5c-T379): 5/5 green, 4m
 
 ## T-381 — On Windows the golden runner runs 4 goldens at a time by default, not 12 - measured fastest
-points 1 · risk normal · landed ab587a35 (2026-11-30) · claimed 2026-11-30
+points 1 · risk normal · landed ab587a35 (2026-11-30) · claimed 2026-11-30 → done 2026-11-30
 files touched: kit/ops/lib/check.sh, ops/tests/check-parallel.cmd, ops/tests/check-parallel.expected
 
 ### Why

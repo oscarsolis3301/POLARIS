@@ -14,8 +14,10 @@
 #   PostToolUse (ExitPlanMode) and UserPromptSubmit. State lives beside model-guard.sh's:
 #     $HOME/.claude/polaris/model-state/<sid>.mode      the last permission_mode seen (written on change)
 #     $HOME/.claude/polaris/model-state/<sid>.approved  line 1: epoch of the approval · lines 2+: slugs
-#   away ⇔ <sid> valid AND <sid>.approved exists AND the mode is auto | bypassPermissions | dontAsk.
-#   Every other case is here, and here means no output at all.
+#   away ⇔ <sid> valid AND the mode is auto | bypassPermissions | dontAsk (never-stall § 11.1: auto
+#   mode alone counts as away). Every other case is here, and here means no output at all.
+#   never-stall § 11.2: in auto mode with no approval, the first `ops/polaris new|claim|begin` writes
+#   <sid>.approved = `<epoch> auto` and arms the run, so the run's own cards are bound to it.
 #   walk-away § 1, § 4.1, § 4.4: an approval also ARMS the run — <primary>/.polaris/run/<sid>.armed
 #   (epoch · the slugs · `reentries 0`), written only when absent, only where the cwd holds a board,
 #   removed when the mode turns to plan; `reentry: desktop` lets a `POLARIS re-entry:` prompt inherit it.
@@ -115,6 +117,25 @@ _pg_reenter() {
   return 0
 }
 
+# _pg_board_verb — rc 0 when tool_input.command runs ops/polaris new | claim | begin, after leading
+# blanks and at most one `cd <word> && ` (never-stall § 11.2). Builtins only; any doubt → rc 1.
+_pg_board_verb() {
+  local c='' re='"command": *"([^"]*)"' w
+  [[ ${IN#*\"tool_input\"} =~ $re ]] && c="${BASH_REMATCH[1]}"
+  c="${c#"${c%%[![:space:]]*}"}"
+  case "$c" in
+    'cd '*) c="${c#cd}"; c="${c#"${c%%[![:blank:]]*}"}"; w="${c%%[[:space:]]*}"; c="${c#"$w"}"
+            c="${c#"${c%%[![:blank:]]*}"}"
+            case "$c" in '&& '*) c="${c#&&}"; c="${c#"${c%%[![:blank:]]*}"}";; *) return 1;; esac;;
+  esac
+  case "$c" in 'bash '*) c="${c#bash }"; c="${c#"${c%%[![:blank:]]*}"}";; esac
+  case "$c" in ./*) c="${c#./}";; esac
+  case "$c" in
+    'ops/polaris new'|'ops/polaris new '*|'ops/polaris claim'|'ops/polaris claim '*|'ops/polaris begin'|'ops/polaris begin '*) return 0;;
+  esac
+  return 1
+}
+
 _pg_run() {
 # --- the hook JSON is in IN already (the standalone face below, or the dispatcher, read it) ---
 [ -n "$IN" ] || { pg_end allow:error; return 0; }
@@ -165,14 +186,26 @@ fi
 # --- 3. the question tool, while the owner is away: refuse it, say what to do instead ---
 if [ "$PG_EV" = PreToolUse ] && [ "$PG_TOOL" = AskUserQuestion ]; then
   case "$PG_MODE" in
-    auto|bypassPermissions|dontAsk)
-      if [ -f "$PG_F.approved" ]; then
-        [ -n "$PG_TEST" ] && { pg_end deny:away; return 0; }
-        printf -v HOUT '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' "$PG_SAY"
-        return 0
-      fi;;
+    auto|bypassPermissions|dontAsk)             # never-stall § 11.1: auto mode alone counts as away
+      [ -n "$PG_TEST" ] && { pg_end deny:away; return 0; }
+      printf -v HOUT '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' "$PG_SAY"
+      return 0;;
   esac
   pg_end allow:here; return 0
+fi
+
+# --- 3b. never-stall § 11.2: in auto mode with no approval, the run's first board mutation
+#     (ops/polaris new | claim | begin) ARMS it — <sid>.approved = `<epoch> auto`, then _pg_arm —
+#     so a run-created card is bound like an approved plan's. The verdict is unchanged.
+if [ "$PG_EV" = PreToolUse ] && [ ! -f "$PG_F.approved" ]; then
+  case "$PG_TOOL:$PG_MODE" in
+    Bash:auto|Bash:bypassPermissions|Bash:dontAsk|PowerShell:auto|PowerShell:bypassPermissions|PowerShell:dontAsk)
+      _pg_board_verb && _pg_primary && [ ! -f "$PG_P/.polaris/run/$PG_SID.armed" ] && {
+        [ -d "${PG_F%/*}" ] || mkdir -p "${PG_F%/*}" 2>/dev/null
+        { printf '%s auto\n' "${EPOCHSECONDS:-$(date +%s 2>/dev/null)}" > "$PG_F.approved"; } 2>/dev/null
+        _pg_arm
+      };;
+  esac
 fi
 
 # --- 4. everything else: no opinion ------------------------------------------

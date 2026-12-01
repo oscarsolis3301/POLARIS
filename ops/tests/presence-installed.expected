@@ -10,8 +10,8 @@ here
    why: no session id
 rc=0
 --- a session, no plan approved
-here
-   why: no plan approved in this session
+away
+   why: this session runs in auto mode — auto mode counts as away
 rc=0
 --- approved, mode not yet on record
 here
