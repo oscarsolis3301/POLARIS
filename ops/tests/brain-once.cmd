@@ -37,7 +37,11 @@ echo "== self-landing handoff: land, seal and done under one lease"
 bash ops/polaris begin .polaris/drafts/a.md >/dev/null 2>&1; echo "begin rc=$?"
 ( cd .polaris/wt/T-001 && echo a > src/a.txt && git add -A && git commit -qm "change a" ) >/dev/null 2>&1
 : > "$TR"
-( cd .polaris/wt/T-001 && POLARIS_BRAIN_TRACE="$TR" bash ops/polaris handoff ) >/dev/null 2>&1; echo "handoff rc=$?"
+OUT="$(cd .polaris/wt/T-001 && POLARIS_BRAIN_TRACE="$TR" bash ops/polaris handoff 2>&1)"; echo "handoff rc=$?"
+# never-stall § 13.2: the handoff returns right after the land; seal + done run as their own
+# seal-<date> job (it inherits POLARIS_BRAIN_TRACE) — collect it before reading the board
+J="$(printf '%s\n' "$OUT" | tr -d '\r' | sed -n 's/^   collect: bash ops\/polaris bg wait \(seal-[0-9-]*\)$/\1/p' | tail -1)"
+[ -z "$J" ] || POLARIS_BRAIN_TRACE="$TR" bash ops/polaris bg wait "$J" --done >/dev/null 2>&1
 echo "done: $([ -f ops/board/done/T-001.md ] && echo yes || echo no)"
 echo "refreshes: $(count)"
 echo "marker: $([ -f .polaris/brain-due ] && echo left || echo none)"
