@@ -1917,3 +1917,5 @@
 {"ts":1796151066,"ev":"approve-plan","id":"run-it-yourself","who":"oscar@Dino","note":""}
 {"ts":1796151157,"ev":"note","id":"T-391","who":"oscar@Dino","note":""}
 {"ts":1796151164,"ev":"handoff","id":"T-393","who":"oscar@Dino","note":""}
+{"ts":1796151218,"ev":"handoff","id":"T-391","who":"oscar@Dino","note":""}
+{"ts":1796151219,"ev":"all-review","id":"T-391","who":"oscar@Dino","note":"last lane landed — board is all review"}
