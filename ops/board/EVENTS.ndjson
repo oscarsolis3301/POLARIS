@@ -1804,3 +1804,4 @@
 {"ts":1796107885,"ev":"claim","id":"T-369","who":"oscar@Dino","note":"","pts":3}
 {"ts":1796107924,"ev":"grant","id":"T-369","who":"oscar@Dino","note":"kit/ops/polaris"}
 {"ts":1796108137,"ev":"grant","id":"T-375","who":"oscar@Dino","note":"ops/tests/cfg-layers.expected"}
+{"ts":1796108141,"ev":"grant","id":"T-375","who":"oscar@Dino","note":"ops/tests/request-scope.cmd"}
