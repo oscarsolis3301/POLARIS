@@ -1769,3 +1769,5 @@
 {"ts":1796106140,"ev":"done","id":"T-377","who":"oscar@Dino","note":"","pts":1}
 {"ts":1796106144,"ev":"grant","id":"T-376","who":"oscar@Dino","note":"ops/tests/away-yes.cmd"}
 {"ts":1796106148,"ev":"grant","id":"T-376","who":"oscar@Dino","note":"ops/tests/away-yes.expected"}
+{"ts":1796106152,"ev":"promote","id":"T-375","who":"oscar@Dino","note":"deps done: T-355","pts":8}
+{"ts":1796106155,"ev":"promote","id":"T-356","who":"oscar@Dino","note":"deps done: T-355","pts":5}
