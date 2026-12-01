@@ -1826,3 +1826,4 @@
 {"ts":1796108816,"ev":"new","id":"T-380","who":"oscar@Dino","note":"backlog","pts":10}
 {"ts":1796108835,"ev":"retire","id":"T-380","who":"oscar@Dino","note":"→ T-364"}
 {"ts":1796108995,"ev":"note","id":"T-372","who":"oscar@Dino","note":""}
+{"ts":1796109004,"ev":"new","id":"T-381","who":"oscar@Dino","note":"ready","pts":1}
