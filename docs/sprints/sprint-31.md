@@ -663,7 +663,7 @@ the run, a force-push) and that Claude Code's own safety check can still refuse 
 No numbers that were not measured.
 
 ## T-390 — The self-test and brain-once wait for the seal job before they check that a self-landed card is done
-points 2 · risk normal · landed 1bba5c6e (2026-12-01) · claimed 2026-12-01
+points 2 · risk normal · landed 1bba5c6e (2026-12-01) · claimed 2026-12-01 → done 2026-12-01
 files touched: kit/ops/lib/selftest/board.sh, kit/ops/lib/selftest/history.sh, ops/tests/brain-once.cmd
 
 ### Why
@@ -676,3 +676,49 @@ seal-*` first, but missed two places that still check done/ the moment handoff r
 self-land-finish.cmd does it — copy that), then keep every assertion. Search the rest of
 kit/ops/lib/selftest/*.sh for the same pattern (a check of done/ or a done event right after a self-landing
 handoff) and fix each the same way. brain-once.expected stays byte-identical.
+
+## T-391 — Caching a kit updates the machine store without the owner, and "needs you" prints only when --setup would change something
+points 5 · risk normal · landed 849d3e8b (2026-12-01) · claimed 2026-12-01
+files touched: kit/ops/bootstrap.py, ops/tests/no-self-grant.cmd, ops/tests/no-self-grant.expected
+
+### Why
+ops/contracts/never-stall.md § 15.1 and § 15.2. After 7.1.0 shipped, the conductor had to hand the owner
+`--setup` just to put the new kit in this machine's store, because `_setup_store` (bootstrap.py ~:673) is
+reachable only from `_setup` (~:837), which refuses agents as a whole for its permission/hook writes. And
+every agent-run install prints `⛔ needs you: … --setup` even when --setup would change nothing.
+(1) U1: `arm_machine` (~:505) also stores the zip when `$POLARIS_HOME/kit/current` exists, with the
+quiet-project/`next` rule and the auto_major rule from § 15.1 (read store.sh `_store_switch` and mirror its
+decision in python, or shell out to the stored kit's `update` path if that is simpler and as safe); it never
+writes settings.json. (2) U2: under CLAUDECODE / --no-permissions compute, read-only, what --setup would
+change (merge_permissions ~:235 and _setup_hooks ~:736 against the current settings.json) and print the
+§ 15.2 line only when non-empty; `⛔` only when the dispatcher hook is missing. Owner-run --setup output is
+unchanged. If another golden moves, return NEEDS PATH naming every file, early.
+- staging a MAJOR as kit/next (§ 15.1) meets store.sh: `update --auto` flips any staged next once projects are quiet, auto_major or not — the major gate then rests on that path; flagged for the planner
+
+## T-392 — Agents run it themselves - a command reaches the owner only after a quoted refusal
+points 2 · risk normal · landed bc749433 (2026-12-01) · claimed 2026-12-01
+files touched: kit/.claude/output-styles/polaris.md, kit/ops/PROTOCOL.md, kit/ops/roles/BUILDER.md, kit/ops/roles/CONDUCTOR.md, kit/ops/roles/SOLO.md
+
+### Why
+ops/contracts/never-stall.md § 15.3. Owner, 2026-12-01: "I want agents to be able to run commands; the
+fact that you are sending me commands to run means there is downtime. You are responsible the moment I
+approve a plan." After 7.1.0 the conductor handed over `prefs --set auto_major=on`, which an agent may run
+(prefs.sh refuses agents only the four dial keys). Write the rule into PROTOCOL (one short subsection the
+roles point at), CONDUCTOR's close, SOLO, BUILDER and the output style: "Run it yourself. A command goes to
+the owner only after the kit or Claude Code refused it for you, and you quote that refusal." The close's
+"yours" list holds only quoted refusals and steps that need a person by nature (another machine, a sign-in
+or one-time code, the autonomy dial). Keep pages within the doc-server budget; kit/CLAUDE.md is at its
+8,000-byte limit — do not touch it.
+
+## T-393 — Release 7.1.1 - version, changelog, and finish no longer counts its own job as unfinished
+points 2 · risk normal · landed 5b07e654 (2026-12-01) · claimed 2026-12-01
+files touched: CHANGELOG.md, kit/ops/VERSION, kit/ops/lib/qa.sh, ops/tests/finish-blocked.cmd, ops/tests/finish-blocked.expected
+
+### Why
+(1) never-stall § 15.4: on 2026-12-01 `bg run finish-710 -- polaris finish` refused itself — `finish`'s
+pending-jobs walk (qa.sh ~:705-726) found its own job dir (no rc yet) and said "still running — collect
+it". Skip the job whose recorded pid is an ancestor of the running finish (walk $PPID up, builtins/ps only)
+or that bg run names in an env var if one exists; pin it in finish-blocked (appended case). (2) kit/ops/VERSION
+→ `version: 7.1.1` (PATCH; every 7.x project takes it). (3) CHANGELOG `## 7.1.1 — 2026-12-01`: caching a
+kit updates the machine store with no owner step; "needs you" only when --setup would change rules or
+hooks; the run-it-yourself rule; finish can run as a background job. Measured claims only.
