@@ -86,6 +86,38 @@ strict diff runs at the wave gate.
 - [ ] KEYS row `auto_major 7.1.0 off <cost> (no ask) machine`; core.sh machine allowlist gains it; keys-drift green
 - [ ] api-kit gains exactly three rows: auto_major (key), cmd_beat and cmd_watch (fn, progress.sh)
 
+## T-359 — "A progress line every 10 minutes for any run - pulse --brief shows each lane's minutes, last beat and job state, a stalled lane is nudged, restarted, then set aside, and migrate works from an older major"
+points 7 · risk normal · landed add4543a (2026-12-01) · claimed 2026-11-30
+files touched: kit/.claude/skills/polaris-install/SKILL.md, kit/ops/KEYS.tsv, kit/ops/lib/join.sh, kit/ops/lib/pulse.sh, ops/tests/join-migrate.cmd, ops/tests/join-migrate.expected, ops/tests/pulse-brief.cmd, ops/tests/pulse-brief.expected, ops/tests/pulse-run.cmd, ops/tests/pulse-run.expected
+
+### Why
+Today the progress check-in (`polaris pulse`) only acts on an approved away run, every 30 minutes, and
+a stalled lane is only flagged after 20. The owner wants a progress update every 5-10 minutes for any
+run with lanes out, and a lane that stops moving to be handled, not just noticed.
+
+This card makes `pulse` act whenever `active/` has cards (an unarmed, empty board stays byte-identical),
+adds `pulse --brief` — at most 12 lines in about a second: the verdict, `landed n of m`, then one line
+per building lane with its minutes, its last `beat` text and age, and its job's state (moved, ⚠ quiet,
+or silent-but-using-CPU) read from the files T-355 and T-356 write — and adds the stall ladder: a lane
+with no worktree beat, no `beat` and no job progress for `idle_minutes` gets `act nudge <ID>` on the
+first pulse, `act release <ID>` on the next, and `act release <ID> --to blocked` if it stalls again
+after the restart. The default `pulse_minutes` drops from 30 to 10. Spec: `ops/contracts/never-stall.md` § 7.
+
+Last step — the plan's section B, carried here because join.sh is SURFACES-mapped and a separate card
+could share no wave with this one (never-stall § 0). A project still on a 6.x kit cannot move to the
+shared machine kit today: its own `ops/polaris` has no `migrate` verb, and `migrate` records the NEW kit
+in `.polaris/kit-seen`, so the lazy `upgrade` + `heal` never runs after the commit. `migrate` now records
+the project's OLD version, and the install skill's `## Migrate` names the machine kit's CLI —
+`bash "$HOME/.claude/polaris/kit/<ver>/ops/polaris" migrate` — for a project without the verb (§ 3).
+
+### Acceptance
+- [ ] pulse-run: unarmed + empty board lines byte-identical; re-pinned/appended — unarmed with an active card → `ok` (or a ladder rung), armed lines unchanged
+- [ ] pulse-brief (new): line 1 verdict, line 2 `landed <n> of <m> · <plan> · <age>`, a lane line with `beat none` / a beat text, `no job` / `moved` / `⚠ quiet` / `silent (cpu)`; ≤ 12 lines with 11 active cards (`+<k> more`); ladder rungs 1 → 2 → 3 across three stalled pulses, rung 1 reset by a beat, the stall file removed when the card reaches done/
+- [ ] KEYS pulse_minutes default 10 and its absent-cost text; since stays 6.20.0; api-kit unchanged
+- [ ] `next` (handover-route) byte-identical — handover.sh is owned only if a shared helper must live there
+- [ ] join-migrate: existing lines byte-identical; appended — after migrate kit-seen names the old version; the next `status` runs the lazy upgrade once and kit-seen then names the machine kit; migrate's printed lines unchanged; `git revert` still restores byte for byte
+- [ ] SKILL.md `## Migrate` body names the store-kit invocation; no heading added
+
 ## T-360 — "No session ends with an unwatched background command - the stop hook blocks once and names the watch remedy, and the arm-the-pulse hint defaults to every 10 minutes"
 points 3 · risk high · landed 8d358fd2 (2026-11-30) · claimed 2026-11-30 → done 2026-11-30
 files touched: kit/ops/hooks/handover-hook.sh, ops/tests/handover-stop.cmd, ops/tests/handover-stop.expected, ops/tests/stop-away.expected
@@ -134,7 +166,7 @@ a block for dangerous ones. The owner re-runs `--setup` once after 7.1 ships. Sp
 - [ ] api-kit unchanged (new python helpers are `_narrow_*`)
 
 ## T-364 — "Long commands cannot slip past the watchdog, and auto mode never stops for a yes - the guard refuses background, long-timeout, detached and known-long calls, every tool call in a task folder counts as a sign of work, auto mode alone counts as away, and a risk: high card created during the run merges on the run's approval"
-points 10 · risk high · landed 2860bcc3 (2026-11-30) · claimed 2026-11-30
+points 10 · risk high · landed 2860bcc3 (2026-11-30) · claimed 2026-11-30 → done 2026-11-30
 files touched: kit/ops/hooks/checkout-guard.sh, kit/ops/hooks/dispatch.sh, kit/ops/hooks/presence-guard.sh, kit/ops/lib/builder.sh, kit/ops/lib/presence.sh, ops/tests/away-yes.cmd, ops/tests/away-yes.expected, ops/tests/checkout-guard-denies.cmd, ops/tests/checkout-guard-denies.expected, ops/tests/hook-budget.cmd, ops/tests/hook-budget.expected, ops/tests/hook-dispatch.cmd, ops/tests/hook-dispatch.expected, ops/tests/presence-guard.cmd, ops/tests/presence-guard.expected, ops/tests/presence-installed.expected
 
 ### Why
@@ -176,6 +208,38 @@ share no wave with this one (never-stall § 0, § 11). risk: high — the plan's
 - [ ] presence-guard: appended arming cases (§ 11.5) — `new` in auto mode writes `.approved` `<epoch> auto` + the armed file; `ls`, `default` mode and an existing approval write nothing
 - [ ] away-yes: appended — a card filed after an auto-mode arming hands off with only a `merge` entry, the § 11.3 line and one away-yes event; one filed before, and a `needs: delete` card, do not merge
 - [ ] plan-approval, plan-approval-gates, away-run, stop-away, heavy-slot byte-identical (re-pin an owned one only if § 11 moves it, with the reason)
+
+## T-365 — "The roles teach signs of work - beat every 10 minutes and before any wait, long commands under watch, heartbeat lines in scripts, park on a hung job, the conductor arms the 10-minute pulse at the first lane, and auto mode never stops for a yes"
+points 6 · risk normal · landed e6e3e141 (2026-11-30) · claimed 2026-11-30
+files touched: kit/CLAUDE.md, kit/ops/PROTOCOL.md, kit/ops/roles/BUILDER.md, kit/ops/roles/CONDUCTOR.md, kit/ops/roles/INTEGRATOR.md, kit/ops/roles/SOLO.md, ops/tests/api-kit.expected
+
+### Why
+The code of this plan only helps if agents use it. This card teaches it, in the words agents read:
+
+- A new `## SIGNS OF WORK` section in PROTOCOL (and its name in the router's section list): what counts
+  as a sign of work, what the watchdog does at 5 and 10 flat minutes, and why `watch` exists.
+- BUILDER, SOLO and INTEGRATOR: post `bash ops/polaris beat <ID> -m "<what>"` at least every 10 minutes
+  of work and before any wait; run anything that may take over a minute with `watch` (or `bg run`), never
+  with `&`, a background call or a long timeout; a script you write prints `POLARIS-BEAT: <what>` at
+  least every 60 seconds (a bash and a python snippet to copy); on `bg wait` exit 4, park the card with
+  the killed line and report `parked:`.
+- CONDUCTOR: arm the 10-minute pulse (`pulse --brief`) when the FIRST lane spawns, on any run; relay its
+  lines; apply the nudge → restart → set-aside ladder; delete the timer when the run finishes or parks.
+  The two "default 30" mentions become 10.
+- LONG COMMANDS facts corrected: a foreground command at its timeout is moved to the background, not
+  killed; a background subagent IS told when its own background command ends.
+- Card T (owner, added mid-planning): kit/CLAUDE.md's STOP AND ASK says auto mode alone counts as away;
+  Invariant 9 adds "or — a card created during an armed run — the run's approval"; CONDUCTOR and SOLO say
+  the same; the still-waits list (pre-existing data, money, force-push, a risk: high card that predates
+  the run) stays.
+Spec: `ops/contracts/never-stall.md` § 9 and § 11.4. W3 owner of api-kit.expected (the new heading's row).
+
+### Acceptance
+- [ ] PROTOCOL `## SIGNS OF WORK` exists and is reachable with `bash ops/polaris doc PROTOCOL "SIGNS OF WORK"`; the router lists it
+- [ ] the four role files carry the § 9 rules; the bash and python heartbeat snippets print `POLARIS-BEAT:` at least every 60 s
+- [ ] `role CONDUCTOR` pages each ≤ 28000 bytes (doc-server re-pinned only if the page count moves, with the reason)
+- [ ] session-context: the router still fits its byte limit
+- [ ] api-kit gains exactly the `kit/ops/PROTOCOL.md heading SIGNS OF WORK` row (and any role headings this card adds — prefer none)
 
 ## T-366 — Per-project installs pre-approve POLARIS verb by verb, like --setup (no blanket bash ops/polaris rule)
 points 3 · risk high · landed f2250687 (2026-11-30) · claimed 2026-11-30 → done 2026-11-30
@@ -465,3 +529,18 @@ core count capped at 12. One golden (bg-budget) took 65 s alone, ~206 s at 6 at 
 per-golden limit on 70 of 133 goldens. On msys/cygwin (`$OSTYPE` msys*|cygwin*) default to 4; elsewhere keep
 today's rule; `--jobs` and POLARIS_CHECK_JOBS still win. Pin it in check-parallel (fake OSTYPE both ways) without
 moving any other line.
+
+## T-382 — PLANNER's long-command line says watch or bg run, like every other role
+points 1 · risk normal · landed cf95d536 (2026-11-30) · claimed 2026-11-30
+files touched: kit/ops/roles/PLANNER.md
+
+### Why
+T-365 rewrote every role's long-command line to the never-stall rule, but kit/ops/roles/PLANNER.md:39 still
+says "foreground with an explicit timeout ≥ the measured time; past the 600s cap → bg run". Replace that line
+with the same wording T-365 put in CONDUCTOR.md's kickoff lines ("Anything that may take over a minute runs
+as `bash ops/polaris watch -- <cmd>` (or `bg run` + chunked `bg wait --max 120`), never `&`, a background
+call or a long timeout (`bash ops/polaris doc PROTOCOL "SIGNS OF WORK"`)…"), keeping the rest of the line.
+No other change.
+- amend: verify[1] ""! grep -q 'foreground with an explicit timeout' kit/ops/roles/PLANNER.md"" → "sh -c test "$(grep -c "foreground with an explicit timeout" kit/ops/roles/PLANNER.md)" -eq 0" — conductor: the runner does not take a leading '!'; count the old line instead
+- amend: verify[1] "sh -c test "$(grep -c "foreground with an explicit timeout" kit/ops/roles/PLANNER.md)" -eq 0" → "grep -q Anything that may take over a minute kit/ops/roles/PLANNER.md" — conductor: positive check for the new wording; the old quoting did not survive
+- amend: verify[1] "grep -q Anything that may take over a minute kit/ops/roles/PLANNER.md" → "grep -q SIGNS kit/ops/roles/PLANNER.md" — conductor: one-word pattern (amend drops quotes): SIGNS appears only in the new wording
