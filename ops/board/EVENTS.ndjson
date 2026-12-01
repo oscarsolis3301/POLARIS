@@ -1732,3 +1732,4 @@
 {"ts":1796084919,"ev":"note","id":"T-371","who":"oscar@Dino","note":""}
 {"ts":1796085525,"ev":"handoff","id":"T-371","who":"oscar@Dino","note":""}
 {"ts":1796085532,"ev":"all-review","id":"T-371","who":"oscar@Dino","note":"last lane landed — board is all review"}
+{"ts":1796094474,"ev":"wave-red","id":"T-355","who":"oscar@Dino","note":"bash kit/ops/polaris check --only bg-budget"}
