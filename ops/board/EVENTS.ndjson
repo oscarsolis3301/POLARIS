@@ -1768,3 +1768,4 @@
 {"ts":1796106135,"ev":"done","id":"T-366","who":"oscar@Dino","note":"","pts":3}
 {"ts":1796106140,"ev":"done","id":"T-377","who":"oscar@Dino","note":"","pts":1}
 {"ts":1796106144,"ev":"grant","id":"T-376","who":"oscar@Dino","note":"ops/tests/away-yes.cmd"}
+{"ts":1796106148,"ev":"grant","id":"T-376","who":"oscar@Dino","note":"ops/tests/away-yes.expected"}
