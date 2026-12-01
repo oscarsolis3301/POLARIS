@@ -1224,6 +1224,7 @@ _seal_wave_check() { # _seal_wave_check <date> <subjects> [<no-check why>] — T
   local date="$1" subjects="$2" why="${3:-}" tcmd tip sf wf s1="" s2="" s3="" w1="" w2="" w3="" junk bad=0
   local ids id tf csf mf rel skip_raw nf p dline depth dwhy unm=0 ecmds="" rows row rest c nl sel="" selok=0 need=0
   local newest=0 now pend="" pids="" it ie run="" line kind out k=0 nr=0 whole="" heavy="" f2 pnew wc m
+  local lss="" lim wp t0 tl off sz late wrc
   nl=$'\n'
   _WC_LINE=""
   if [ -n "$why" ]; then note "wave check: skipped by hand — $why"; return 0; fi
@@ -1321,6 +1322,14 @@ EOF
     elif [ "$wc" -gt 0 ] && [ "$newest" -gt 0 ] && [ $((now - newest)) -lt $((wc * 60)) ]; then
       need=0; m=$(( (now - newest) / 60 ))
       note "wave check: whole test: not due — last green $m min ago; it runs at the first seal after $((wc - m)) more min (wave_check: $wc)"
+    else
+      # never-stall § 13.2: the whole test: runs at a seal only when the last suite was short
+      read -r lss junk 2>/dev/null < "$PRIMARY/.polaris/last-suite-seconds" || true
+      case "$lss" in ''|*[!0-9]*) lss="";; esac
+      if [ -n "$lss" ] && [ "$lss" -ge 600 ]; then
+        need=0
+        note "wave check: whole test: left to finish — last suite took $(( (lss + 59) / 60 )) min"
+      fi
     fi
   fi
   if [ "$need" -eq 1 ]; then
@@ -1335,7 +1344,51 @@ EOF
     kind="${line%%$POLARIS_TAB*}"; c="${line#*$POLARIS_TAB}"
     [ -n "$c" ] || continue
     [ -n "$heavy" ] || { _heavy_on "seal wave check"; heavy=1; }
-    if ( cd "$PRIMARY" && bash -c "$c" ) </dev/null >"$out" 2>&1; then
+    # never-stall § 13.2 — visible and bounded, the check.sh _check_run pattern: the command writes to
+    # the FILE $out (never a pipe a leaked process could hold open), the seal polls it once a second,
+    # streams what is new under one header, re-stamps the lease every 60 s, and past the deadline stops
+    # the command's whole tree (_bgwatch_kill). Deadline: 3x the measured time (last-suite-seconds for
+    # the whole test:, else 1800 s), floor 300, cap 3600; POLARIS_SEAL_LIMIT=<s> overrides.
+    note "wave check: $c"
+    lim="${POLARIS_SEAL_LIMIT:-}"
+    case "$lim" in ''|*[!0-9]*|0)
+      lim=1800
+      if [ "$kind" = w ]; then
+        lss=""; read -r lss junk 2>/dev/null < "$PRIMARY/.polaris/last-suite-seconds" || true
+        case "$lss" in ''|*[!0-9]*|0) ;; *) lim=$((lss * 3));; esac
+      fi
+      [ "$lim" -ge 300 ] || lim=300
+      [ "$lim" -le 3600 ] || lim=3600;;
+    esac
+    : > "$out"
+    ( cd "$PRIMARY" && exec bash -c "$c" ) </dev/null >"$out" 2>&1 &
+    wp=$!; t0=$SECONDS; tl=$SECONDS; off=0; late=""; wrc=0
+    while kill -0 "$wp" 2>/dev/null; do
+      sleep 1
+      sz="$(wc -c < "$out" 2>/dev/null | tr -d ' ')"
+      case "$sz" in ''|*[!0-9]*) sz=0;; esac
+      if [ "$sz" -gt "$off" ]; then tail -c +"$((off + 1))" "$out" 2>/dev/null | head -c "$((sz - off))"; off="$sz"; fi
+      if [ $((SECONDS - t0)) -ge "$lim" ]; then
+        _bgwatch_kill "$wp"; late=1; break
+      fi
+      if [ $((SECONDS - tl)) -ge 60 ]; then
+        tl=$SECONDS
+        [ -n "${INT_HELD:-}" ] && date +%s > "$LOCKS/.int-lease/epoch" 2>/dev/null || true
+      fi
+    done
+    [ -n "$late" ] || wait "$wp" 2>/dev/null || wrc=$?
+    sz="$(wc -c < "$out" 2>/dev/null | tr -d ' ')"
+    case "$sz" in ''|*[!0-9]*) sz=0;; esac
+    [ "$sz" -le "$off" ] || tail -c +"$((off + 1))" "$out" 2>/dev/null
+    [ "$sz" -eq 0 ] || [ -z "$(tail -c 1 "$out" 2>/dev/null)" ] || echo
+    if [ -n "$late" ]; then
+      printf 'timed out after %ss (killed)
+' "$lim" >> "$out"
+      printf '   timed out after %ss (killed)
+' "$lim"
+      wrc=1
+    fi
+    if [ "$wrc" -eq 0 ]; then
       k=$((k+1))
       if [ "$kind" = w ]; then whole=1; else nr=$((nr+1)); fi
       # the longest thing a seal ever does — re-stamp after EACH command, as express does
@@ -1545,7 +1598,8 @@ $(printf '%s\n' "$subjects" | sed 's/^/- /')"
   # away.md § 7: a seal inside the self-land tail, with sealed tasks still waiting for their done,
   # leaves the refresh to the last done of that tail and marks it due.
   local swait=""
-  [ -n "$seal_had" ] && _brain_wait_landed && swait=1
+  # never-stall § 13.2: the self-land tail's seal job (POLARIS_SEAL_TAIL) is that same tail, in its own lease
+  { [ -n "$seal_had" ] || [ -n "${POLARIS_SEAL_TAIL:-}" ]; } && _brain_wait_landed && swait=1
   if [ -n "$swait" ]; then
     touch "$PRIMARY/.polaris/brain-due" 2>/dev/null || true
   else

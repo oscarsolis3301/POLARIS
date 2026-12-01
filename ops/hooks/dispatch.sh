@@ -289,6 +289,17 @@ case "$IN" in *'"tool_input":'*) DP_HEAD="${IN%%\"tool_input\":*}";; esac
 DP_TOOL=''
 DP_RE='"tool_name": *"([^"]*)"'
 if [[ $DP_HEAD =~ $DP_RE ]]; then DP_TOOL="${BASH_REMATCH[1]}"; fi
+# The every-tool beat (never-stall § 6.2), before any early return: a payload cwd inside a task worktree
+# touches <primary>/.git/worktrees/<ID>/polaris-beat — one builtin redirect, best effort, no verdict.
+DP_RE='"cwd": *"([^"]*)"'
+if [[ $DP_HEAD =~ $DP_RE ]]; then
+  DP_C="${BASH_REMATCH[1]}"; DP_C="${DP_C//\\\\/\\}"; DP_C="${DP_C//\\//}"
+  case "$DP_C" in
+    */.polaris/wt/*)
+      DP_W="${DP_C##*/.polaris/wt/}"; DP_W="${DP_W%%/*}"
+      if [ -n "$DP_W" ]; then : 2>/dev/null > "${DP_C%%/.polaris/wt/*}/.git/worktrees/$DP_W/polaris-beat"; fi;;
+  esac
+fi
 
 # --- step 1: the model ban + effort bookkeeping, in every project, on the events it answers ---------
 DP_MO=''; DP_ME=''; DP_MR=0; DP_M=1

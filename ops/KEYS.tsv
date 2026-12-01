@@ -81,13 +81,14 @@ port_base	6.2.0	<number or omit>	{PORT} in shot:/serve: stays literal — parall
 serve	6.2.0	<cmd or omit>	pack prints no way to start the app for a capture; builders improvise a server		repo
 handover	6.2.0	auto	a session hops into the role polaris next names at each board-proven boundary; off restores one task per session		machine
 auto_update	6.3.0	on	the repo updates itself at session start when the board is quiet; off leaves today's notice only		machine
+auto_major	7.1.0	off	a new MAJOR kit waits for a typed `update --major`; on applies it at the next quiet moment on this machine (shared kit only)		machine
 gallery	6.6.0	<dir or omit>	captures stay local and vanish on a fresh clone: nothing committed, nothing to show anyone		repo
 hops	6.12.0	on	the layout pass runs when it is due — at the end of a run, or right after a typed update; off never offers it		repo
 wave_check	6.19.0	60	the seal runs the tests mapped to what a wave changed every time, and the whole test: at most once an hour for the rest, and only while cards of the run are still to build (0 = every seal, off = only at finish)		repo
 bg_retries	6.20.0	1	a background job killed past its budget is run once more before it ends timed out (bg wait exit 4); 0 never retries		machine
 stall_minutes	6.20.0	20	an armed away run with no sign of work for 20 minutes is marked stalled, and the notify: hook fires once		machine
 away_gate	6.20.0	on	an armed away run that stops with work left is sent back to its next step (three tries, then it is marked stalled); off lets it stop		machine
-pulse_minutes	6.20.0	30	an away run arms a pulse every 30 minutes, so a session that stopped anyway is woken to carry on		machine
+pulse_minutes	6.20.0	10	a run with lanes out arms a progress pulse every 10 minutes; the conductor relays pulse --brief		machine
 reentry	6.20.0	session	only this same session re-enters an away run; desktop lets a POLARIS re-entry: prompt carry the approved plan into a new desktop session		machine
 reentry_hours	6.20.0	12	an approved away run stays armed for 12 hours; after that the pulse and the away hooks treat it as over		machine
 reentry_max	6.20.0	3	a stopped away run is re-entered at most 3 times, then it parks for you		machine
@@ -95,3 +96,7 @@ runner	6.20.0	on	a long wait in a session with no background wake-up is handed t
 model_runner	6.20.0	haiku	the job runner waits on Haiku, the cheapest model, and runs nothing but bg wait/status/tail; sonnet or inherit to change it (Opus and Fable are refused)		machine
 auto_setup	7.0.0	ask	a project without POLARIS asks once, at the first request that would change it, whether to set it up; auto sets it up without asking for your own projects (see owners), off never mentions it		machine
 owners	7.0.0	<names or omit>	no account counts as yours, so auto_setup: auto only sets up projects with no origin remote; name the accounts that own your repos, comma-separated		machine
+idle_warn_minutes	7.1.0	5	a background job with no sign of work (no output, CPU, new processes, file changes or beats) for 5 minutes is warned in its log; it is killed at idle_minutes		machine
+idle_minutes	7.1.0	10	a background job with no sign of work for 10 minutes is killed, run once more (bg_retries), then parked as hung (bg wait exit 4); a busy job is never idle-killed		machine
+job_cap_minutes	7.1.0	60	a background job budget is at most 60 minutes (bg run --budget is never capped); a job busy the whole way that still hits it is not retried		machine
+pace	7.1.0	fast	independent ready tasks (disjoint files, no depends_on between them) build side by side in parallel lanes; thrifty keeps small work in one context, as before 7.1.0		machine

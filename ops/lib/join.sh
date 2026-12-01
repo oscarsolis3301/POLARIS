@@ -159,10 +159,11 @@ cmd_migrate() { # migrate — a vendored project moves to this computer's kit in
   git -C "$PRIMARY" commit -q -m "chore(polaris): migrate to the machine kit ($v)" \
     || die "migrate: the commit failed — the changes are staged; git status shows them"
   sha="$(git -C "$PRIMARY" rev-parse --short HEAD)"
-  # 5. register, and record the kit this project has seen (no lazy upgrade on the next command)
+  # 5. register, and record the project's OLD kit as seen: the first command after the commit runs the
+  # lazy upgrade + heal (shared-kit § 3), so a project that left an older kit catches up (never-stall § 3)
   _join_register "$PRIMARY"
   mkdir -p "$PRIMARY/.polaris"
-  { printf '%s\n' "$v" > "$PRIMARY/.polaris/kit-seen.$$" && mv -f "$PRIMARY/.polaris/kit-seen.$$" "$PRIMARY/.polaris/kit-seen"; } 2>/dev/null || :
+  { printf '%s\n' "${rv:-0}" >"$PRIMARY/.polaris/kit-seen.$$" && mv -f "$PRIMARY/.polaris/kit-seen.$$" "$PRIMARY/.polaris/kit-seen"; } 2>/dev/null || :
   say "migrated to this computer's POLARIS kit ($v) — one commit, $sha; undo: git revert $sha"
   [ "$had" = 0 ] || note ".claude/settings.json: POLARIS's hook entries and output style removed (permission rules kept)"
   echo '▶ yours: bash ops/polaris prefs --yield'

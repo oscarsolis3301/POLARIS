@@ -393,6 +393,10 @@ drill_handover() {
     # (5) a self-landing handoff is a COMPLETION: the done event licenses exactly one hop, and the
     #     hook hands the session the next role rather than letting the chat end mid-run.
     ( cd .polaris/wt/T-HO1 && echo ho1 > src/ho1.txt && git add -A && git commit -qm ok && "$SELF" handoff T-HO1 > "$T/ho2.out" 2>&1 ) || { cat "$T/ho2.out"; echo "HANDOVER HANDOFF RC FAIL"; exit 1; }
+    # never-stall § 13.2: a self-landing handoff returns right after the land; seal + done run as their
+    # own seal-<date> job. Collect it (its log joins the handoff's) before reading done/.
+    ho_sj="$(tr -d '\r' < "$T/ho2.out" | sed -n 's/^   collect: bash ops\/polaris bg wait \(seal-[0-9-]*\)$/\1/p' | tail -1)"
+    [ -z "$ho_sj" ] || { "$SELF" bg wait "$ho_sj" --done >/dev/null 2>&1 || true; cat ".polaris/bg/$ho_sj/log" >> "$T/ho2.out" 2>/dev/null || true; }
     [ -f ops/board/done/T-HO1.md ] || { cat "$T/ho2.out"; echo "HANDOVER SELFLAND FAIL (landing: self must carry the task to done/)"; exit 1; }
     tr -d '\r' < "$ho_dir/last-event" | grep -qE '^[0-9]+ done T-HO1$' || { cat "$ho_dir/last-event"; echo "HANDOVER DONE EVENT FAIL (the landing tail must leave a done event as last-event)"; exit 1; }
     [ "$("$SELF" next | sed -n 1p)" = "finish" ] || { "$SELF" next; echo "HANDOVER FINISH ROUTE FAIL (a drained board is the run's end)"; exit 1; }

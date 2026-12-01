@@ -5,7 +5,8 @@
 #   $HOME/.claude/polaris/model-state/<sid>.mode      one line: the last permission_mode seen
 #   $HOME/.claude/polaris/model-state/<sid>.approved  line 1: approval epoch · lines 2+: plan slugs
 # A Bash call has no payload, so <sid> is $CLAUDE_CODE_SESSION_ID and the mode is <sid>.mode.
-# away ⇔ <sid> valid AND <sid>.approved exists AND the mode is auto | bypassPermissions | dontAsk.
+# away ⇔ <sid> valid AND the mode is auto | bypassPermissions | dontAsk — never-stall § 11.1: auto
+# mode alone counts as away; <sid>.approved only picks the why line.
 # Anything else, every unknown included, is here. Builtins only: no fork.
 
 _presence_file() { # sets PRESENCE_F to the state path without extension, or empty when there is none
@@ -20,11 +21,18 @@ _presence_state() { # sets PRESENCE (away|here) and PRESENCE_WHY. rc 0 always.
   PRESENCE=here; PRESENCE_WHY="no session id"
   case "${CLAUDE_CODE_SESSION_ID:-}" in ''|*[!A-Za-z0-9_-]*) return 0;; esac
   _presence_file
-  if [ -z "$PRESENCE_F" ] || [ ! -f "$PRESENCE_F.approved" ]; then
-    PRESENCE_WHY="no plan approved in this session"; return 0
-  fi
+  if [ -z "$PRESENCE_F" ]; then PRESENCE_WHY="no plan approved in this session"; return 0; fi
   { IFS= read -r m < "$PRESENCE_F.mode"; } 2>/dev/null || true   # set -e: a missing file is no mode
   m="${m%$'\r'}"
+  if [ ! -f "$PRESENCE_F.approved" ]; then
+    # never-stall § 11.1: auto mode alone counts as away; any other mode keeps today's answer.
+    case "$m" in
+      auto|bypassPermissions|dontAsk)
+        PRESENCE=away; PRESENCE_WHY="this session runs in $m mode — auto mode counts as away";;
+      *) PRESENCE_WHY="no plan approved in this session";;
+    esac
+    return 0
+  fi
   case "$m" in
     auto|bypassPermissions|dontAsk)
       PRESENCE=away; PRESENCE_WHY="the plan was approved and this session runs in $m mode";;

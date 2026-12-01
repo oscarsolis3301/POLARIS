@@ -30,7 +30,7 @@ cfg() { # cfg <key> <default>  — repo ops/CONVENTIONS.md > this machine's pref
     function val(s) { sub(/\r$/,"",s); sub(/^[ \t]*/,"",s); if (s ~ /^#/) return ""
                       sub(/[ \t]#.*$/,"",s); sub(/[ \t]*$/,"",s); return s }
     BEGIN { mf = two ? ARGV[ARGC-1] : ""
-            ok = index(" voice adhd autolaunch autolaunch_max builders model_strong model_mid model_cheap effort_strong effort_mid effort_cheap autonomy plan_gate builder_questions evolve_apply drain drain_slices run_max_tasks run_max_minutes run_max_agents run_fix_waves qa_scout qa_parallel landing handover express auto_update notify heavy_slots target_minutes runner model_runner stall_minutes pulse_minutes reentry reentry_hours reentry_max away_gate bg_retries auto_setup owners ", " " k " ")
+            ok = index(" voice adhd autolaunch autolaunch_max builders model_strong model_mid model_cheap effort_strong effort_mid effort_cheap autonomy plan_gate builder_questions evolve_apply drain drain_slices run_max_tasks run_max_minutes run_max_agents run_fix_waves qa_scout qa_parallel landing handover express auto_update notify heavy_slots target_minutes runner model_runner stall_minutes pulse_minutes reentry reentry_hours reentry_max away_gate bg_retries auto_setup owners idle_warn_minutes idle_minutes job_cap_minutes pace auto_major ", " " k " ")
             trio = index(" plan_gate builder_questions evolve_apply ", " " k " ") }
     mf != "" && FILENAME == mf {
       if (!ok || mask) exit
@@ -407,8 +407,24 @@ notify_fire() { # notify_fire <ev> <id> <note> <severity> — invoke the CONVENT
   # hook: background subshell, output discarded, failures ignored, rc 0 always. Shared by evt()
   # and cmd_notify_gate so the shim invokes the hook EXACTLY as board events do. Pure observation:
   # writes nothing, takes no lock, can never stall a run. No notify: configured → silent no-op.
+  # never-stall § 14.2 — TOLD ONCE: a `gate` notice (the owner is being asked for something) fires
+  # once per (event, id, note) per run — the run = the newest armed file's epoch, else the session
+  # id; neither → no memory, today's every-call behaviour. The one write: .polaris/run/notified/<hash>.
   local ncmd; ncmd="$(cfg notify "")"
-  [ -n "$ncmd" ] && ( POLARIS_EV="$1" POLARIS_ID="$2" POLARIS_NOTE="$3" POLARIS_SEVERITY="$4" \
+  [ -n "$ncmd" ] || return 0
+  if [ "${4:-}" = gate ]; then
+    local nrk="" nf nd="$PRIMARY/.polaris/run/notified"
+    if declare -F _run_armed >/dev/null 2>&1 && nf="$(_run_armed 2>/dev/null)"; then
+      read -r nrk 2>/dev/null < "$nf" || true; nrk="${nrk%$'\r'}"; nrk="armed:$nrk"
+    elif [ -n "${CLAUDE_CODE_SESSION_ID:-${CLAUDE_SESSION_ID:-}}" ]; then
+      nrk="sid:${CLAUDE_CODE_SESSION_ID:-${CLAUDE_SESSION_ID:-}}"
+    fi
+    if [ -n "$nrk" ]; then
+      nf="$(printf '%s\037%s\037%s\037%s' "$nrk" "$1" "$2" "$3" | cksum | tr -c '0-9\n' '-' | tr -d '\n')"
+      if mkdir -p "$nd" 2>/dev/null; then ( set -C; : > "$nd/$nf" ) 2>/dev/null || return 0; fi
+    fi
+  fi
+  ( POLARIS_EV="$1" POLARIS_ID="$2" POLARIS_NOTE="$3" POLARIS_SEVERITY="$4" \
       bash -c "$ncmd" ) >/dev/null 2>&1 &
   return 0
 }
@@ -748,18 +764,18 @@ _wave_cut() { # _wave_cut <ID> — safe-landing.md v2: the ref feat/<ID> is cut 
   # `$BASE...<wave>` changed ⇒ that wave's tip SHA, so a fix card for a red wave can change code that
   # exists only there; anything else (no wave, no overlap, no task file) ⇒ $BASE, exactly as before.
   # Called only by wt_add when it creates feat/<ID> (claim/resume) — one git diff, off every hot path.
-  local id="$1" tf br ref k=0 list owned p pat
+  # never-stall § 13.1: a card promoted on a depends_on that sits in review/ and is landed on that wave
+  # is cut from its tip too — it builds on code that exists only there.
+  local id="$1" tf br list owned p pat d deps=""
   tf="$(task_file "$id")" || { printf '%s\n' "$BASE"; return 0; }
-  br="integrate/$(date +%F)"
-  if ! git -C "$PRIMARY" rev-parse -q --verify "refs/heads/$br" >/dev/null 2>&1; then
-    br=""
-    for ref in $(git -C "$PRIMARY" for-each-ref --format='%(refname)' 'refs/heads/integrate/' 2>/dev/null); do
-      git -C "$PRIMARY" merge-base --is-ancestor "$ref" "$BASE" 2>/dev/null && continue
-      br="${ref#refs/heads/}"; k=$((k+1))
-    done
-    [ "$k" -eq 1 ] || br=""
-  fi
+  br="$(_open_wave)"
   [ -n "$br" ] || { printf '%s\n' "$BASE"; return 0; }
+  for d in $(fm_list depends_on "$tf" | tr ',[]' '   '); do
+    [ -f "$BOARD/review/$d.md" ] && deps="$deps $d"
+  done
+  if [ -n "$deps" ] && [ -n "$(_wave_landed "$br" $deps)" ]; then
+    git -C "$PRIMARY" rev-parse "refs/heads/$br"; return 0
+  fi
   list="$(git -C "$PRIMARY" diff --name-only --no-renames "$BASE...$br" 2>/dev/null | tr -d '\r')" || list=""
   owned="$(fm_list files_owned "$tf")"
   while IFS= read -r p; do
@@ -774,6 +790,39 @@ EOF
 $list
 EOF
   printf '%s\n' "$BASE"
+}
+
+_open_wave() { # _open_wave — the open wave's branch name, or nothing: today's integrate/<date> (the one
+  # land's wave_on uses), else the ONE local integrate/* whose tip is not yet in $BASE (seal's midnight rule).
+  local br ref k=0
+  br="integrate/$(date +%F)"
+  git -C "$PRIMARY" rev-parse -q --verify "refs/heads/$br" >/dev/null 2>&1 && { printf '%s\n' "$br"; return 0; }
+  br=""
+  for ref in $(git -C "$PRIMARY" for-each-ref --format='%(refname)' 'refs/heads/integrate/' 2>/dev/null); do
+    git -C "$PRIMARY" merge-base --is-ancestor "$ref" "$BASE" 2>/dev/null && continue
+    br="${ref#refs/heads/}"; k=$((k+1))
+  done
+  [ "$k" -eq 1 ] && printf '%s\n' "$br"
+  return 0
+}
+
+_wave_landed() { # _wave_landed <wave|-> <ID>… — never-stall § 13.1: the IDs whose landed commit (subject
+  # ending `[<ID>]`) is on <wave> and not yet in $BASE, space-separated; `-` = _open_wave. ONE git call
+  # for all of them (the _sl_landed pattern). No wave or no IDs ⇒ nothing.
+  local br="$1" ids id subj out=""; shift; ids="$*"
+  [ "$br" = "-" ] && br="$(_open_wave)"
+  [ -n "$br" ] && [ -n "$ids" ] || return 0
+  set --
+  for id in $ids; do set -- "$@" --grep "[$id]"; done
+  while IFS= read -r subj; do
+    subj="${subj%$'\r'}"
+    for id in $ids; do
+      case "$subj" in *"[$id]") case " $out " in *" $id "*) ;; *) out="${out:+$out }$id";; esac;; esac
+    done
+  done <<EOF
+$(git -C "$PRIMARY" log --fixed-strings "$@" --format=%s "$BASE..$br" -- 2>/dev/null)
+EOF
+  printf '%s' "$out"
 }
 
 _cut_of() { # _cut_of <ID|feat/ID|ID.md|-> — the ref a card's OWN change is judged from (safe-landing.md v2):

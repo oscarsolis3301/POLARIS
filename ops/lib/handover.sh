@@ -141,6 +141,10 @@ EOF_PL
       ready) c_ready="$cl";; blocked) c_blocked="$cl";; *) c_backlog="$cl";;
     esac
   done
+  # never-stall § 13.1: a review/ card whose [<ID>] commit is on the open wave counts as done for the
+  # gate — building never stops for a seal. ONE git call, and only when review/ holds anything.
+  local c_landed=" "
+  [ "$c_review" = " " ] || c_landed=" $(_wave_landed - $c_review) "
   while IFS= read -r row; do
     [ -n "$row" ] || continue
     row="${row#*$POLARIS_TAB}"; id="${row%%$POLARIS_TAB*}"; row="${row#*$POLARIS_TAB}"
@@ -167,6 +171,7 @@ EOF_PL
     while IFS= read -r d; do [ -z "$d" ] && continue
       deps="${deps:+$deps, }$d"
       case "$c_done" in *" $d "*) continue;; esac
+      case "$c_landed" in *" $d "*) continue;; esac
       dc=""
       for g in active review ready blocked backlog; do
         case "$g" in

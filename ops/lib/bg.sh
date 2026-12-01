@@ -61,30 +61,33 @@ bg_rotate() { # bg_rotate <name> — archive a job dir to its ONE .prev slot (bg
   return 0
 }
 
-bg_run() { # bg run <name> [--force] [--budget <s>] [--steps <file>] [-- <cmd…>] — a detached job (bg-jobs.md). A bare
+bg_run() { # bg run <name> [--force] [--budget <s>] [--idle <s>] [--serve] [--steps <file>] [-- <cmd…>] — a detached
+  # job (bg-jobs.md; --idle sets this job's no-progress kill, never-stall § 2.4; --serve marks a
+  # long-lived service such as a dev server: no budget, never idle-killed, `serving` in status). A bare
   # SUITE-KEY name runs that CONVENTIONS value in the CALLER's cwd (a builder proves its own
   # worktree); `qa` ALWAYS runs in the PRIMARY, so its green stamps .polaris/suite-stamp and a
   # later `finish` rides the existing fast path — zero new code, that is the point. `--` runs an
   # arbitrary command under that name. The launch is the notify_fire idiom — a plain `( … ) &`
   # subshell, no nohup/setsid: MSYS children survive the parent tool call ending, and stdin is
   # /dev/null so nothing ever waits on a tty. Lock-free by design: no board, no events, no lock.
-  local name="${1:-}"
-  [ $# -gt 0 ] && shift
-  local dir
+  local force="" budget="" steps="" idle="" serve="" name dir
+  [ "${1:-}" = --serve ] && { serve=1; shift; }   # `bg run --serve <name> -- <cmd>` reads naturally too
+  name="${1:-}"; [ $# -gt 0 ] && shift
   dir="$(bg_resolve "$name")"
   case "$name" in *.prev) die "'$name' — .prev is the rotation-slot suffix (bg-jobs.md), not a job name";; esac
-  local force="" budget="" steps=""
   while [ $# -gt 0 ]; do
     case "$1" in
       --force) force=1; shift;;
       --budget) budget="${2:-}"; case "$budget" in ''|*[!0-9]*) die "bg run: --budget takes seconds, got '${budget}'";; esac; shift 2;;
+      --idle)  idle="${2:-}"; case "$idle" in ''|0|*[!0-9]*) die "bg run: --idle takes seconds, got '${idle}'";; esac; shift 2;;
+      --serve) serve=1; shift;;
       --steps) steps="${2:-}"; [ -n "$steps" ] || die "bg run: --steps takes a file"; shift 2;;
       --)      shift; break;;
-      *)       die "bg run: unexpected '$1' — usage: bg run <name> [--force] [--budget <s>] [--steps <file>] [-- <cmd…>]";;
+      *)       die "bg run: unexpected '$1' — usage: bg run <name> [--force] [--budget <s>] [--idle <s>] [--serve] [--steps <file>] [-- <cmd…>]";;
     esac
   done
-  local cwd="$PWD"
-  local cmdline=""
+  [ -z "$serve" ] || [ -z "$budget$idle" ] || die "bg run: --serve has no budget and no idle kill — drop --budget/--idle"
+  local cwd="$PWD" cmdline=""
   if [ -n "$steps" ]; then   # walk-away § 2.1: one job, one budget, stops at the first red line
     [ $# -eq 0 ] || die "bg run: --steps or -- <cmd…>, not both"
     cmdline="$(_bgwatch_join "$steps")" || exit 1; set -- _bgwatch_steps "$steps"
@@ -136,7 +139,9 @@ bg_run() { # bg run <name> [--force] [--budget <s>] [--steps <file>] [-- <cmd…
   printf '%s\n' "$cwd" > "$dir/cwd"
   printf '%s\n' "${CLAUDE_CODE_SESSION_ID:--}" > "$dir/sid"   # informational only — cwd is the ownership key (it also works in CI, where no sid exists)
   : > "$dir/log"
-  printf '%s\n' "${budget:-$(bgwatch_budget "$name" "$cmdline")}" > "$dir/budget"
+  _progress_idle "$dir" "$idle"
+  if [ -n "$serve" ]; then : > "$dir/serve"   # a service has no budget: never killed by budget, idle or cap
+  else printf '%s\n' "${budget:-$(bgwatch_budget "$name" "$cmdline")}" > "$dir/budget"; fi
   # pid semantics from birth (the T-064 lesson): spawn, write the pid, nothing in between — the
   # runner itself (rc written LAST, its EXISTENCE means "finished") is bgwatch.sh's _bgwatch_launch.
   _bgwatch_launch "$dir" "$@"
@@ -164,7 +169,7 @@ bg_status() { # bg status [<name>] — rc-file-FIRST, then the pid, NEVER the re
       [ -e "$d" ] || break
       n="${d%/}"; n="${n##*/}"; any=1; r=""; p=""; v="unknown"
       if [ -f "$d/rc" ]; then read -r r 2>/dev/null < "$d/rc" || true; v="red"; [ "${r%$'\r'}" = "0" ] && v="green"
-      else read -r p 2>/dev/null < "$d/pid" || true; bg_alive "${p%$'\r'}" && v="running"; fi
+      else read -r p 2>/dev/null < "$d/pid" || true; bg_alive "${p%$'\r'}" && { v="running"; [ -f "$d/serve" ] && v="serving"; }; fi
       s=""; read -r s 2>/dev/null < "$d/start" || true; s="${s%$'\r'}"
       case "$s" in ''|*[!0-9]*) s="$now";; esac
       printf '%s\t%s\t' "$n" "$v"; bg_age $(( now - s )); printf '\n'
@@ -195,10 +200,11 @@ bg_status() { # bg status [<name>] — rc-file-FIRST, then the pid, NEVER the re
     return 1
   fi
   if ! _bgwatch_gone "$d" "$p"; then
-    local s2
+    local s2 v=running
     s2="$(cat "$d/start" 2>/dev/null | tr -d ' \r\n')"
     case "$s2" in ''|*[!0-9]*) s2="$now";; esac
-    printf '%s running — pid %s · %s · collect: bash ops/polaris bg wait %s\n' "$name" "$p" "$(bg_age $(( now - s2 )))" "$name"
+    [ -f "$d/serve" ] && v=serving
+    printf '%s %s — pid %s · %s · collect: bash ops/polaris bg wait %s\n' "$name" "$v" "$p" "$(bg_age $(( now - s2 )))" "$name"
     return 2
   fi
   printf '%s unknown — no rc and pid %s is dead: crashed, or a Windows pid was reused · log: %s/log\n' "$name" "${p:-?}" "$d"
@@ -251,6 +257,7 @@ bg_wait() { # bg wait <name> [--max <s> | --done] — poll ~2s until the rc file
       [ -n "$s" ] && [ -n "$e" ] && dur="$(bg_age $(( e - s )))"
       bg_tail "$name"
       if [ "$r" = "0" ]; then
+        _progress_long "$name" "$d"   # never-stall § 4.3: a green run over 100 s is remembered in long.tsv
         say "'$name' green — rc 0 in $dur"
         return 0
       fi
@@ -288,6 +295,6 @@ cmd_bg() { # polaris bg <run|status|tail|wait> … — dispatch (bg-jobs.md). Wo
     tail)   bg_tail "$@";;
     wait)   bg_wait "$@";;
     reap)   bgwatch_reap "${1:-}";;
-    *)      die "usage: polaris bg run <name> [--force] [--budget <s>] [--steps <file>] [-- <cmd…>] · bg status [<name>] · bg tail <name> [-n N] · bg wait <name> [--max <s> | --done] · bg reap [<name>]";;
+    *)      die "usage: polaris bg run <name> [--force] [--budget <s>] [--idle <s>] [--serve] [--steps <file>] [-- <cmd…>] · bg status [<name>] · bg tail <name> [-n N] · bg wait <name> [--max <s> | --done] · bg reap [<name>]";;
   esac
 }

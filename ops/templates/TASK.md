@@ -33,7 +33,9 @@ files_owned:             # ONLY paths this task may create/edit — disjoint vs 
 replaces:                # optional list; names or paths this card renames, replaces or redefines —
                          # the tests that name them are listed at new and pack
 needs:                   # optional list: schema | dependency | delete, the STOP-AND-ASK items this task
-                         # will do; `approve --plan` covers each the approved plan named (need:<v>)
+                         # will do; `approve --plan` covers each the approved plan named (need:<v>).
+                         # Release steps (prod changes, store upload/tag, user-facing content) are
+                         # not needs: — record them: `step add <slug> --kind prod|publish|content`
 approved:                # optional; human-granted exceptions to `ask` rules. `polaris approve`
                          # writes these — a Planner never hand-edits them. Empty = no approvals.
   -                      # <scope> — <who>, <date>: <why>

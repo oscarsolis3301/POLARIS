@@ -221,14 +221,16 @@ _ah_armed() { # $1 repo, $2 now -> REPLY = the newest armed file; rc 1 = not arm
   REPLY="$best"; return 0
 }
 _ah_run() { # $1 repo, $2 now, $3 armed file: reap a job past its budget; mark a stall once
-  local p="$1" now="$2" d s b c beat m line sm
+  local p="$1" now="$2" d s b c t beat m line sm
   for d in "$p"/.polaris/bg/*/; do               # an rc-less job past its budget → `bg reap` from its cwd
-    [ -d "$d" ] && [ ! -f "${d}rc" ] && [ -f "${d}budget" ] && [ -f "${d}start" ] || continue
-    s=''; b=''; c=''
+    [ -d "$d" ] && [ ! -f "${d}rc" ] || continue
+    s=''; b=''; c=''; t=''                       # ... or whose watchdog tick is over 180 s old (never-stall § 2.7)
     read -r s < "${d}start" 2>/dev/null || true; read -r b < "${d}budget" 2>/dev/null || true
-    s="${s%$'\r'}"; b="${b%$'\r'}"
-    case "$s$b" in ''|*[!0-9]*) continue;; esac
-    [ $(( now - s )) -gt "$b" ] || continue
+    read -r t < "${d}wtick" 2>/dev/null || true
+    s="${s%$'\r'}"; b="${b%$'\r'}"; t="${t%$'\r'}"
+    case "$s" in ''|*[!0-9]*) s='';; esac; case "$b" in ''|*[!0-9]*) s='';; esac
+    case "$t" in ''|*[!0-9]*) t='';; esac
+    [ -n "$s" ] && [ $(( now - s )) -gt "$b" ] || { [ -n "$t" ] && [ $(( now - t )) -gt 180 ]; } || continue
     read -r c < "${d}cwd" 2>/dev/null || true; c="${c%$'\r'}"; [ -d "$c" ] || c="$p"
     ( cd "$c" 2>/dev/null && bash "$p/ops/polaris" bg reap ) </dev/null >/dev/null 2>&1 &
   done

@@ -186,11 +186,12 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  board's current unbounded/bounded change set. --commit <sha>: that commit's paths, and
                                  the exact commands qa would run (and the uat it would skip). Read-only
   presence                       away or here: away = a plan approved in this session AND auto mode; then a why: line
-  pulse [--reenter]              what a timer-woken session runs on an away run: reaps over-budget jobs, then
+  pulse [--reenter|--brief]      what a timer-woken session runs on an away run: reaps over-budget jobs, then
                                  line 1 is ONE word — ok · act <next line 1> · done · parked — and notes;
                                  rc 0 always, never kills except through a job's budget. --reenter: armed
                                  within reentry_hours and under reentry_max → counts one re-entry and says
-                                 so; otherwise refused: <why>, rc 1
+                                 so; otherwise refused: <why>, rc 1. --brief: the 10-minute progress line —
+                                 verdict, landed n of m, one line per lane
   preflight <slug>               read-only: what needs a person before an away run of plan <slug> starts —
                                  origin answers · gh signed in (publish: pr, or the plan names gh) ·
                                  every risk: high card and ask scope the plan's yes does not cover ·
@@ -198,6 +199,15 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  (rc 0) or preflight: <n> need you (rc 1)
   defer -m "why" -- <cmd…>       park a command for the close: one line in .polaris/run/deferred.tsv;
                                  finish lists it. No -m or no command → usage, rc 1, nothing written
+  step add <slug> --kind prod|publish|content -m "<what>" [-- <cmd…>]
+                                 record a release step on plan <slug> (production change, store upload
+                                 or tag, user-facing content): one row in ops/board/steps/<slug>.tsv,
+                                 state recorded. prod/publish need the command; content may have none.
+                                 approve --plan <slug> approves every row present then; a later row waits
+  step list [<slug>]             the release steps and their state (recorded · approved · done · failed)
+  step run <slug>                runs the approved steps in order as watched jobs step-<slug>-<n>, marks
+                                 each done or failed: <rc>, stops at the first failure; never runs a
+                                 recorded (unapproved) step
   speed [--plan <slug> [<draft.md>…]]
                                  how your last 30 changes would be tested (skip / related tests / everything),
                                  your last full run time, build and land medians, build time by lanes in
@@ -275,7 +285,7 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  the changed paths map to (every changed path needs a row, else
                                  the whole suite runs); the stamp records full|scoped.
                                  --full runs test: verbatim. `finish` runs this for you at the close.
-  bg run <name> [--force] [--budget <s>] [--steps <file>] [-- <cmd…>]
+  bg run <name> [--force] [--budget <s>] [--idle <s>] [--serve] [--steps <file>] [-- <cmd…>]
                                  detach a suite past the harness's 600s tool cap and keep working:
                                  a bare CONVENTIONS suite key (test test_fast lint typecheck build
                                  uat — runs in the CALLER's cwd; qa — always the PRIMARY, so its
@@ -285,11 +295,16 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  finished same-name job rotates to <name>.prev — archived, never
                                  deleted. Never writes the board, EVENTS.ndjson, or any lock.
                                  Every job has a BUDGET (--budget <s>, else 3 × its longest green
-                                 run, else its class or 3 × the last full suite; floor 300 s) and
-                                 one watchdog: past it the whole process tree is killed, retried
-                                 once (bg_retries), then the job ends timed out. --steps <file> runs
-                                 each command line of <file> in order as ONE job, stopping at the
-                                 first red
+                                 run, else its class or 3 × the last full suite; floor 300 s, at
+                                 most job_cap_minutes) and one watchdog: past it the whole process
+                                 tree is killed, retried once (bg_retries), then the job ends timed
+                                 out. No sign of work (output, CPU, new processes, file changes,
+                                 beats) for idle_minutes (10; --idle <s> for this job): warned at
+                                 half, killed, retried once, then parked as hung; a busy job is
+                                 never idle-killed. --serve runs a long-lived service (a dev
+                                 server): no budget, never idle-killed, `serving` in status.
+                                 --steps <file> runs each command line of <file> in order as ONE
+                                 job, stopping at the first red
   bg status [<name>] | bg tail <name> [-n N] | bg wait <name> [--max <s> | --done] | bg reap [<name>]
                                  collect it in bounded chunks: status is rc-file-FIRST (0 green ·
                                  1 red · 2 running · 3 unknown: dead pid + no rc — crashed, or
@@ -301,6 +316,18 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  log and the defer command that parks it. --done waits with no
                                  --max cap (the budget bounds it). reap = do a dead watchdog's kill
                                  for this folder's jobs past their budget; silent when none
+  reap [--dry-run]               stop what POLARIS started and left behind — leaked jobs, goldens past
+                                 any deadline, lanes of cards no longer active — whole tree, never by
+                                 name; one reaped: line each (.polaris/bg/reaped.tsv). --dry-run lists
+  beat <ID> -m "<what>" | beat --job <name> -m "<what>"
+                                 a sign of work: writes the lane's last words to .polaris/run/beat/<ID>
+                                 and marks its worktree busy; --job marks a background job busy (the
+                                 watchdog reads it). Local files only — no commit, no board event
+  watch [--name <n>] [--max <s>] -- <cmd…>
+                                 run a long command safely: bg run + bg wait in one call (wait up to
+                                 --max, default 150 s; name w-<epoch>), exits with bg wait's code
+                                 (0 green · 1 red · 2 running · 3 unknown · 4 hung/timed out); still
+                                 running → ONE line: still running — bash ops/polaris bg wait <n> --max 120
   finish [--force]               is the RUN over? The LAST command of every lane. Nothing building,
                                  nothing waiting to land, ready/ drained per drain:, no unmerged
                                  integrate/<date>, no orphan lock, clean tree on base, qa green.

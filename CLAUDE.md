@@ -1,4 +1,4 @@
-<!-- POLARIS:BEGIN — managed block, replaced by `ops/polaris update`. Put your own rules BELOW the END marker. [kit 7.0.0] -->
+<!-- POLARIS:BEGIN — managed block, replaced by `ops/polaris update`. Put your own rules BELOW the END marker. [kit 7.1.0] -->
 # POLARIS v5 — Parallel Sprint Protocol
 
 N coding agents, one repo, zero merge conflicts.
@@ -63,7 +63,7 @@ check          # golden acceptance, zero tokens
 
 ## READ THIS WHEN YOU NEED IT — `bash ops/polaris doc PROTOCOL`
 Sections: THE TOOL · STATE = THE BOARD · LANES · N CHATS, ONE REPO · SAVE HOPS ·
-TOKEN DISCIPLINE · MODEL ROUTING · LONG COMMANDS · VOICE · MODEL NOTES.
+TOKEN DISCIPLINE · MODEL ROUTING · LONG COMMANDS · SIGNS OF WORK · VOICE · MODEL NOTES.
 
 ## INVARIANTS — NEVER violate
 1. **Ownership.** A Builder edits ONLY its task's `files_owned` (`context_files`, `ops/MAP.md`: read-only);
@@ -84,7 +84,8 @@ TOKEN DISCIPLINE · MODEL ROUTING · LONG COMMANDS · VOICE · MODEL NOTES.
 8. **Scope = the task.** No drive-by refactors, extra features or new dependencies. Want more?
    One line in `ops/board/backlog/IDEAS.md`.
 9. **Only the integration-lease holder merges.** The lease *is* the Integrator.
-   `risk: high` NEVER merges without the owner's approval: a recorded yes, or the approved plan while away.
+   `risk: high` NEVER merges without the owner's approval: a recorded yes, the approved plan while away, or
+   — a card created during an armed run — the run's approval.
 10. **No secrets** in the repo, board, contracts, or notes. Reference env-var names only.
 11. **RULES are yours to maintain** (owner, 2026-07-25): edit `ops/RULES.tsv` as work requires, each
     line's `#` comment naming WHO and WHY. `path`/`content` deny; `ask` denies until a human's
@@ -93,7 +94,7 @@ TOKEN DISCIPLINE · MODEL ROUTING · LONG COMMANDS · VOICE · MODEL NOTES.
     and `ask` is a HUMAN decision.** Why: `bash ops/polaris doc PROTOCOL "STATE = THE BOARD"`.
 
 ## STOP AND ASK THE HUMAN before
-**Away** (`bash ops/polaris presence` says `away`): never ask — take the recommended option as an
+**Away** (`bash ops/polaris presence` says `away`; auto mode alone counts): never ask — take the recommended option as an
 `assumed:` line, park what has no safe default. Here, ask before:
 Deleting any file (a move proven by `hops --proof` is not a delete; a merge is) · adding a dependency · changing DB schema or migrations · editing outside
 `files_owned` · touching auth/payments/prod config not explicitly owned · any force-push · merging
@@ -116,7 +117,7 @@ nothing else does.
 Every token is the owner's money and the supply is fixed. Finish the task, prove it, spend as
 little as possible.
 
-- **Prefer ONE context over three.** Twenty-five subagents in a day is a failure, not diligence.
+- **Two costs: your time and tokens.** Independent cards build in parallel by default (`pace: fast`); thrift targets waste — re-reading, a whole suite for a small diff, a strong model running plain commands, idle waiting.
 - **Run the smallest check that proves the change** — never a full suite for a small diff.
 - **Size every helper** — pass the model and effort `route` prints on each spawn; Haiku runs only the kit's job runner, and Fable runs only when the owner picks it.
 - **Long, mechanical, no judgement in it?** Run it yourself, detached: one command per line in a file, then

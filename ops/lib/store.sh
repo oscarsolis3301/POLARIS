@@ -156,9 +156,8 @@ _store_prune() { # _store_prune — keep `current`, the newest other complete ve
 }
 
 # ------------------------------------------------------------------ the machine update (shared-kit § 5)
-# Below this line the store is driven by the full CLI (lib loader rows `update` and `__quiet`): these
-# functions call cfg, ver, board_quiescent and beat_live, so the launcher's CI bootstrap never reaches
-# them — it sources this file only for _store_put and _store_flip above.
+# Below: driven by the full CLI (loader rows `update`, `__quiet`) — cfg, ver, board_quiescent and
+# beat_live are there; the launcher's CI bootstrap sources this file only for _store_put/_store_flip.
 
 _store_quiet() { # _store_quiet — the hidden `__quiet` verb, run INSIDE one joined project by the NEW
   # kit: rc 0 when nothing is in flight there (board_quiescent inflight) and no task worktree has a
@@ -174,11 +173,11 @@ _store_quiet() { # _store_quiet — the hidden `__quiet` verb, run INSIDE one jo
   return 0
 }
 
-_store_switch() { # _store_switch <old> <new> — step 4: ask every registered joined project (a
+_store_switch() { # _store_switch <old> <new> [am] — step 4: ask every registered joined project (a
   # registry entry whose path holds a launcher: ops/polaris present, ops/lib/ absent) whether it is
   # quiet, with the NEW kit's `__quiet`, one child per project, launcher mode off in the child. All
-  # quiet → flip `current`; the first busy one → stage `kit/next` and name it. rc 0 either way.
-  local old="$1" new="$2" k="$POLARIS_HOME/kit" reg f p n=0 out why
+  # quiet → flip `current` (<am> set: the auto_major line); the first busy one → stage `kit/next`.
+  local old="$1" new="$2" am="${3:-}" k="$POLARIS_HOME/kit" reg f p n=0 out why
   reg="${POLARIS_AWAKE_HOME:-$POLARIS_HOME/awake}/repos"
   for f in "$reg"/*; do
     [ -f "$f" ] || continue
@@ -194,7 +193,8 @@ _store_switch() { # _store_switch <old> <new> — step 4: ask every registered j
     fi
   done
   _store_flip "$new" || return 1
-  printf 'kit %s → %s — %s project(s) move with it\n' "$old" "$new" "$n"
+  [ -n "$am" ] && printf '✅ POLARIS kit %s → %s (major · auto_major: on) — %s project(s) moved\n' "$old" "$new" "$n" ||
+    printf 'kit %s → %s — %s project(s) move with it\n' "$old" "$new" "$n"
 }
 
 _store_trust() { # _store_trust <ver> — step 5's needs-you line: the trust tier --setup installed
@@ -210,11 +210,10 @@ _store_update() { # _store_update <auto> <say> <major> — `update` / `update --
   # (shared-kit.md § 5, auto-update.md v6). A MACHINE operation: ask the channel the running kit
   # names (--auto: through $POLARIS_HOME/update-cache, the 6.19 throttle), fetch its `zip:`, put it in
   # the store only when it matches the channel's `zip_sha256:`, flip `current` once every joined
-  # project is quiet (else stage `kit/next`), prune. No repo commit, no park, no install.sh, no
-  # settings file, no hook registration, in any repo or in Claude Code's own config. rc 1 on a
-  # refusal of the typed form; --auto is the session-start path and returns 0 whatever happens.
+  # project is quiet (else stage `kit/next`), prune; a MAJOR needs --major or `auto_major: on` (never-stall
+  # § 5). No repo commit/park/install.sh/settings/hook write anywhere. rc 1 on a typed refusal; --auto: 0.
   local auto="${1:-0}" say_="${2:-0}" major="${3:-0}" k="$POLARIS_HOME/kit" vf="$OPS_DIR/VERSION"
-  local cur nxt chan cache today now prev ce txt latest="" zurl="" zsha="" a b z fail=1
+  local cur nxt chan cache today now prev ce txt latest="" zurl="" zsha="" a b z fail=1 am=""
   [ "$auto" = 1 ] && fail=0
   cur="$(_store_ver)"; [ -n "$cur" ] || cur="$(ver version "$vf" 2>/dev/null || true)"
   # --auto with a staged kit/next: re-run step 4 only — no channel, no download.
@@ -222,7 +221,8 @@ _store_update() { # _store_update <auto> <say> <major> — `update` / `update --
     nxt=""; read -r nxt 2>/dev/null < "$k/next" || :
     nxt="${nxt%$'\r'}"
     if _store_tok "$nxt" && [ -f "$k/$nxt/.stored" ] && [ "$nxt" != "$cur" ]; then
-      _store_switch "$cur" "$nxt" || :
+      _store_tok "$cur" && [ $((10#${nxt%%.*})) -gt $((10#${cur%%.*})) ] && [ "$(cfg auto_major off)" = on ] && am=1
+      _store_switch "$cur" "$nxt" "$am" || :
       _store_prune || :
       _store_trust "$nxt" || :
       return 0
@@ -274,8 +274,8 @@ EOF_CHAN
     return 0
   fi
   if [ "$major" != 1 ] && [ $((10#${latest%%.*})) -gt $((10#${cur%%.*})) ]; then
-    printf '⬆ POLARIS %s is a MAJOR update (you have %s) — it will not apply itself; when you want it: bash ops/polaris update --major\n' "$latest" "$cur"
-    return 0
+    [ "$(cfg auto_major off)" = on ] && am=1
+    [ -n "$am" ] || { printf '⬆ POLARIS %s is a MAJOR update (you have %s) — it will not apply itself; when you want it: bash ops/polaris update --major\n' "$latest" "$cur"; return 0; }
   fi
   # 3. fetch and check — fail closed: no zip_sha256 on the channel, nothing is installed
   if [ ! -f "$k/$latest/.stored" ]; then
@@ -293,7 +293,7 @@ EOF_CHAN
     rm -f "$z"
   fi
   # 4. quiescence over the machine → flip or stage · 5. prune, the trust-tier line
-  _store_switch "$cur" "$latest" || :
+  _store_switch "$cur" "$latest" "$am" || :
   _store_prune || :
   _store_trust "$latest" || :
   return 0
