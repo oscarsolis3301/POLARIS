@@ -1763,3 +1763,4 @@
 {"ts":1796106097,"ev":"new","id":"T-378","who":"oscar@Dino","note":"ready","pts":2}
 {"ts":1796106103,"ev":"handoff","id":"T-377","who":"oscar@Dino","note":""}
 {"ts":1796106115,"ev":"claim","id":"T-378","who":"oscar@Dino","note":"","pts":2}
+{"ts":1796106124,"ev":"done","id":"T-355","who":"oscar@Dino","note":"","pts":13}
