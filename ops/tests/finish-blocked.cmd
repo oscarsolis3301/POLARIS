@@ -57,3 +57,20 @@ echo "== six parked: no event at all, 81 characters, and the sixth folds into �
 rm -f "$R/ops/board/blocked/T-1.md" "$R/ops/board/blocked/T-2.md"
 P T-6; P T-7; P T-8
 F
+# never-stall § 15.4 (T-393, appended): `bg run <name> -- polaris finish` used to refuse itself — its
+# own job dir has no rc while finish walks the registry. A no-rc job whose pid is an ancestor of the
+# running finish (here: this script's pid), or whose name is $POLARIS_BG_JOB, is not pending; any
+# other no-rc job still is. Last, the real thing: finish run as a bg job, collected, ends complete.
+echo "== its own job: an ancestor pid is skipped, a stranger is not, POLARIS_BG_JOB names one =="
+mkdir -p "$R/.polaris/bg/self" "$R/.polaris/bg/other"
+echo "$$" > "$R/.polaris/bg/self/pid"; : > "$R/.polaris/bg/other/pid"
+F
+printf '%s\n' "$OUT" | grep '^⛔ pending' | grep -o 'background job [a-z]* [a-z?]*'
+POLARIS_BG_JOB=other F
+rm -rf "$R/.polaris/bg/self" "$R/.polaris/bg/other"
+echo "== finish as a background job of its own =="
+( cd "$R" && bash "$KIT" bg run fin --budget 300 -- bash "$KIT" finish >/dev/null 2>&1
+  w=0; while [ ! -f .polaris/bg/fin/rc ] && [ "$w" -lt 600 ]; do sleep 0.2; w=$(( w + 1 )); done
+  echo "rc=$(tr -d '\r\n' < .polaris/bg/fin/rc)"
+  grep -oE 'finish: (run complete|not done)' .polaris/bg/fin/log
+  grep -c 'background job fin' .polaris/bg/fin/log || true )
