@@ -632,7 +632,7 @@ case "${1:-}" in
   awake) shift; cmd_awake "$@";;   # machine-level, never the board — the daemon outlives every session
   next) shift; cmd_next "$@";;     # no update_check_maybe: read-only router, run at every role boundary
   promote) shift; cmd_next --do "$@";;   # the verb `next` prints is literally runnable (role-handover.md v2)
-  finish)     shift 2>/dev/null || true; cmd_finish "${1:-}";;   # no update_check_maybe: a network
+  finish)     shift; cmd_finish "$@";;   # no update_check_maybe: a network
               # notice landing between the verdict and the celebration is the one place it would hurt
   notify-gate) shift; cmd_notify_gate "$@";;   # no update_check_maybe: must stay silent + pure
   _rules)     shift; cmd_rules_check "$@";;
