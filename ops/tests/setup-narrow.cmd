@@ -87,7 +87,7 @@ echo '== every dispatched verb is decided =='
 # verbs; what is left must each have its `Bash(bash ops/polaris <verb>:*)` rule
 undecided=""
 for v in $(grep -oE '^  [a-z][a-z-]*\)' "$W/kit/ops/polaris" | sed 's/^  //; s/)$//' | sort -u); do
-  case "$v" in bg|watch|approve|uninstall) continue ;; esac
+  case "$v" in bg|watch|approve|uninstall|reap) continue ;; esac
   grep -qF "\"Bash(bash ops/polaris $v:*)\"" "$S" || undecided="$undecided $v"
 done
 echo "   dispatched, neither pre-approved nor excluded:${undecided:- none}"
