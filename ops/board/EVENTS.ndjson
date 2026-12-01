@@ -1750,3 +1750,4 @@
 {"ts":1796105910,"ev":"amend","id":"T-365","who":"oscar@Dino","note":"deps +T-376"}
 {"ts":1796105952,"ev":"new","id":"T-377","who":"oscar@Dino","note":"backlog","pts":1}
 {"ts":1796105963,"ev":"amend","id":"T-377","who":"oscar@Dino","note":"deps -T-366"}
+{"ts":1796105969,"ev":"done","id":"T-367","who":"oscar@Dino","note":"","pts":2}
