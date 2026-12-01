@@ -1738,3 +1738,4 @@
 {"ts":1796094696,"ev":"retire","id":"T-374","who":"oscar@Dino","note":"→ T-373"}
 {"ts":1796094732,"ev":"amend","id":"T-373","who":"oscar@Dino","note":"deps -T-355"}
 {"ts":1796094742,"ev":"amend","id":"T-373","who":"oscar@Dino","note":"deps -T-368"}
+{"ts":1796094750,"ev":"promote","id":"T-373","who":"oscar@Dino","note":"deps done: none","pts":2}
