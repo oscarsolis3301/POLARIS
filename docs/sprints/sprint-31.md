@@ -557,3 +557,23 @@ but the owner kept that decision for themselves (2026-11-30: the reap card chang
 and add `reap` to the comment beside `_NARROW_VERBS` in kit/ops/bootstrap.py that names the verbs left out on
 purpose (if there is such a comment; never add it to `_NARROW_VERBS`). setup-narrow.expected stays
 byte-identical.
+
+## T-384 — "Release 7.1.0, never stall - version 7.1.0, its changelog with measured claims only, and every golden of the plan run once on the joined tree"
+points 2 · risk normal · landed 853b3719 (2026-12-01) · claimed 2026-12-01
+files touched: CHANGELOG.md, kit/ops/VERSION
+
+### Why
+Ship the plan as kit 7.1.0. `kit/ops/VERSION` goes to `version: 7.1.0` (a MINOR — every 7.x project
+takes it automatically) and `CHANGELOG.md` gets a `## 7.1.0 — <date>` entry: what the owner will notice
+(nothing hangs unnoticed, signs of work, a progress line every 10 minutes, auto_major, the narrower
+setup rule and the one step it needs: re-run `--setup`), each claim with a number only if it was
+measured in this run. The last line of this card is the joined-tree drill (Learned 2026-11-17): every
+golden of the plan plus the census set, once, on the tree with every card landed.
+
+Tag, push, `--dogfood`, the cli-help re-pin, CI on three systems and the machine cache stay the
+conductor's release ritual — not this card's.
+
+### Acceptance
+- [ ] kit/ops/VERSION `version: 7.1.0`
+- [ ] CHANGELOG `## 7.1.0 — <date>` first; measured claims only; names the owner's one step (re-run `python polaris-v5.zip --setup`) and how to switch auto_major on
+- [ ] the joined-tree golden run green (verify line 3)
