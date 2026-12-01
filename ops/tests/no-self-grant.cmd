@@ -231,7 +231,7 @@ lane5() {
 
 # SAID <file> — the store / needs-you lines an arm printed, paths made portable
 SAID() {
-  tr -d '\r' < "$1" | grep -a -e 'store:' -e 'kit stored:' -e 'kit staged:' -e 'needs you' -e 'optional:' \
+  tr -d '\r' < "$1" | grep -a -e 'store:' -e 'kit stored:' -e 'kit staged:' -e 'needs you' -e 'optional:' -e 'MAJOR update' \
     | sed -E -e 's#python "[^"]*"#python "<zip>"#' -e 's#(stored: +).*[/\\]kit[/\\]#\1<PH>/kit/#' \
              -e "s#$F#<F>#g" -e "s#$KV#<KV>#g" -e 's#^#   #'
 }
@@ -264,9 +264,10 @@ lane6() {
   mkdir -p "$POLARIS_AWAKE_HOME/repos"; printf '%s\n' "$A" > "$POLARIS_AWAKE_HOME/repos/1"
   SNAP b6; arm6 "$F/k6-0.0.3.zip"; state
   VERDICT 'arm, project busy' b6
-  rm -f "$A/ops/board/active/T-1.md"
-  echo '== arm 1.0.0 (a MAJOR), the project quiet, auto_major off: staged with the major line =='
+  rm -f "$A/ops/board/active/T-1.md" "$PH/kit/next"
+  echo '== arm 1.0.0 (a MAJOR), the project quiet, auto_major off: stored, no next, the major line =='
   arm6 "$F/k6-1.0.0.zip"; state
+  echo "   1.0.0 stored: $([ -f "$PH/kit/1.0.0/.stored" ] && echo yes || echo no)"
   echo '== arm 1.0.0 again with auto_major: on in the machine prefs: current moves =='
   printf 'auto_major: on\n' > "$F/prefs6"
   ( export POLARIS_PREFS="$F/prefs6"; arm6 "$F/k6-1.0.0.zip" ); state
