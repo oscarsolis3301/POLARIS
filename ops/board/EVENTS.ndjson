@@ -1895,3 +1895,4 @@
 {"ts":1796144444,"ev":"handoff","id":"T-389","who":"oscar@Dino","note":""}
 {"ts":1796144572,"ev":"handoff","id":"T-387","who":"oscar@Dino","note":""}
 {"ts":1796144573,"ev":"all-review","id":"T-387","who":"oscar@Dino","note":"last lane landed — board is all review"}
+{"ts":1796144606,"ev":"done","id":"T-388","who":"oscar@Dino","note":"","pts":1}
