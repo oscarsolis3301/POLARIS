@@ -1213,6 +1213,123 @@ _wc_remaining() { # _wc_remaining [<wave task file>…] — smooth.md § 3.1 v1.
     }' "$@" </dev/null 2>/dev/null || echo 1   # unreadable → work remains, the window decides
 }
 
+_wc_ids() { # _wc_ids <output-file> <root>… — never-stall § 16.4: the failure identifiers in one test run's
+  # output, sorted unique, one per line. pytest node ids from `FAILED <id>` / `ERROR <id>` lines; else golden
+  # names from `⛔ <name> —` lines; else the lines saying fail / error / not ok; else every non-empty line.
+  # Each `<root>/` is cut out first, so the wave's checkout and the scratch worktree read alike. rc 0 always.
+  local f="$1"; shift
+  tr -d '\r' < "$f" 2>/dev/null | awk -v roots="$(printf '%s\n' "$@")" '
+    BEGIN { nr = split(roots, R, "\n") }
+    { s = $0
+      for (r = 1; r <= nr; r++) {
+        if (R[r] == "") continue
+        k = R[r] "/"
+        while ((i = index(s, k)) > 0) s = substr(s, 1, i - 1) substr(s, i + length(k))
+      }
+      sub(/[ \t]+$/, "", s)
+      if (s == "") next
+      L[++nl] = s
+      if (s ~ /^(FAILED|ERROR) /) {
+        id = s; sub(/^(FAILED|ERROR) /, "", id); i = index(id, " - "); if (i) id = substr(id, 1, i - 1)
+        P[++np] = id
+      } else if (index(s, "⛔ ") == 1) {
+        id = substr(s, length("⛔ ") + 1); i = index(id, " —"); if (i) id = substr(id, 1, i - 1)
+        G[++ng] = id
+      } else if (tolower(s) ~ /fail|error|not ok/) F[++nf] = s
+    }
+    END {
+      if (np) for (i = 1; i <= np; i++) print P[i]
+      else if (ng) for (i = 1; i <= ng; i++) print G[i]
+      else if (nf) for (i = 1; i <= nf; i++) print F[i]
+      else for (i = 1; i <= nl; i++) print L[i]
+    }' | LC_ALL=C sort -u
+  return 0
+}
+
+_wc_baseline() { # _wc_baseline <date> <command> <output-file> <wave rc> <limit s> — never-stall § 16.4: is
+  # every failure of this wave-check command already on the base? The command runs ONCE per base sha (the
+  # merge base of $BASE and the wave) in a scratch worktree, cached in .polaris/baseline/<sha>/<cmd-hash>.ids
+  # (line 1 `# rc <n>`, then its failure ids). rc 0 = nothing new (the note is said) · rc 1 = new failures,
+  # listed at the end of <output-file> · rc 2 = not compared, the why at the end of <output-file>. Never
+  # green by default: no merge base, no scratch worktree, a base run that timed out, another exit code or
+  # an output with no failure in it all stay red.
+  local date="$1" c="$2" out="$3" wrc="$4" lim="$5" sha h dir bf wt bo bp t0 tl tm late="" brc=0 why="" iw nw nn
+  sha="$(git merge-base "$BASE" "integrate/$date" 2>/dev/null)" || sha=""
+  if [ -z "$sha" ]; then
+    printf 'baseline: not compared — no merge base of %s and the wave\n' "$BASE" >> "$out"; return 2
+  fi
+  h="$(printf '%s' "$c" | cksum | awk '{ print $1 }')"
+  dir="$PRIMARY/.polaris/baseline/$sha"; bf="$dir/$h.ids"
+  if [ -s "$bf" ] && head -1 "$bf" | grep -q '^# rc [0-9][0-9]*$'; then
+    note "wave check: comparing with $BASE's failures (cached at $(printf '%.7s' "$sha"))"
+  else
+    note "wave check: it failed — running it once on $BASE ($(printf '%.7s' "$sha")) to compare (wave_baseline: on)"
+    wt="$PRIMARY/.polaris/baseline/wt"
+    if [ -e "$wt" ]; then git worktree remove --force "$wt" >/dev/null 2>&1 || rm -rf "$wt"; fi
+    git worktree prune >/dev/null 2>&1 || true
+    if ! mkdir -p "$dir" 2>/dev/null; then
+      why="no scratch worktree (cannot create .polaris/baseline)"
+    elif ! git worktree add -q --detach "$wt" "$sha" >/dev/null 2>&1; then
+      why="no scratch worktree (git worktree add failed)"
+    else
+      bo="$dir/$h.out"; : > "$bo"
+      ( cd "$wt" && exec bash -c "$c" ) </dev/null >"$bo" 2>&1 &
+      bp=$!; t0=$SECONDS; tl=$SECONDS; tm=$SECONDS
+      while kill -0 "$bp" 2>/dev/null; do
+        sleep 1
+        if [ $((SECONDS - t0)) -ge "$lim" ]; then _bgwatch_kill "$bp"; late=1; break; fi
+        if [ $((SECONDS - tl)) -ge 60 ]; then
+          tl=$SECONDS
+          [ -n "${INT_HELD:-}" ] && date +%s > "$LOCKS/.int-lease/epoch" 2>/dev/null || true
+        fi
+        if [ $((SECONDS - tm)) -ge 300 ]; then
+          tm=$SECONDS; note "wave check: still running on $BASE ($(( (SECONDS - t0) / 60 )) min)"
+        fi
+      done
+      [ -n "$late" ] || wait "$bp" 2>/dev/null || brc=$?
+      if [ -n "$late" ]; then
+        why="the run on $BASE timed out after ${lim}s"
+      else
+        { printf '# rc %s\n' "$brc"; _wc_ids "$bo" "$wt" "$PRIMARY"; } > "$bf.tmp" && mv -f "$bf.tmp" "$bf" \
+          || why="the base result could not be written to .polaris/baseline"
+      fi
+      rm -f "$bo" "$bf.tmp"
+      git worktree remove --force "$wt" >/dev/null 2>&1 || rm -rf "$wt"
+      git worktree prune >/dev/null 2>&1 || true
+    fi
+    if [ -n "$why" ]; then printf 'baseline: not compared — %s\n' "$why" >> "$out"; return 2; fi
+  fi
+  brc="$(head -1 "$bf" | sed 's/^# rc //')"
+  iw="$(mktemp)"; _wc_ids "$out" "$PRIMARY" > "$iw"
+  nw="$(grep -c . "$iw" || true)"
+  if [ "$nw" -eq 0 ]; then
+    why="its output names no failure"
+  elif [ "$brc" -ne 0 ] && [ "$brc" -ne "$wrc" ]; then
+    why="it exits $wrc on the wave and $brc on $BASE"
+  fi
+  if [ -n "$why" ]; then
+    rm -f "$iw"; printf 'baseline: not compared — %s\n' "$why" >> "$out"; return 2
+  fi
+  if [ "$brc" -eq 0 ]; then
+    cp "$iw" "$iw.new"
+  else
+    tail -n +2 "$bf" | LC_ALL=C comm -23 "$iw" - > "$iw.new"
+  fi
+  nn="$(grep -c . "$iw.new" || true)"
+  if [ "$nn" -eq 0 ]; then
+    rm -f "$iw" "$iw.new"
+    note "wave check: $nw failure(s) already on $BASE — not this wave's"
+    return 0
+  fi
+  {
+    printf 'new on this wave — %s of %s failure(s) not on %s:\n' "$nn" "$nw" "$BASE"
+    head -10 "$iw.new" | sed 's/^/  /'
+    [ "$nn" -le 10 ] || printf '  + %s more\n' "$((nn - 10))"
+  } >> "$out"
+  rm -f "$iw" "$iw.new"
+  return 1
+}
+
 _seal_wave_check() { # _seal_wave_check <date> <subjects> [<no-check why>] — THE WAVE CHECK
   # (ops/contracts/smooth.md § 3). Before a wave merges, the tests covering what it changed run ONCE,
   # from $PRIMARY with integrate/<date> checked out, under the lease cmd_seal holds and the machine's
@@ -1387,6 +1504,10 @@ EOF
       printf '   timed out after %ss (killed)
 ' "$lim"
       wrc=1
+    fi
+    # never-stall § 16.4: a red that the base already has is not this wave's — a timed-out run never compared
+    if [ "$wrc" -ne 0 ] && [ -z "$late" ] && [ "$(cfg wave_baseline on)" != off ]; then
+      ! _wc_baseline "$date" "$c" "$out" "$wrc" "$lim" || wrc=0
     fi
     if [ "$wrc" -eq 0 ]; then
       k=$((k+1))

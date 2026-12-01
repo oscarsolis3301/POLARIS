@@ -1,0 +1,106 @@
+== a. main is already red — the same failure on the wave is not the wave's: green, sealed
+seal rc=0
+   wave check: bash t/pt.sh
+   wave check: it failed — running it once on main (<sha>) to compare (wave_baseline: on)
+   wave check: 1 failure(s) already on main — not this wave's
+✅ wave check — 1 command(s) green (rows: 0, whole test:)
+✅ sprint 1 sealed
+wave: merged · wave runs: 1 · base runs: 1
+cached results: 1 · scratch left: 0
+== b. a card adds a NEW failure — red, and only the new one is listed
+seal rc=1
+   wave check: bash t/pt.sh
+   wave check: it failed — running it once on main (<sha>) to compare (wave_baseline: on)
+⛔ wave check red — integrate/<date> stays open: bash t/pt.sh
+     rootdir: <fix>/repo
+     FAILED tests/test_a.py::test_it - assert 'bad' == 'good'
+     FAILED tests/test_old.py::test_it - assert 'bad' == 'good'
+     == short test summary, rc 1 ==
+     new on this wave — 1 of 2 failure(s) not on main:
+       tests/test_a.py::test_it
+   cards: T-2
+   fix: file a fix card for them (it lands on this wave), then: bash ops/polaris seal
+on: main · wave: open · base runs: 2
+cached results: 2 · scratch left: 0
+== c. the fix card lands on the same wave — the base result is cached, not run again
+seal rc=0
+   wave check: bash t/pt.sh
+   wave check: comparing with main's failures (cached at <sha>)
+   wave check: 1 failure(s) already on main — not this wave's
+✅ wave check — 1 command(s) green (rows: 0, whole test:)
+✅ sprint 1 re-sealed
+wave: merged · base runs: 2
+== d. wave_baseline: off — the old failure makes the wave red, the base never runs
+seal rc=1
+   wave check: bash t/pt.sh
+⛔ wave check red — integrate/<date> stays open: bash t/pt.sh
+     rootdir: <fix>/repo
+     FAILED tests/test_old.py::test_it - assert 'bad' == 'good'
+     == short test summary, rc 1 ==
+   cards: T-4
+   fix: file a fix card for them (it lands on this wave), then: bash ops/polaris seal
+wave: open · base runs: 2
+closed by hand: merged
+== e. the command errors differently on the wave (exit 2 vs 1) — red, not compared
+seal rc=1
+   wave check: bash t/pt.sh
+   wave check: it failed — running it once on main (<sha>) to compare (wave_baseline: on)
+⛔ wave check red — integrate/<date> stays open: bash t/pt.sh
+     rootdir: <fix>/repo
+     ERROR tests/test_c.py
+     FAILED tests/test_old.py::test_it - assert 'bad' == 'good'
+     == short test summary, rc 2 ==
+     baseline: not compared — it exits 2 on the wave and 1 on main
+   cards: T-5
+   fix: file a fix card for them (it lands on this wave), then: bash ops/polaris seal
+wave: open · base runs: 3
+seal rc=0
+   wave check: bash t/pt.sh
+   wave check: comparing with main's failures (cached at <sha>)
+   wave check: 1 failure(s) already on main — not this wave's
+✅ wave check — 1 command(s) green (rows: 0, whole test:)
+✅ sprint 1 re-sealed
+wave: merged · base runs: 3
+== f. no scratch worktree can be made — red with the why, never green by default
+seal rc=1
+   wave check: bash t/pt.sh
+   wave check: it failed — running it once on main (<sha>) to compare (wave_baseline: on)
+⛔ wave check red — integrate/<date> stays open: bash t/pt.sh
+     rootdir: <fix>/repo
+     FAILED tests/test_old.py::test_it - assert 'bad' == 'good'
+     == short test summary, rc 1 ==
+     baseline: not compared — no scratch worktree (cannot create .polaris/baseline)
+   cards: T-7
+   fix: file a fix card for them (it lands on this wave), then: bash ops/polaris seal
+wave: open · base runs: 3
+seal rc=0
+   wave check: bash t/pt.sh
+   wave check: it failed — running it once on main (<sha>) to compare (wave_baseline: on)
+   wave check: 1 failure(s) already on main — not this wave's
+✅ wave check — 1 command(s) green (rows: 0, whole test:)
+✅ sprint 1 re-sealed
+wave: merged · base runs: 4
+cached results: 1 · scratch left: 0
+== g. golden-shaped output — compared by golden name, not by its lines
+seal rc=0
+   wave check: bash t/gold.sh
+   wave check: it failed — running it once on main (<sha>) to compare (wave_baseline: on)
+   wave check: 1 failure(s) already on main — not this wave's
+✅ wave check — 1 command(s) green (rows: 0, whole test:)
+✅ sprint 1 re-sealed
+wave: merged · base runs: 5
+seal rc=1
+   wave check: bash t/gold.sh
+   wave check: it failed — running it once on main (<sha>) to compare (wave_baseline: on)
+⛔ wave check red — integrate/<date> stays open: bash t/gold.sh
+     ⛔ e — output differs:
+     -good
+     +bad (in <fix>/repo)
+     ⛔ old — output differs:
+     -good
+     +bad (in <fix>/repo)
+     new on this wave — 1 of 2 failure(s) not on main:
+       e
+   cards: T-9
+   fix: file a fix card for them (it lands on this wave), then: bash ops/polaris seal
+wave: open
