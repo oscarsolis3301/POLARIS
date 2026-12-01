@@ -1839,3 +1839,5 @@
 {"ts":1796109571,"ev":"promote","id":"T-364","who":"oscar@Dino","note":"deps done: T-355, T-360","pts":10}
 {"ts":1796109618,"ev":"claim","id":"T-364","who":"oscar@Dino","note":"","pts":10}
 {"ts":1796110776,"ev":"note","id":"T-364","who":"oscar@Dino","note":""}
+{"ts":1796110998,"ev":"handoff","id":"T-364","who":"oscar@Dino","note":""}
+{"ts":1796110999,"ev":"all-review","id":"T-364","who":"oscar@Dino","note":"last lane landed — board is all review"}
