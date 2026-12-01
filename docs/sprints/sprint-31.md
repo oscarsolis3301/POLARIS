@@ -724,7 +724,7 @@ kit updates the machine store with no owner step; "needs you" only when --setup 
 hooks; the run-it-yourself rule; finish can run as a background job. Measured claims only.
 
 ## T-394 — A cached MAJOR kit is stored but never staged as next unless auto_major is on - no major applies itself by surprise
-points 1 · risk normal · landed 7a70380f (2026-12-01) · claimed 2026-12-01
+points 1 · risk normal · landed 7a70380f (2026-12-01) · claimed 2026-12-01 → done 2026-12-01
 files touched: kit/ops/bootstrap.py, ops/tests/no-self-grant.cmd, ops/tests/no-self-grant.expected
 
 ### Why
@@ -735,3 +735,18 @@ when the cached kit is a MAJOR and auto_major is not `on`, store it (kit/<ver> w
 `next`; print today's major line (`update --major` picks it up). auto_major on is unchanged. Pin in
 no-self-grant: the MAJOR + auto_major off case shows no `next` file afterwards. Other lines unchanged.
 - no-self-grant's 'polaris awake install: 1 needs-you line' read 0 once in the first check run, then green on rerun - looks flaky, unrelated to this change
+
+## T-401 — Two file patterns clash only when they can name the same path - new-task.* and tune-report.* no longer hold each other
+points 1 · risk normal · landed fe6c68fc (2026-12-01) · claimed 2026-12-01
+files touched: kit/ops/lib/drift.sh, ops/tests/pat-overlap.cmd, ops/tests/pat-overlap.expected
+
+### Why
+`pat_overlap` (drift.sh ~:22-27) treats two globs whose DIRECTORY prefixes match as clashing, so every pair of
+`ops/tests/<name>.*` test globs (added automatically by `new` from SURFACES rows) holds two unrelated cards
+apart: on 2026-12-01 T-364 vs T-372 and T-396/T-400 vs T-395 were serialized for nothing (refiling did not
+help). A path matched by both globs must start with BOTH literal prefixes (text up to the first `*`; `*` may
+cross `/`), so they can overlap only when one literal prefix is a prefix of the other. Compare the full literal
+prefixes, not their directories. Keep every existing true positive (src/api/* vs src/*/handler.js still
+overlaps: literal prefixes `src/api/` and `src/` nest). New golden pat-overlap: new-task.* vs tune-report.*
+→ no; src/api/* vs src/*/handler.js → yes; a/b* vs a/bc* → yes; identical → yes; exact vs glob unchanged.
+If `drift-pure` is not an existing golden, drop it from verify and say so.
