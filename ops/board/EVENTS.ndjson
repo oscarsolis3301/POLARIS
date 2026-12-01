@@ -1928,3 +1928,4 @@
 {"ts":1796151540,"ev":"note","id":"T-394","who":"oscar@Dino","note":""}
 {"ts":1796151610,"ev":"handoff","id":"T-394","who":"oscar@Dino","note":""}
 {"ts":1796151611,"ev":"all-review","id":"T-394","who":"oscar@Dino","note":"last lane landed — board is all review"}
+{"ts":1796151648,"ev":"done","id":"T-394","who":"oscar@Dino","note":"","pts":1}
