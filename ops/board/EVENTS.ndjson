@@ -1854,3 +1854,5 @@
 {"ts":1796111778,"ev":"amend","id":"T-382","who":"oscar@Dino","note":"verify[1]"}
 {"ts":1796111818,"ev":"handoff","id":"T-382","who":"oscar@Dino","note":""}
 {"ts":1796112142,"ev":"note","id":"T-359","who":"oscar@Dino","note":""}
+{"ts":1796112272,"ev":"handoff","id":"T-359","who":"oscar@Dino","note":""}
+{"ts":1796112273,"ev":"all-review","id":"T-359","who":"oscar@Dino","note":"last lane landed — board is all review"}
