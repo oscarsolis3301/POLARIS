@@ -1723,3 +1723,5 @@
 {"ts":1796083987,"ev":"new","id":"T-372","who":"oscar@Dino","note":"backlog","pts":3}
 {"ts":1796084063,"ev":"amend","id":"T-371","who":"oscar@Dino","note":"deps -T-355"}
 {"ts":1796084102,"ev":"amend","id":"T-370","who":"oscar@Dino","note":"deps -T-368"}
+{"ts":1796084145,"ev":"promote","id":"T-371","who":"oscar@Dino","note":"deps done: none","pts":2}
+{"ts":1796084156,"ev":"promote","id":"T-370","who":"oscar@Dino","note":"deps done: none","pts":5}
