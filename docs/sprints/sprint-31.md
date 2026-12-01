@@ -59,6 +59,33 @@ command inside must be judged. Exact words and formats: `ops/contracts/never-sta
 - [ ] progress.sh ≤ 300 lines, bg.sh ≤ 300 lines (one call line in bg.sh for long.tsv)
 - [ ] api-kit is NOT in this card's verify: T-357 (W2 owner) writes the cmd_beat and cmd_watch rows (never-stall § 4.4)
 
+## T-357 — "Major updates can apply themselves on this machine - a new auto_major setting lets the machine kit move to a new major at the next quiet moment, and says so at session start"
+points 3 · risk normal · landed b407ab48 (2026-11-30) · claimed 2026-11-30
+files touched: kit/ops/KEYS.tsv, kit/ops/lib/core.sh, kit/ops/lib/store.sh, ops/tests/api-kit.expected, ops/tests/cfg-layers.expected, ops/tests/store-update.cmd, ops/tests/store-update.expected
+
+### Why
+Kits up to 7.0 never move to a new MAJOR by themselves: the session start prints one line and waits for
+`bash ops/polaris update --major`. That is why a project on this machine sat on 6.19 while the fixes it
+needed shipped in 7.0. The owner wants majors to apply automatically here.
+
+This card adds one machine setting, `auto_major` (default `off`). When it is `on`, the machine update
+applies a major exactly as `update --major` would — still only once every joined project is quiet (a
+busy one holds it in `kit/next`) — and the session-start line says what moved. It is a NEW key on
+purpose: kits up to 7.0 treat any `auto_update` value other than `on` as off, so reusing that key would
+freeze them. Vendored (per-project) installs never read it and keep asking. Spec:
+`ops/contracts/never-stall.md` § 5.
+
+This card is also the W2 owner of `ops/tests/api-kit.expected`: write your `auto_major` key row AND
+T-356's `cmd_beat` / `cmd_watch` rows (pinned names, § 4.4). Your api-kit verify line checks those two
+rows are present and diffs with them excluded, because your worktree cannot index T-356's code; the
+strict diff runs at the wave gate.
+
+### Acceptance
+- [ ] store-update (new): off → today's MAJOR line, no flip · on + quiet → flip + `✅ POLARIS kit <old> → <new> (major · auto_major: on) — <n> project(s) moved` · on + busy → kit/next staged, no flip · vendored fixture with auto_major: on → unchanged vendored notice
+- [ ] machine-update, store-launcher, no-self-grant, session-context byte-identical
+- [ ] KEYS row `auto_major 7.1.0 off <cost> (no ask) machine`; core.sh machine allowlist gains it; keys-drift green
+- [ ] api-kit gains exactly three rows: auto_major (key), cmd_beat and cmd_watch (fn, progress.sh)
+
 ## T-360 — "No session ends with an unwatched background command - the stop hook blocks once and names the watch remedy, and the arm-the-pulse hint defaults to every 10 minutes"
 points 3 · risk high · landed 8d358fd2 (2026-11-30) · claimed 2026-11-30 → done 2026-11-30
 files touched: kit/ops/hooks/handover-hook.sh, ops/tests/handover-stop.cmd, ops/tests/handover-stop.expected, ops/tests/stop-away.expected
@@ -174,7 +201,7 @@ green. Every existing golden's verdict unchanged. Private `_check_*` helpers onl
 - assumed: floor 300 s / cap 1800 s (conductor 2026-11-30): this machine's CLI start is ~15 s and hook-dispatch alone is 910 s; T-370 lowers it
 
 ## T-369 — polaris reap stops only what POLARIS started - jobs, goldens and lanes by their markers, never by name
-points 3 · risk normal · landed 7c6049f0 (2026-11-30) · claimed 2026-11-30
+points 3 · risk normal · landed 7c6049f0 (2026-11-30) · claimed 2026-11-30 → done 2026-11-30
 files touched: kit/ops/lib/bgwatch.sh, kit/ops/polaris, ops/tests/bg-budget.cmd, ops/tests/bg-budget.expected, ops/tests/reap.cmd, ops/tests/reap.expected
 
 ### Why
@@ -230,6 +257,20 @@ expected line byte-identical; prove it green 3 times in a row in the background.
 - amend: deps -T-355 — fix card for the open wave's red check; it lands on the same wave (wave cut: it owns awake-hook.* which the wave changed)
 - awake-hook drill: daemon/beat touched to 2030 (ah_spawn's now-beat<TICK*3 test can't go stale under load); EXIT trap stops any daemon via its own stop seam, never a kill by name or by daemon/pid (holds the hook's $$). check --only awake-hook,bg-idle green, then awake-hook green 3x in a row (bg t371-x3). No kit seam needed; .expected unchanged.
 
+## T-372 — Stopping a process tree never hits an unrelated program after Windows reuses a process number
+points 3 · risk normal · landed 4e9d1492 (2026-11-30) · claimed 2026-11-30
+files touched: kit/ops/lib/bgwatch.sh, ops/tests/bg-budget.cmd, ops/tests/bg-budget.expected, ops/tests/pid-reuse.cmd, ops/tests/pid-reuse.expected
+
+### Why
+2026-11-30 (T-368's builder): `_bgwatch_kill` on Git Bash maps a pid to its Windows pid and runs `taskkill
+//PID <w> //T //F`; Windows reuses process numbers quickly, so a stale pid (a job, a golden, a timer that
+already exited) could name an UNRELATED program's tree. Before any kill, prove identity: record the process's
+start time (Git Bash: /proc/<pid>/stat field 22, or the Windows creation time via the existing PowerShell deep
+check) when the job/golden starts, and kill only if it still matches; on mismatch, skip and log `not ours any
+more`. Same rule on POSIX (`ps -o lstart=`). Golden `pid-reuse`: a recorded pid whose process exited and whose
+number is now held by a decoy with a different start time is NOT killed; a live match is.
+- bgwatch.sh ~385 lines — 7.2: split reaper into kit/ops/lib/reaper.sh (bgwatch_reap, _bgwatch_same, _bgwatch_reaper) + loader + api-kit row
+
 ## T-373 — bg-budget never trips the leak check - its jobs' watchdogs are gone before the drill ends, on any machine
 points 2 · risk normal · landed ee4de0d2 (2026-11-30) · claimed 2026-11-30 → done 2026-11-30
 files touched: ops/tests/bg-budget.cmd
@@ -255,7 +296,7 @@ kit/ops/lib/bgwatch.sh. Prove bg-budget green 3 times in a row through the runne
 - also: section d backdates start 91 s (was 100) — a reap slower than 5 s after the backdate read the live watchdog as overdue (seen once: 'reap with a live watchdog: 1'); now 14 s slack, output identical. Proof: bg-budget green 4x through the runner + check-runner green
 
 ## T-375 — Parallel by default - a card starts as soon as what it needs has landed, and independent cards build side by side
-points 8 · risk normal · landed c3f1fbac (2026-11-30) · claimed 2026-11-30
+points 8 · risk normal · landed c3f1fbac (2026-11-30) · claimed 2026-11-30 → done 2026-11-30
 files touched: kit/ops/KEYS.tsv, kit/ops/PROTOCOL.md, kit/ops/lib/admin.sh, kit/ops/lib/core.sh, kit/ops/lib/drift.sh, kit/ops/lib/handover.sh, kit/ops/lib/route.sh, ops/tests/api-kit.expected, ops/tests/cfg-layers.expected, ops/tests/heal-design.expected, ops/tests/heal-model-line.cmd, ops/tests/heal-model-line.expected, ops/tests/parallel-gate.cmd, ops/tests/parallel-gate.expected, ops/tests/request-scope.cmd, ops/tests/request-scope.expected, ops/tests/triage-lane.cmd, ops/tests/triage-pace.cmd, ops/tests/triage-pace.expected
 
 ### Why
@@ -284,6 +325,39 @@ line why, in your first minutes. Existing goldens other than the ones owned stay
 - grant: ops/tests/heal-model-line.cmd — § 13.1 pace key / heal text move this golden (builder NEEDS PATH)
 - grant: ops/tests/heal-model-line.expected — § 13.1 pace key / heal text move this golden (builder NEEDS PATH)
 - for T-365: CONDUCTOR.md should say triage 'full' under pace: fast means one builder per independent ready card at once, and a card may start once its dependencies landed on the open wave (no wait for the seal)
+
+## T-376 — A seal is visible, bounded and its own job - a handoff returns right after landing and no seal hides or hangs
+points 5 · risk normal · landed fb04ce3b (2026-11-30) · claimed 2026-11-30
+files touched: kit/ops/lib/builder.sh, kit/ops/lib/integrate.sh, ops/tests/away-yes.cmd, ops/tests/land-race.cmd, ops/tests/pr-one-link.cmd, ops/tests/seal-bounded.cmd, ops/tests/seal-bounded.expected, ops/tests/self-land-finish.cmd, ops/tests/self-land-finish.expected, ops/tests/wave-check.expected
+
+### Why
+ops/contracts/never-stall.md § 13.2. On 2026-11-30 three handoffs (ship-T-355, ship-T-367, ship-T-371b)
+sat silent for 74, 74 and 180 min: under `landing: self` a handoff seals inside itself (builder.sh
+~:465-526, "seal on demand" ~:510-521), and `_seal_wave_check` runs each command as
+`( cd "$PRIMARY" && bash -c "$c" ) >"$out"` (integrate.sh ~:1338) — output hidden in a temp file, no time
+limit, the lease re-stamped only after the command ends. Make it: (1) visible — each wave-check command's
+output streams into the seal's output under a `   wave check: <cmd>` header; (2) bounded — a deadline of
+3x measured (last-suite-seconds for the whole test:, else 1800 s), floor 300, cap 3600,
+POLARIS_SEAL_LIMIT overrides; past it the tree is stopped with `_bgwatch_kill` (bgwatch.sh, already
+sourced), red `timed out after <s>s`; the lease re-stamped at least every 60 s meanwhile — reuse the
+pattern of check.sh's `_check_run`/`_check_timer` (output to a FILE, wait on a timer, never on a pipe a
+leaked process can hold); (3) separate — a handoff never seals inline: when a seal is due it starts
+`bg run seal-<date> -- polaris seal`, prints the collect line and returns 0 right after the land;
+(4) the whole test: at a seal only when last-suite-seconds < 600, else the § 13.2 note.
+New golden seal-bounded: a hanging wave-check command (fixture `test:` that sleeps) is stopped at a 2 s
+POLARIS_SEAL_LIMIT with its partial output in the log; a self-landing handoff that makes a seal due returns
+right after "landed" with a seal-<date> job started. Add NO new top-level function names visible to the
+lib-census / api-kit goldens (another card owns them); if unavoidable, return NEEDS PATH.
+- grant: ops/tests/away-yes.cmd — § 13.2 separate seal moves seal+done out of handoff; this golden pins the inline seal output (builder NEEDS PATH)
+- grant: ops/tests/away-yes.expected — § 13.2 separate seal moves seal+done out of handoff; this golden pins the inline seal output (builder NEEDS PATH)
+- grant: ops/tests/land-race.cmd — § 13.2 separate seal moves seal+done out of handoff; this golden pins the inline seal output (builder NEEDS PATH)
+- grant: ops/tests/land-race.expected — § 13.2 separate seal moves seal+done out of handoff; this golden pins the inline seal output (builder NEEDS PATH)
+- grant: ops/tests/wrap-own-folder.cmd — § 13.2 separate seal moves seal+done out of handoff; this golden pins the inline seal output (builder NEEDS PATH)
+- grant: ops/tests/wrap-own-folder.expected — § 13.2 separate seal moves seal+done out of handoff; this golden pins the inline seal output (builder NEEDS PATH)
+- grant: ops/tests/pr-one-link.cmd — § 13.2 separate seal moves seal+done out of handoff; this golden pins the inline seal output (builder NEEDS PATH)
+- grant: ops/tests/pr-one-link.expected — § 13.2 separate seal moves seal+done out of handoff; this golden pins the inline seal output (builder NEEDS PATH)
+- assumed: no last-suite-seconds on record = the whole test: still runs at a seal (bounded at 1800 s); wrap collects the seal job in the open (FUNCNAME cmd_wrap) so its next/finish read the sealed board (default-safe)
+- seal job sets POLARIS_SEAL_TAIL=1 so its seal defers brain/verdict refresh to the tail's last done, as the in-lease seal did (self-land-finish pins one layout verdict run)
 
 ## T-377 — perm-tools and install-update print their middle dots as UTF-8 whatever Python's default encoding
 points 1 · risk normal · landed f60884b7 (2026-11-30) · claimed 2026-11-30 → done 2026-11-30
@@ -318,7 +392,7 @@ background job, and record it with `note`.
 - proof: bg-idle, bg-lifecycle, bg-budget green 3x in a row through the runner (POLARIS_CHECK_JOBS=3, job proof2-T-378); check-runner green with d-slow (sleep 3 left behind → green). An earlier job's round 1 had bg-idle red on one extra 'no sign of work' warn line (watchdog timing under load, not a leak) — no 'left N process(es)' in any round
 
 ## T-379 — bg-idle's warn-and-kill drill reads the same on a loaded machine - no extra "no sign of work" line
-points 2 · risk normal · landed 7f914faa (2026-11-30) · claimed 2026-11-30
+points 2 · risk normal · landed 7f914faa (2026-11-30) · claimed 2026-11-30 → done 2026-11-30
 files touched: ops/tests/bg-idle.cmd, ops/tests/bg-idle.expected
 
 ### Why
@@ -335,3 +409,15 @@ job, and record it with `note`.
 - bg-idle § a prints each distinct watchdog line once (awk first-seen): the warn count varies with load (a deep check seeing native CPU opens a new idle stretch; hung lines quote the log tail); retry stays pinned by attempt: 2 and '2 attempts'
 - second flake found: plain kill of a watchdog (f, h) orphaned its poll 'sleep 5', which the T-378 leak check counted under load; lose_watchdog now kills the watchdog's own children too (job tree untouched)
 - proof: POLARIS_CHECK_JOBS=6 check --only bg-idle, 5 rounds in one bg job (bgidle5c-T379): 5/5 green, 4m
+
+## T-381 — On Windows the golden runner runs 4 goldens at a time by default, not 12 - measured fastest
+points 1 · risk normal · landed ab587a35 (2026-11-30) · claimed 2026-11-30
+files touched: kit/ops/lib/check.sh, ops/tests/check-parallel.cmd, ops/tests/check-parallel.expected
+
+### Why
+2026-11-30, measured on this 16-core Windows PC (Git Bash): `_check_jobs` (check.sh ~:603-616) defaults to the
+core count capped at 12. One golden (bg-budget) took 65 s alone, ~206 s at 6 at once and ~633 s at 12; a
+30-golden sample took 712 s at --jobs 4 vs 769 s at 6 (T-370 notes); a full suite at 12 jobs hit the
+per-golden limit on 70 of 133 goldens. On msys/cygwin (`$OSTYPE` msys*|cygwin*) default to 4; elsewhere keep
+today's rule; `--jobs` and POLARIS_CHECK_JOBS still win. Pin it in check-parallel (fake OSTYPE both ways) without
+moving any other line.
