@@ -14,7 +14,7 @@
 # run's mktemp -d, so the real ~/.claude can never be read or written. A ready-made .polaris/brain/
 # keeps heal from building a knowledge base this golden does not own, a ready ops/DESIGN.md keeps it
 # from installing the design bar (heal finds the template through kit_file since 6.22.0), and the
-# marker in every fixture keeps it from appending a section. ONE fixture repo, fifteen heals (~1.2 s of CLI startup each).
+# marker in every fixture keeps it from appending a section. ONE fixture repo, eighteen heals (~1.2 s of CLI startup each).
 KIT="$(pwd)/kit/ops/polaris"
 FIX="$(mktemp -d)"
 trap 'rm -rf "$FIX"' EXIT
@@ -42,13 +42,19 @@ H1='- **Long, mechanical, no judgement in it?** Hand it to the human with 🚩 a
 H2='  one command per line, never `&&` (PowerShell has no chain operators), no placeholders.'
 N1='- **Long, mechanical, no judgement in it?** Run it yourself, detached: one command per line in a file, then'
 N2='  `bash ops/polaris bg run <name> --steps <file>` and collect once. 🚩 only what needs a person, only while they are here.'
+# never-stall § 13.1, the contexts line: P1 the first heal wrote, P2 every heal since; both become PN,
+# which names two costs. CTX is the fixture's contexts line — PN in every case but 12-14.
+P1='- **Prefer ONE context over three.** Twenty-five subagents in a day is a failure, not diligence.'
+P2='- **Prefer ONE context over three**, and the smallest check that proves the change.'
+PN='- **Two costs: your time and tokens.** Independent cards build in parallel by default (`pace: fast`); thrift targets waste — re-reading, a whole suite for a small diff, a strong model running plain commands, idle waiting.'
+CTX="$PN"
 # doc <eol> <model line> [<hand-off line 1> <line 2>] — the owner's prose, then the section an older
 # kit appended around <model line> and the hand-off pair (default: the NEW pair), every line ended by <eol>.
 doc() {
   local e="$1" l
   for l in '# Fixture project' '' 'Our own words — heal never rewrites a byte of them.' '' \
            '<!-- POLARIS:EFFICIENCY -->' '## Token efficiency — the first property' '' \
-           '- **Prefer ONE context over three.** Twenty-five subagents in a day is a failure, not diligence.' \
+           "$CTX" \
            "$2" "${3-$N1}" "${4-$N2}" '- **Ask early** rather than burning tokens guessing.' '' \
            'Added by `polaris heal`. Edit freely — it is appended once and never rewritten.'; do
     printf '%s%s' "$l" "$e"
@@ -127,6 +133,18 @@ H; W; C 'as its owner left it'
 echo '== 11. the first line alone, last in the file with no line end: kept as found =='
 { doc $'\n' "$NEW"; printf '%s' "$H1"; } > "$R/CLAUDE.md"; cp "$R/CLAUDE.md" "$FIX/want"; old
 H; W; C 'as found'
+
+echo '== 12. the contexts line P1 (the first heal): rewritten to PN, one note =='
+CTX="$P1"; doc $'\n' "$NEW" > "$R/CLAUDE.md"; CTX="$PN"; doc $'\n' "$NEW" > "$FIX/want"; old
+H; W; C 'the old file with only that line changed'
+
+echo '== 13. the contexts line P2 (every heal since), CRLF: rewritten, CRLF kept =='
+CTX="$P2"; doc $'\r\n' "$NEW" > "$R/CLAUDE.md"; CTX="$PN"; doc $'\r\n' "$NEW" > "$FIX/want"; old
+H; W; C 'the CRLF file with only that line changed'
+
+echo '== 14. a contexts line its owner has edited is theirs: left exactly as found =='
+CTX="$P2 We like it."; doc $'\n' "$NEW" > "$R/CLAUDE.md"; cp "$R/CLAUDE.md" "$FIX/want"; CTX="$PN"; old
+H; W; C 'as its owner left it'
 
 echo '== nothing left behind =='
 printf '  temp files beside CLAUDE.md: %s\n' "$(ls -a "$R" | grep -c 'heal-tmp')"

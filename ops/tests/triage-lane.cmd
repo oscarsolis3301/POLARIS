@@ -77,6 +77,9 @@ printf '%s\n' "$DR" | grep -c 'READY GATE: T-1'
 # auditable rather than felt — the grep below pins the numbers, not just the word.
 # RULES cleared first: the `ask` scope above would gate T-2 (unapproved) and hide the budget path.
 printf '# none\n' > "$FIX/repo/ops/RULES.tsv"
+# never-stall § 13.1: `pace: fast` (the default) sends independent tasks to parallel lanes; these
+# cases pin the solo budget itself, so they run under `pace: thrifty` — today's rule (golden triage-pace).
+printf 'pace: thrifty\n' >> "$FIX/repo/ops/CONVENTIONS.md"
 printf -- '---\nid: T-2\ntitle: second fixture task\ntype: feature\npoints: 1\nwsjf: 4\nrisk: normal\nowner: null\nbranch: null\nstatus: ready\ncontract: ops/contracts/fix.md\nfiles_owned:\n  - src/b.txt\nverify: []\n---\n' > "$FIX/repo/ops/board/ready/T-2.md"
 OUT="$(cd "$FIX/repo" && bash "$KIT" triage 2>&1)"
 printf '%s\n' "$OUT" | sed -n 1p

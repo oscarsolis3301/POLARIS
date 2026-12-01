@@ -300,11 +300,13 @@ a guide when the ladder gets there. `pack` prints a builder's guides; the root m
 ## TOKEN DISCIPLINE — this is how we stay cheap and fast
 The lookup ladder lives in § SAVE HOPS.
 
-> **THE MISSION, and it outranks thoroughness.** Every token is the owner's money and the supply is
-> fixed. Finish the task, prove it, spend as little as possible. Prefer ONE context over three —
-> twenty-five subagents in a day is a failure, not diligence. Run the smallest check that proves the
-> change; never the full suite for a small diff. Ask early rather than burning tokens guessing.
-> **The measure of a good run is the result divided by what it cost.**
+> **THE MISSION, and it outranks thoroughness.** A run spends two things of the owner's: their time
+> and their tokens, and the token supply is fixed. Finish the task, prove it, waste neither.
+> Independent cards build in parallel by default (`pace: fast`; `thrifty` keeps small work in one
+> context) — parallel lanes are not waste. Waste is re-reading what `pack` already gave you, a whole
+> suite for a small diff, a strong model running plain commands, and idle waiting. Run the smallest
+> check that proves the change. Ask early rather than burning tokens guessing.
+> **The measure of a good run is the result divided by what it cost — in hours and in tokens.**
 >
 > This is not an aspiration. On 2026-09-15 a single day's work took a weekly model limit to 87% and
 > the main limit to 53%, on one project, in one chat — because routing sent a dozen agents to the

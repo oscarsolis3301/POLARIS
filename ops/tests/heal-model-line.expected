@@ -70,6 +70,20 @@ healed: CLAUDE.md — the long-command lines now say run it yourself, detached (
   heal rc: 0
   file: not written
   bytes: as found
+== 12. the contexts line P1 (the first heal): rewritten to PN, one note ==
+  heal rc: 0
+healed: CLAUDE.md — the contexts line now names two costs, time and tokens (your prose untouched)
+  file: written
+  bytes: the old file with only that line changed
+== 13. the contexts line P2 (every heal since), CRLF: rewritten, CRLF kept ==
+  heal rc: 0
+healed: CLAUDE.md — the contexts line now names two costs, time and tokens (your prose untouched)
+  file: written
+  bytes: the CRLF file with only that line changed
+== 14. a contexts line its owner has edited is theirs: left exactly as found ==
+  heal rc: 0
+  file: not written
+  bytes: as its owner left it
 == nothing left behind ==
   temp files beside CLAUDE.md: 0
   files under the fake home: 0

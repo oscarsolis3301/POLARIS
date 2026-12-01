@@ -3,13 +3,6 @@ wait rc=4
 ⛔ stuck hung — no sign of work for 2s (flat: log cpu kids files beat), 2 attempts · log: <reg>/stuck/log · park it: bash ops/polaris defer -m "stuck hung" -- cat <fix>/fifo
 bg: no sign of work for 1s (flat: log cpu kids files beat) — killed at 2s unless it moves
 bg: hung — idle 2s · flat: log cpu kids files beat · last lines:
-bg: no sign of work for 1s (flat: log cpu kids files beat) — killed at 2s unless it moves
-bg: no sign of work for 1s (flat: log cpu kids files beat) — killed at 2s unless it moves
-bg: hung — idle 2s · flat: log cpu kids files beat · last lines:
-bg: no sign of work for 1s (flat: log cpu kids files beat) — killed at 2s unless it moves
-bg: hung — idle 2s · flat: log cpu kids files beat · last lines:
-bg: no sign of work for 1s (flat: log cpu kids files beat) — killed at 2s unless it moves
-bg: no sign of work for 1s (flat: log cpu kids files beat) — killed at 2s unless it moves
 attempt: 2
 overrun: 2 idle log cpu kids files beat
 == b. busy and silent: CPU rising, never warned ==

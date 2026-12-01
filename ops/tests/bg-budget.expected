@@ -34,3 +34,5 @@ reaped: rp
 wait rc=4
 overrun: 90 1
 grandchildren alive: 0
+== e. polaris reap: every job here has a verdict and no runner left behind ==
+reap --dry-run, jobs: 0

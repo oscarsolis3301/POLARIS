@@ -296,3 +296,63 @@ _bgwatch_same() { # _bgwatch_same <path> <path> — the same folder? `\` already
   [ "$m" -eq 1 ] || shopt -u nocasematch
   return "$k"
 }
+
+_bgwatch_reaper() { # _bgwatch_reaper [--dry-run] — `polaris reap` (never-stall § 12.3): stops ONLY what
+  # POLARIS started and marked, each whole tree through _bgwatch_kill, never by name, never this shell or
+  # a caller of it: (1) a job of THIS repo (its dir's pid/wpid) — runner alive with no rc and its
+  # watchdog gone, or either still alive a minute past the rc (a --serve job never); (2) a golden — its
+  # POLARIS_GOLDEN_TAG=<name>-<epoch>-<n> older than any check deadline (1 h); (3) a dead lane — started
+  # in (PWD) this repo's .polaris/wt/<ID> while card <ID> is not active. Only the top of each marked tree
+  # is named. One `reaped: <why> (pid <p>)` line each, appended to .polaris/bg/reaped.tsv as
+  # <epoch>\t<pid>\t<why>; --dry-run says `would reap:` and stops nothing. Nothing → silent, rc 0.
+  local dry="" now me d n p w x e s v t id h="" sp="" L="" T="$POLARIS_TAB" N=$'\n' B='\' o="$PRIMARY/.polaris/bg"
+  [ "${1:-}" = --dry-run ] && dry=1
+  now="$(date +%s)"; _BGW_PS="$(ps -ef 2>/dev/null)"; export _BGW_PS
+  me=" $(awk -v r="$$" 'BEGIN { n = split(ENVIRON["_BGW_PS"], a, "\n"); for (i = 2; i <= n; i++) { split(a[i], f, " "); pp[f[2]] = f[3] }
+    while (r != "" && !(r in s)) { s[r] = 1; printf "%s ", r; r = pp[r] } }')"
+  for d in "$o"/*/; do
+    [ -e "$d" ] || break
+    d="${d%/}"; n="${d##*/}"; [ -f "$d/serve" ] && continue
+    e=""; read -r e 2>/dev/null < "$d/end" || true; e="${e%$'\r'}"; case "$e" in ''|*[!0-9]*) e="$now";; esac
+    w=""; read -r w 2>/dev/null < "$d/wpid" || true; w="${w%$'\r'}"
+    for x in pid wpid; do
+      p=""; read -r p 2>/dev/null < "$d/$x" || true; p="${p%$'\r'}"
+      bg_alive "$p" || continue
+      if [ -f "$d/rc" ]; then [ $(( now - e )) -gt 60 ] && L="$L$p${T}job $n: its $x still runs $(bg_age $(( now - e ))) after the job ended$N"
+      elif [ "$x" = pid ] && ! bg_alive "$w"; then L="$L$p${T}job $n: running with no watchdog and no verdict$N"; fi
+    done
+  done
+  sp="$PRIMARY$N/${PRIMARY:0:1}${PRIMARY:2}$N${PRIMARY:1:1}:${PRIMARY:2}"
+  command -v cygpath >/dev/null 2>&1 && sp="$sp$N$(cygpath -u "$PRIMARY" 2>/dev/null)"
+  if [ -d /proc/self ]; then
+    for d in /proc/[0-9]*; do
+      p="${d#/proc/}"
+      while IFS= read -r -d '' v; do case "$v" in POLARIS_GOLDEN_TAG=*|PWD=*) h="$h$p$T$v$N";; esac; done 2>/dev/null < "$d/environ" || true
+    done
+  else h="$(ps eww -A -o pid= -o command= 2>/dev/null | awk '{ for (i = 2; i <= NF; i++) if ($i ~ /^(POLARIS_GOLDEN_TAG|PWD)=/) print $1 "\t" $i }')"; fi
+  while IFS="$T" read -r p v; do
+    case "$v" in
+      POLARIS_GOLDEN_TAG=*) t="${v#*=}"; x="${t%-*}"; x="${x##*-}"
+        case "$x" in ''|*[!0-9]*) ;; *) [ $(( now - x )) -gt 3600 ] && L="$L$p${T}golden ${t%%-[0-9]*} left behind $(bg_age $(( now - x ))) ago$N";; esac;;
+      PWD=*) x="${v#PWD=}"; x="${x//"$B"//}/"; shopt -s nocasematch
+        while IFS= read -r s; do case "$x" in "$s/.polaris/wt/"?*) id="${x:$(( ${#s} + 13 ))}"; id="${id%%/*}"
+          task_file "$id" active >/dev/null || L="$L$p${T}lane $id: its card is not active$N"; break;; esac; done <<< "$sp"
+        shopt -u nocasematch;;
+    esac
+  done <<< "$h"
+  [ -n "$L" ] || return 0
+  mkdir -p "$o"
+  printf '%s' "$L" | awk -F "$T" -v me="$me" 'BEGIN { n = split(ENVIRON["_BGW_PS"], a, "\n"); for (i = 2; i <= n; i++) { split(a[i], f, " "); pp[f[2]] = f[3] } }
+    !($1 in w) && index(me, " " $1 " ") == 0 { w[$1] = $2; o[++k] = $1 }
+    END { for (i = 1; i <= k; i++) { p = o[i]; q = pp[p]; up = 0; split("", v)
+      while (q != "" && !(q in v)) { v[q] = 1; if (q in w) up = 1; q = pp[q] }
+      if (!up) print p "\t" w[p] } }' > "$o/.reap.$$"
+  while IFS="$T" read -r p x; do
+    if [ -n "$dry" ]; then printf 'would reap: %s (pid %s)\n' "$x" "$p"; continue; fi
+    _bgwatch_kill "$p"
+    printf '%s\t%s\t%s\n' "$now" "$p" "$x" >> "$o/reaped.tsv"
+    printf 'reaped: %s (pid %s)\n' "$x" "$p"
+  done < "$o/.reap.$$"
+  rm -f "$o/.reap.$$"; unset _BGW_PS
+  return 0
+}

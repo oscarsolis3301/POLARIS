@@ -1,0 +1,12 @@
+== a. three independent tasks, pace unset (fast) ==
+full
+   pace: fast — 3 independent tasks build side by side
+== b. pace: thrifty ==
+solo
+   3 tasks · 3 pts ≤ 6 — one context (~7,300 tokens cold start) beats a full wave's 6 contexts (~43800 tokens); work them one at a time: claim → build → land --express → next
+== c. pace: fast, T-3 depends_on T-2 ==
+solo
+   3 tasks · 3 pts ≤ 6 — one context (~7,300 tokens cold start) beats a full wave's 6 contexts (~43800 tokens); work them one at a time: claim → build → land --express → next
+== d. one task named ==
+solo
+   T-1: 1 point(s), risk normal, express on

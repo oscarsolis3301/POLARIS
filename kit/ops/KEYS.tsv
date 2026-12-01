@@ -98,3 +98,4 @@ owners	7.0.0	<names or omit>	no account counts as yours, so auto_setup: auto onl
 idle_warn_minutes	7.1.0	5	a background job with no sign of work (no output, CPU, new processes, file changes or beats) for 5 minutes is warned in its log; it is killed at idle_minutes		machine
 idle_minutes	7.1.0	10	a background job with no sign of work for 10 minutes is killed, run once more (bg_retries), then parked as hung (bg wait exit 4); a busy job is never idle-killed		machine
 job_cap_minutes	7.1.0	60	a background job budget is at most 60 minutes (bg run --budget is never capped); a job busy the whole way that still hits it is not retried		machine
+pace	7.1.0	fast	independent ready tasks (disjoint files, no depends_on between them) build side by side in parallel lanes; thrifty keeps small work in one context, as before 7.1.0		machine
