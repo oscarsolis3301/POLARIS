@@ -1964,3 +1964,5 @@
 {"ts":1796168041,"ev":"amend","id":"T-396","who":"oscar@Dino","note":"deps -T-395"}
 {"ts":1796168045,"ev":"amend","id":"T-400","who":"oscar@Dino","note":"deps -T-395"}
 {"ts":1796168049,"ev":"amend","id":"T-400","who":"oscar@Dino","note":"deps -T-396"}
+{"ts":1796168056,"ev":"promote","id":"T-396","who":"oscar@Dino","note":"deps done: none","pts":5}
+{"ts":1796168059,"ev":"promote","id":"T-400","who":"oscar@Dino","note":"deps done: none","pts":3}
