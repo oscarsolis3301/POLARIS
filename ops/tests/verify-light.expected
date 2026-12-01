@@ -1,0 +1,57 @@
+== a. a light list runs at once, no waiting ==
+rc=0
+verify: light checks only — run at once, no heavy slot
+all 5 verify commands green
+waited past 30 s: no
+== b. an unknown line still waits ==
+rc=0
+heavy: waiting for other@host (qa, <m>m, proj) — one heavy job at a time on this machine
+heavy: waited 0m for other@host — running without the slot
+all 2 verify commands green
+slot: holder untouched
+== c. the test_fast: command waits ==
+rc=0
+heavy: waiting for other@host (qa, <m>m, proj) — one heavy job at a time on this machine
+heavy: waited 0m for other@host — running without the slot
+all 2 verify commands green
+slot: holder untouched
+== d. check --only: recorded 120 s waits, recorded 5 s does not ==
+rc=0
+heavy: waiting for other@host (qa, <m>m, proj) — one heavy job at a time on this machine
+heavy: waited 0m for other@host — running without the slot
+all 1 verify commands green
+slot: holder untouched
+rc=0
+verify: light checks only — run at once, no heavy slot
+all 1 verify commands green
+slot: holder untouched
+== e. check --only of 4 unrecorded goldens waits; a glob waits ==
+rc=0
+heavy: waiting for other@host (qa, <m>m, proj) — one heavy job at a time on this machine
+heavy: waited 0m for other@host — running without the slot
+all 1 verify commands green
+slot: holder untouched
+rc=0
+heavy: waiting for other@host (qa, <m>m, proj) — one heavy job at a time on this machine
+heavy: waited 0m for other@host — running without the slot
+all 1 verify commands green
+slot: holder untouched
+== f. a long.tsv record over 60 s waits; $( ) and a background & wait ==
+rc=0
+heavy: waiting for other@host (qa, <m>m, proj) — one heavy job at a time on this machine
+heavy: waited 0m for other@host — running without the slot
+all 1 verify commands green
+slot: holder untouched
+rc=0
+heavy: waiting for other@host (qa, <m>m, proj) — one heavy job at a time on this machine
+heavy: waited 0m for other@host — running without the slot
+all 1 verify commands green
+slot: holder untouched
+rc=0
+heavy: waiting for other@host (qa, <m>m, proj) — one heavy job at a time on this machine
+heavy: waited 0m for other@host — running without the slot
+all 1 verify commands green
+slot: holder untouched
+== g. heavy_slots: 0 — a heavy line runs at once, no slot folder ==
+rc=0
+slot folder made: no
