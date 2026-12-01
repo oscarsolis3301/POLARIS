@@ -1884,3 +1884,4 @@
 {"ts":1796144240,"ev":"all-review","id":"T-385","who":"oscar@Dino","note":"last lane landed — board is all review"}
 {"ts":1796144264,"ev":"new","id":"T-387","who":"oscar@Dino","note":"backlog","pts":3}
 {"ts":1796144274,"ev":"done","id":"T-386","who":"oscar@Dino","note":"","pts":5}
+{"ts":1796144278,"ev":"done","id":"T-385","who":"oscar@Dino","note":"","pts":5}
