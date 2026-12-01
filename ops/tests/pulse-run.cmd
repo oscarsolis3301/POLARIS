@@ -87,3 +87,8 @@ bash "$KIT" defer -m "why" 2>&1; echo "rc $?"
 echo "deferred.tsv exists: $([ -f "$RUN/deferred.tsv" ] && echo yes || echo no)"
 bash "$KIT" defer -m "the dashboard needs a sign-in" -- gh auth login --web 2>&1; echo "rc $?"
 awk -F'\t' '{ print "row: <epoch> | " $2 " | " $3 " | fields " NF }' "$RUN/deferred.tsv"
+
+echo '== not armed, a card in active/: the pulse acts (never-stall § 7.1) — ok, and where to look =='
+mk active T-P5 normal src/a.txt
+P
+rm -f ops/board/active/T-P5.md

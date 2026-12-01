@@ -78,3 +78,8 @@ deferred.tsv exists: no
 deferred: gh auth login --web — finish lists it
 rc 0
 row: <epoch> | the dashboard needs a sign-in | gh auth login --web | fields 3
+== not armed, a card in active/: the pulse acts (never-stall § 7.1) — ok, and where to look ==
+pulse
+ok
+   not armed — lanes are out: bash ops/polaris pulse --brief shows each one
+rc 0

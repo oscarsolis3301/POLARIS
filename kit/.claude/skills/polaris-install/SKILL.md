@@ -231,6 +231,13 @@ initiative, never as part of an update, and never for a project they did not nam
 bash ops/polaris migrate
 ```
 
+A project on a 6.x kit has no `migrate` in its own `ops/polaris` — run the machine kit's CLI instead,
+`<ver>` read from `$HOME/.claude/polaris/kit/current`:
+
+```bash
+bash "$HOME/.claude/polaris/kit/<ver>/ops/polaris" migrate
+```
+
 Run it from the vendored project's main checkout. It becomes ONE commit — `chore(polaris): migrate
 to the machine kit (<version>)`: the kit's code leaves the project, the launcher takes its place, the
 project's state (board, `CONVENTIONS.md`, `RULES.tsv`, contracts, tests) stays, and POLARIS's own

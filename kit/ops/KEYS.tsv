@@ -88,7 +88,7 @@ wave_check	6.19.0	60	the seal runs the tests mapped to what a wave changed every
 bg_retries	6.20.0	1	a background job killed past its budget is run once more before it ends timed out (bg wait exit 4); 0 never retries		machine
 stall_minutes	6.20.0	20	an armed away run with no sign of work for 20 minutes is marked stalled, and the notify: hook fires once		machine
 away_gate	6.20.0	on	an armed away run that stops with work left is sent back to its next step (three tries, then it is marked stalled); off lets it stop		machine
-pulse_minutes	6.20.0	30	an away run arms a pulse every 30 minutes, so a session that stopped anyway is woken to carry on		machine
+pulse_minutes	6.20.0	10	a run with lanes out arms a progress pulse every 10 minutes; the conductor relays pulse --brief		machine
 reentry	6.20.0	session	only this same session re-enters an away run; desktop lets a POLARIS re-entry: prompt carry the approved plan into a new desktop session		machine
 reentry_hours	6.20.0	12	an approved away run stays armed for 12 hours; after that the pulse and the away hooks treat it as over		machine
 reentry_max	6.20.0	3	a stopped away run is re-entered at most 3 times, then it parks for you		machine

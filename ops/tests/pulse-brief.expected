@@ -1,0 +1,121 @@
+== one lane, just claimed: ok, beat none, no job ==
+pulse --brief @2000000000
+ok
+last outcome 1h ago (T-D1 done) · landed 1 of 2 · fix · 2m
+T-B1 · 2m of ~1h · beat none · no job
+rc 0 · lines 3
+== a beat, then its job: moved · ⚠ quiet · silent (cpu) ==
+pulse --brief @2000000000
+ok
+last outcome 1h ago (T-D1 done) · landed 1 of 2 · fix · 2m
+T-B1 · 2m of ~1h · beat "wiring the parser into the lexer" 1m ago · job ship-T-B1 5m moved 30s ago
+rc 0 · lines 3
+pulse --brief @2000000400
+ok
+last outcome 1h ago (T-D1 done) · landed 1 of 2 · fix · 8m
+T-B1 · 8m of ~1h · beat "wiring the parser into the lexer" 7m ago · job ship-T-B1 11m ⚠ quiet 7m
+rc 0 · lines 3
+pulse --brief @2000000400
+ok
+last outcome 1h ago (T-D1 done) · landed 1 of 2 · fix · 8m
+T-B1 · 8m of ~1h · beat "wiring the parser into the lexer" 7m ago · job ship-T-B1 11m silent (cpu)
+rc 0 · lines 3
+== a finished seal job is the last outcome; a worktree beat counts as a sign ==
+pulse --brief @2000001100
+ok
+last outcome 28m ago (wave sealed) · landed 1 of 2 · fix · 20m
+T-B1 · 20m of ~1h · beat "wiring the parser into the lexer" 19m ago · job ship-T-B1 23m moved 18m ago
+rc 0 · lines 3
+== the ladder: stalled → nudge; a beat resets rung 1; stalled again → nudge, release, release --to blocked ==
+pulse @2000000000
+act nudge T-L1
+   stalled 20m — no beat, no job progress past idle_minutes (rung 1 of 3)
+rc 0
+stall file T-L1: 1
+pulse @2000000060
+ok
+   not armed — lanes are out: bash ops/polaris pulse --brief shows each one
+rc 0
+stall file T-L1: 0
+pulse @2000000700
+act nudge T-L1
+   stalled 10m — no beat, no job progress past idle_minutes (rung 1 of 3)
+rc 0
+stall file T-L1: 1
+pulse @2000000800
+act release T-L1
+   stalled 12m — no beat, no job progress past idle_minutes (rung 2 of 3)
+rc 0
+stall file T-L1: 2
+pulse @2000000800
+ok
+   not armed — lanes are out: bash ops/polaris pulse --brief shows each one
+rc 0
+stall file T-L1: 2
+pulse --brief @2000001500
+act release T-L1 --to blocked
+last outcome 35m ago (wave sealed) · landed 1 of 2 · fix · 45m
+T-L1 · 45m of ~1h · beat "restarted" 11m ago · no job
+rc 0 · lines 3
+stall file T-L1: 3
+== two stalled cards: the first by ID moves; the card reaches done/: its stall file goes ==
+pulse @2000001500
+act nudge T-L0
+   stalled 45m — no beat, no job progress past idle_minutes (rung 1 of 3)
+rc 0
+stall file T-L0: 1
+stall file T-L1: 3
+pulse @2000001500
+ok
+   not armed — the pulse only acts on an approved away run
+rc 0
+stall file T-L1: 3
+== overdue and stop: a lane against its points history (median 20m), a seal job against check-times ==
+pulse @2000000000
+ok
+   not armed — lanes are out: bash ops/polaris pulse --brief shows each one
+rc 0
+pulse @2000001300
+act overdue T-O1
+   T-O1 at 40m of ~20m expected — find the cause, then restart or park it
+rc 0
+pulse @2000002500
+act stop T-O1
+   T-O1 at 1h — past 3x its expected 20m (60m with no history): stop it, fix the cause
+rc 0
+pulse --brief @2000000000
+act overdue seal-w2
+last outcome 10m ago (wave sealed) · landed 5 of 6 · fix · 1m
+T-S1 · 1m of ~20m · beat "busy" 10s ago · no job
+seal-w2 · 10m of ~5m
+rc 0 · lines 4
+pulse --brief @2000000250
+act stop seal-w2
+last outcome 14m ago (wave sealed) · landed 5 of 6 · fix · 5m
+T-S1 · 5m of ~20m · beat "busy" 4m ago · no job
+seal-w2 · 15m of ~5m
+rc 0 · lines 4
+== no history: 30 min expected, stop at 60 min ==
+pulse @2000000000
+ok
+   not armed — lanes are out: bash ops/polaris pulse --brief shows each one
+rc 0
+pulse @2000000001
+act stop T-N1
+   T-N1 at 1h — past 3x its expected 30m (60m with no history): stop it, fix the cause
+rc 0
+== eleven lanes: at most 12 lines, +2 more ==
+pulse --brief @2000000000
+ok
+last outcome 10m ago (wave sealed) · landed 5 of 16 · fix · 1m
+T-M01 · 1m of ~1h · beat none · no job
+T-M02 · 1m of ~1h · beat none · no job
+T-M03 · 1m of ~1h · beat none · no job
+T-M04 · 1m of ~1h · beat none · no job
+T-M05 · 1m of ~1h · beat none · no job
+T-M06 · 1m of ~1h · beat none · no job
+T-M07 · 1m of ~1h · beat none · no job
+T-M08 · 1m of ~1h · beat none · no job
+T-M09 · 1m of ~1h · beat none · no job
++2 more
+rc 0 · lines 12

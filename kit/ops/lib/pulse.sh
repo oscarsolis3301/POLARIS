@@ -1,8 +1,6 @@
-# POLARIS lib/pulse.sh — the away run's three small verbs (ops/contracts/walk-away.md § 2.2-2.3):
-# `pulse` (what a timer-woken session runs: reap, then ONE word on line 1), `preflight <slug>` (the
-# mechanical "needs you before I start" checks) and `defer` (park a command for the close). Plus
-# _run_armed, the kit-wide "is an approved away run armed?" read (§ 1). Read-only except `defer`
-# (one line in .polaris/run/deferred.tsv) and `pulse --reenter` (line 3 of the armed file).
+# POLARIS lib/pulse.sh — `pulse` (walk-away § 2.2; never-stall § 7, § 12.1: reap, then ONE word on line 1;
+# --brief the progress lines), `preflight <slug>` (the needs-you checks), `defer` (park a command for the
+# close), and _run_armed. Writes only deferred.tsv, the armed file's line 3 (--reenter), run/stall/<ID>.
 
 _run_armed() { # _run_armed — rc 0 when some <primary>/.polaris/run/*.armed has a line-1 epoch within
   # reentry_hours (default 12) of now, printing the NEWEST such file's path; rc 1 otherwise. Never
@@ -23,38 +21,150 @@ _run_armed() { # _run_armed — rc 0 when some <primary>/.polaris/run/*.armed ha
   printf '%s\n' "$newest"
 }
 
-cmd_pulse() { # pulse [--reenter] — reap first (bgwatch_reap: only budgets kill), then line 1 is ONE of
-  # ok · act <next line 1> · done · parked, lines 2+ three-space notes, rc 0 always. parked = this
-  # session's <sid>.parked (any *.parked without a sid) or the stalled marker; done = armed and next
-  # says finish with nothing under it, or no armed file left and this session's finish went green.
-  case "${1:-}" in
-    '') ;;
-    --reenter) _pulse_reenter; return $?;;
-    *) die "usage: polaris pulse [--reenter]";;
-  esac
-  local run="$PRIMARY/.polaris/run" sid="${CLAUDE_CODE_SESSION_ID:-}" rp="" a="" out="" l1 pk="" f
+cmd_pulse() { # pulse [--reenter|--brief] — reap first (only budgets kill); line 1: ok · act <…> · done · parked,
+  # lines 2+ notes, rc 0 always. Armed OR a card in active/ (never-stall § 7.1): parked, done, the stall ladder,
+  # act overdue|stop <step> (§ 12.1), then today's rules. --brief: line 1, then § 7.2's progress lines.
+  local br=""
+  case "${1:-}" in '') ;; --brief) br=1;; --reenter) _pulse_reenter; return $?;;
+    *) die "usage: polaris pulse [--reenter|--brief]";; esac
+  local run="$PRIMARY/.polaris/run" sid="${CLAUDE_CODE_SESSION_ID:-}" rp="" a="" out="" l1 pk="" f act="" sc="" now
   rp="$(bgwatch_reap 2>/dev/null)" || true
   if [ -n "$sid" ]; then [ -f "$run/$sid.parked" ] && pk="parked: $sid.parked"
   else for f in "$run"/*.parked; do [ -f "$f" ] && { pk="parked: ${f##*/}"; break; }; done; fi
   [ -z "$pk" ] && [ -f "$run/stalled" ] && pk="stalled: $(cut -f2- "$run/stalled" 2>/dev/null | tr -d '\r' | head -1)"
+  for f in "$BOARD"/active/*.md; do [ -f "$f" ] && { act=1; break; }; done
+  a="$(_run_armed)" || a=""
+  now="${POLARIS_PULSE_NOW:-}"; case "$now" in ''|*[!0-9]*) now="";; esac   # the test seam: a faked clock
+  [ -z "$act$a$br" ] || { [ -n "$now" ] || now="$(date +%s)"; sc="$(_pulse_scan)"; }
+  if [ -n "$br" ]; then out="$(_pulse_say)"; printf '%s\n' "${out%%$'\n'*}"; _pulse_brief; return 0; fi
+  _pulse_say
+  [ -z "$rp" ] || printf '%s\n' "$rp" | sed 's/^/   /'
+  return 0
+}
+
+_pulse_say() { # _pulse_say — cmd_pulse's verdict line and notes (its locals: pk a act sc run sid now).
   if [ -n "$pk" ]; then
     printf 'parked\n'; note "$pk"; note "what waits on you: bash ops/polaris finish"
-  elif a="$(_run_armed)"; then
+  elif [ -n "$a" ]; then
     out="$(cmd_next 2>/dev/null)" || true
     l1="${out%%$'\n'*}"
+    [ "$l1" = finish ] && [ "$out" = "$l1" ] && { printf 'done\n'; note "the run is over — run bash ops/polaris finish, then delete the pulse"; return 0; }
+    _pulse_ladder && return 0
     case "$l1" in
       ''|wait|wait\ *|stop|stop\ *) printf 'ok\n'; note "next: ${l1:-nothing}"; _pulse_quiet;;
-      finish) if [ "$out" = "$l1" ]; then printf 'done\n'; note "the run is over — run bash ops/polaris finish, then delete the pulse"
-              else printf 'act finish\n'; fi;;
+      finish) printf 'act finish\n';;
       *) printf 'act %s\n' "$l1";;
     esac
+  elif [ -n "$act" ]; then
+    _pulse_ladder && return 0
+    printf 'ok\n'; note "not armed — lanes are out: bash ops/polaris pulse --brief shows each one"
   elif [ -n "$sid" ] && [ -f "$PRIMARY/.polaris/handover/$sid/finished" ]; then
     printf 'done\n'; note "the run finished — delete the pulse"
   else
     printf 'ok\n'; note "not armed — the pulse only acts on an approved away run"
   fi
-  [ -z "$rp" ] || printf '%s\n' "$rp" | sed 's/^/   /'
-  return 0
+}
+
+_pulse_scan() { # _pulse_scan — ONE stat + ONE awk (EVENTS, job dirs, active cards): \037 lines W <id> <rung> ·
+  # V <verb> <note> · O <age> <what> · R <plan> <age> · B <brief line>. Stalled (§ 7.3): every sign older than
+  # idle_minutes. Expected (§ 12.1): claim → done median for the points, check-times sum, else 30 min.
+  local f id jobs="" ae="" slug="" im ev="$EVENTS" st=""
+  local -a ps=()
+  for f in "$BOARD"/active/*.md; do
+    [ -f "$f" ] || continue; ps[${#ps[@]}]="$f"; id="${f##*/}"; id="${id%.md}"
+    [ -f "$GCD/worktrees/$id/polaris-beat" ] && ps[${#ps[@]}]="$GCD/worktrees/$id/polaris-beat"
+  done
+  for f in "$PRIMARY"/.polaris/bg/*/; do f="${f%/}"; f="${f##*/}"; case "$f" in '*'|*.prev) ;; *) jobs="$jobs $f";; esac; done
+  [ -n "$a" ] && { { read -r ae; IFS= read -r slug; } 2>/dev/null < "$a" || true; ae="${ae%$'\r'}"; slug="${slug%$'\r'}"; }
+  im="$(cfg idle_minutes 10)"; case "$im" in ''|*[!0-9]*) im=10;; esac
+  [ -f "$ev" ] || ev=/dev/null
+  [ ${#ps[@]} -eq 0 ] || st="$(stat -c '%Y %n' "${ps[@]}" 2>/dev/null || stat -f '%m %N' "${ps[@]}" 2>/dev/null)" || true
+  printf '%s\n' "$st" | awk -v now="$now" -v idle=$(( im * 60 )) -v jobs="$jobs" -v bg="$PRIMARY/.polaris/bg" -v ae="$ae" \
+    -v rn="$PRIMARY/.polaris/run" -v ct="$PRIMARY/.polaris/check-times" -v slug="$slug" '
+    function rd(f,   l, r) { r = ""; if ((getline l < f) > 0) r = l; close(f); sub(/\r$/, "", r); return r }
+    function ag(s) { s = int(s); if (s < 0) s = 0; return s >= 3600 ? int(s / 3600) "h" : (s >= 60 ? int(s / 60) "m" : s "s") }
+    function mx(x, y) { return (y + 0 > x + 0) ? y + 0 : x + 0 }
+    function step(id, el, e, hi) { if (o ~ /^stop/) return
+      if ((hi && el >= 3 * e) || (!hi && el >= 3600)) { o = "stop " id; on = id " at " ag(el) " — past 3x its expected " ag(e) " (60m with no history): stop it, fix the cause" }
+      else if (o == "" && el >= 2 * e) { o = "overdue " id; on = id " at " ag(el) " of ~" ag(e) " expected — find the cause, then restart or park it" } }
+    FILENAME != "-" { ts = ""; ev = ""; id = ""; pt = ""
+      if (match($0, /"ts":[0-9]+/)) ts = substr($0, RSTART + 5, RLENGTH - 5) + 0; if (match($0, /"ev":"[^"]*"/)) ev = substr($0, RSTART + 6, RLENGTH - 7)
+      if (match($0, /"id":"[^"]*"/)) id = substr($0, RSTART + 6, RLENGTH - 7); if (match($0, /"pts":[0-9]+/)) pt = substr($0, RSTART + 6, RLENGTH - 6)
+      if (ts == "" || id == "") next
+      if (ev == "claim") { cl[id] = cl[id] " " ts; if (ts > lc[id]) lc[id] = ts }
+      else if (ev == "done" && ts >= dn[id]) { dn[id] = ts; dp[id] = pt; if (ts >= od) { od = ts; ow = id " done" } }
+      next }
+    $0 != "" { p = substr($0, index($0, " ") + 1); q = p
+      if (p ~ /\/polaris-beat$/) { sub(/\/polaris-beat$/, "", q); sub(/.*\//, "", q); wb[q] = $1 + 0 }
+      else { sub(/.*\//, "", q); sub(/\.md$/, "", q); n++; ids[n] = q; cf[q] = p; cm[q] = $1 + 0 } }
+    END {
+      for (id in dn) { c = -1; k = split(cl[id], a, " "); for (i = 1; i <= k; i++) if (a[i] + 0 <= dn[id] && a[i] + 0 > c) c = a[i] + 0
+        if (c >= 0 && dp[id] != "") { h = dp[id]; nh[h]++; hv[h, nh[h]] = dn[id] - c } }
+      cs = 0; while ((getline l < ct) > 0) { split(l, a, " "); cs += a[2] + 0 } close(ct)
+      k = split(jobs, jl, " "); nj = 0
+      for (i = 1; i <= k; i++) { j = jl[i]; d = bg "/" j; rc = rd(d "/rc"); en = rd(d "/end") + 0
+        if (rc != "") { if (rc == "0" && j ~ /^(seal|finish|release)/ && en >= od) { od = en; ow = (j ~ /^seal/ ? "wave sealed" : j " finished") } continue }
+        cw = rd(d "/cwd"); js = rd(d "/start") + 0; split(rd(d "/prog"), x, "\t"); pe = x[1] + 0; si = rd(d "/silent") + 0; wa = rd(d "/warn")
+        ln = ""; if (match(cw, /\/\.polaris\/wt\/[^\/]+/)) ln = substr(cw, RSTART + 13, RLENGTH - 13)
+        if (ln != "") { sg[ln] = mx(mx(mx(sg[ln], js), pe), si)
+          if (js >= jt[ln]) { jt[ln] = js; lt = (pe > 0 ? pe : js)
+            jd[ln] = "job " j " " ag(now - js) " " (si > 0 ? "silent (cpu)" : (wa != "" ? "⚠ quiet " ag(now - lt) : "moved " ag(now - lt) " ago")) } }
+        if (j ~ /^(ship|seal|qa|finish|check)/) { e = (j ~ /^(seal|qa|check)/ && cs > 0) ? cs : 0
+          sj[++nj] = j; se[nj] = now - js; sx[nj] = (e > 0 ? e : 1800); sh[nj] = (e > 0); sl[nj] = ln } }
+      ra = ae + 0; w = ""
+      for (i = 1; i <= n; i++) { id = ids[i]; pt = ""; pl = ""
+        while ((getline l < cf[id]) > 0) { if (l ~ /^points:/) { pt = l; sub(/^points:[ \t]*/, "", pt); sub(/[ \t\r].*$/, "", pt) }
+          if (l ~ /^plan:/ && pl == "") { pl = l; sub(/^plan:[ \t]*/, "", pl); sub(/[ \t\r#].*$/, "", pl) } } close(cf[id])
+        if (slug == "" && pl != "") slug = pl
+        en = (lc[id] > 0 ? lc[id] : cm[id]); if (ae == "" && (ra == 0 || en < ra)) ra = en
+        split(rd(rn "/beat/" id), b, "\t"); be = b[1] + 0; s = mx(mx(mx(en, wb[id]), be), sg[id])
+        e = 1800; hi = 0; if (pt != "" && nh[pt] > 0) { m = nh[pt]; for (u = 1; u <= m; u++) t[u] = hv[pt, u]
+          for (u = 2; u <= m; u++) { y = t[u]; v = u - 1; while (v > 0 && t[v] > y) { t[v + 1] = t[v]; v-- } t[v + 1] = y }
+          e = t[int((m - 1) / 2) + 1]; hi = 1; if (e < 60) e = 60 }
+        split(rd(rn "/stall/" id), x, "\t"); r = x[1] + 0
+        if (now - s >= idle && w == "") { if (r < 3) r++; printf "W\037%s\037%d\n", id, r
+          w = (r == 1 ? "nudge " id : (r == 2 ? "release " id : "release " id " --to blocked"))
+          wn = "stalled " ag(now - s) " — no beat, no job progress past idle_minutes (rung " r " of 3)" }
+        else if (now - s < idle && r == 1) printf "W\037%s\0370\n", id
+        step(id, now - en, e, hi)
+        printf "B\037%s · %s of ~%s · %s · %s\n", id, ag(now - en), ag(e), (be > 0 ? "beat \"" substr(b[2], 1, 60) "\" " ag(now - be) " ago" : "beat none"), (jd[id] != "" ? jd[id] : "no job") }
+      for (i = 1; i <= nj; i++) { step(sj[i], se[i], sx[i], sh[i]); if (!(sl[i] in cf)) printf "B\037%s · %s of ~%s\n", sj[i], ag(se[i]), ag(sx[i]) }
+      if (w != "") printf "V\037%s\037%s\n", w, wn; else if (o != "") printf "V\037%s\037%s\n", o, on
+      printf "O\037%s\037%s\n", (od > 0 ? ag(now - od) : ""), ow
+      printf "R\037%s\037%s\n", slug, (ra > 0 ? ag(now - ra) : "-")
+    }' "$ev" - 2>/dev/null || true
+}
+
+_pulse_ladder() { # _pulse_ladder — § 7.3, § 12.1: apply the scan's run/stall writes (rung 1 → 0 on a move, rung 2
+  # kept), drop a done/ card's stall file, print `act <verb>` + note (rc 0); rc 1 when nothing stalled or overdue.
+  local k x y v="" vn="" sd="$run/stall" f
+  for f in "$sd"/*; do [ -f "$f" ] && [ -f "$BOARD/done/${f##*/}.md" ] && rm -f "$f"; done
+  while IFS=$'\037' read -r k x y; do
+    case "$k" in W) mkdir -p "$sd" && printf '%s\t%s\n' "$y" "$now" > "$sd/$x";; V) v="$x"; vn="$y";; esac
+  done <<EOF
+$sc
+EOF
+  [ -n "$v" ] || return 1
+  printf 'act %s\n' "$v"; note "$vn"
+}
+
+_pulse_brief() { # _pulse_brief — never-stall § 7.2 + § 12.1 lines 2+: the last outcome, landed n of m (ONE grep
+  # over the board, retired/ not counted), plan, run age; then the B lines — past 10, nine and `+<k> more`.
+  local k x y o="last outcome none" pl="-" ra="-" n=0 m=0 i=0 f b=""
+  while IFS=$'\037' read -r k x y; do
+    case "$k" in O) [ -n "$x" ] && o="last outcome $x ago ($y)";; B) i=$(( i + 1 )); b="$b$x"$'\n';;
+      R) [ -n "$x" ] && pl="$x"; ra="${y:--}";; esac
+  done <<EOF
+$sc
+EOF
+  [ "$pl" = - ] || while IFS= read -r f; do
+    case "$f" in */retired/*|'') ;; */done/*) n=$(( n + 1 )); m=$(( m + 1 ));; *) m=$(( m + 1 ));; esac
+  done <<EOF
+$(grep -lE "^plan:[[:space:]]*$pl[[:space:]]*(#.*)?$" "$BOARD"/*/*.md 2>/dev/null)
+EOF
+  printf '%s · landed %s of %s · %s · %s\n' "$o" "$n" "$m" "$pl" "$ra"
+  if [ "$i" -le 10 ]; then printf '%s' "$b"
+  else printf '%s' "$b" | head -n 9; printf '+%s more\n' "$(( i - 9 ))"; fi
 }
 
 _pulse_quiet() { # _pulse_quiet — armed and nothing to do: one note when the board has been quiet past
@@ -88,8 +198,7 @@ _pulse_reenter() { # pulse --reenter — armed within reentry_hours and reentrie
   return 0
 }
 
-_pf_timed() { # _pf_timed <seconds> <cmd…> — run with a hard budget (no `timeout` on stock macOS): rc
-  # of the command, or 124 after killing its tree past the budget.
+_pf_timed() { # _pf_timed <seconds> <cmd…> — a hard budget (no macOS `timeout`): its rc, or 124 after a kill
   local s="$1" p i=0 r=0; shift
   ( "$@" ) </dev/null >/dev/null 2>&1 &
   p=$!
