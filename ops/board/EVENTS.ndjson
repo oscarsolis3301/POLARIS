@@ -1754,3 +1754,5 @@
 {"ts":1796105981,"ev":"done","id":"T-368","who":"oscar@Dino","note":"","pts":5}
 {"ts":1796105992,"ev":"done","id":"T-371","who":"oscar@Dino","note":"","pts":2}
 {"ts":1796106001,"ev":"done","id":"T-373","who":"oscar@Dino","note":"","pts":2}
+{"ts":1796106012,"ev":"promote","id":"T-377","who":"oscar@Dino","note":"deps done: none","pts":1}
+{"ts":1796106012,"ev":"promote","id":"T-370","who":"oscar@Dino","note":"deps done: T-371","pts":5}
