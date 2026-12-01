@@ -601,9 +601,13 @@ cmd_scaffold() { # check --scaffold [--cmd "<shell>"] — GENERATE goldens from 
 
 # ---- the goldens side by side (ops/contracts/minutes.md § 6) ------------------------------------
 # _check_jobs <flag value> — how many goldens run at once: the flag, else POLARIS_CHECK_JOBS, else the
-# machine's cores; capped at 12, floored at 1.
+# machine's cores, capped at 12 � but 4 on msys/cygwin, where more only slows each golden (T-381);
+# floored at 1.
 _check_jobs() {
   local j="${1:-${POLARIS_CHECK_JOBS:-}}"
+  if [ -z "$j" ]; then
+    case "${OSTYPE:-}" in msys*|cygwin*) j=4;; esac
+  fi
   if [ -z "$j" ]; then
     j="$(getconf _NPROCESSORS_ONLN 2>/dev/null)"
     [ -n "$j" ] || j="$(nproc 2>/dev/null)"
