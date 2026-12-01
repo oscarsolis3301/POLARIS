@@ -824,8 +824,8 @@ def _arm_store(archive, repo):
     """never-stall.md § 15.1 — the store step an arm runs on a machine set up once (kit/current there).
 
     _setup_store's put (zip verbatim, `.stored` last, the archive's SHA-256), then the flip through
-    `update`'s rules: a MAJOR flips only under auto_major: on; every joined project quiet → `current`,
-    else `next` is staged. An older zip is stored and `current` kept. Writes no settings file, no
+    `update`'s rules: a MAJOR is stored but never staged unless auto_major: on (`update --auto` flips
+    any `next`); every joined project quiet → `current`, else `next` is staged. An older zip is stored and `current` kept. Writes no settings file, no
     permission rule, no auto-mode key and no hook — so an agent may run it.
     """
     kit = os.path.join(_polaris_home(), "kit")
@@ -844,11 +844,11 @@ def _arm_store(archive, repo):
         out(f"✅ kit stored:            {dest} (current: {cur if new < old else ver})")
         return
     if old is not None and new[0] > old[0] and not _auto_major(repo):
-        why = (f"a MAJOR update (you have {cur}) — it will not apply itself; "
-               "when you want it: bash ops/polaris update --major")
-        _write_atomic(os.path.join(kit, "next"), f"{ver}\n".encode())
-    else:
-        why = _store_switch_sh(cur, ver)
+        # Stored, never staged: `update --auto` flips any `next`, so a staged MAJOR would apply itself.
+        print(f"⬆ POLARIS {ver} is a MAJOR update (you have {cur}) — it will not apply itself; "
+              "when you want it: bash ops/polaris update --major")
+        return
+    why = _store_switch_sh(cur, ver)
     if why:
         print(f"   kit staged: {ver} (next — {why})")
         return

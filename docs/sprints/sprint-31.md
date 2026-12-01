@@ -678,7 +678,7 @@ kit/ops/lib/selftest/*.sh for the same pattern (a check of done/ or a done event
 handoff) and fix each the same way. brain-once.expected stays byte-identical.
 
 ## T-391 — Caching a kit updates the machine store without the owner, and "needs you" prints only when --setup would change something
-points 5 · risk normal · landed 849d3e8b (2026-12-01) · claimed 2026-12-01
+points 5 · risk normal · landed 849d3e8b (2026-12-01) · claimed 2026-12-01 → done 2026-12-01
 files touched: kit/ops/bootstrap.py, ops/tests/no-self-grant.cmd, ops/tests/no-self-grant.expected
 
 ### Why
@@ -696,7 +696,7 @@ unchanged. If another golden moves, return NEEDS PATH naming every file, early.
 - staging a MAJOR as kit/next (§ 15.1) meets store.sh: `update --auto` flips any staged next once projects are quiet, auto_major or not — the major gate then rests on that path; flagged for the planner
 
 ## T-392 — Agents run it themselves - a command reaches the owner only after a quoted refusal
-points 2 · risk normal · landed bc749433 (2026-12-01) · claimed 2026-12-01
+points 2 · risk normal · landed bc749433 (2026-12-01) · claimed 2026-12-01 → done 2026-12-01
 files touched: kit/.claude/output-styles/polaris.md, kit/ops/PROTOCOL.md, kit/ops/roles/BUILDER.md, kit/ops/roles/CONDUCTOR.md, kit/ops/roles/SOLO.md
 
 ### Why
@@ -711,7 +711,7 @@ or one-time code, the autonomy dial). Keep pages within the doc-server budget; k
 8,000-byte limit — do not touch it.
 
 ## T-393 — Release 7.1.1 - version, changelog, and finish no longer counts its own job as unfinished
-points 2 · risk normal · landed 5b07e654 (2026-12-01) · claimed 2026-12-01
+points 2 · risk normal · landed 5b07e654 (2026-12-01) · claimed 2026-12-01 → done 2026-12-01
 files touched: CHANGELOG.md, kit/ops/VERSION, kit/ops/lib/qa.sh, ops/tests/finish-blocked.cmd, ops/tests/finish-blocked.expected
 
 ### Why
@@ -722,3 +722,16 @@ or that bg run names in an env var if one exists; pin it in finish-blocked (appe
 → `version: 7.1.1` (PATCH; every 7.x project takes it). (3) CHANGELOG `## 7.1.1 — 2026-12-01`: caching a
 kit updates the machine store with no owner step; "needs you" only when --setup would change rules or
 hooks; the run-it-yourself rule; finish can run as a background job. Measured claims only.
+
+## T-394 — A cached MAJOR kit is stored but never staged as next unless auto_major is on - no major applies itself by surprise
+points 1 · risk normal · landed 7a70380f (2026-12-01) · claimed 2026-12-01
+files touched: kit/ops/bootstrap.py, ops/tests/no-self-grant.cmd, ops/tests/no-self-grant.expected
+
+### Why
+T-391 (§ 15.1) stages a cached MAJOR as `kit/next` when auto_major is off. But store.sh's `update --auto`
+flips ANY staged `next` once projects are quiet (store.sh ~:219-227: am only changes the line), so a staged
+major would apply itself on the next auto update — the opposite of auto_major: off. Fix in bootstrap.py:
+when the cached kit is a MAJOR and auto_major is not `on`, store it (kit/<ver> with .stored) but do NOT write
+`next`; print today's major line (`update --major` picks it up). auto_major on is unchanged. Pin in
+no-self-grant: the MAJOR + auto_major off case shows no `next` file afterwards. Other lines unchanged.
+- no-self-grant's 'polaris awake install: 1 needs-you line' read 0 once in the first check run, then green on rerun - looks flaky, unrelated to this change
