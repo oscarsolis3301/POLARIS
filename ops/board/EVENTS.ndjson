@@ -1903,3 +1903,6 @@
 {"ts":1796147820,"ev":"handoff","id":"T-390","who":"oscar@Dino","note":""}
 {"ts":1796147821,"ev":"all-review","id":"T-390","who":"oscar@Dino","note":"last lane landed — board is all review"}
 {"ts":1796147854,"ev":"done","id":"T-390","who":"oscar@Dino","note":"","pts":2}
+{"ts":1796150781,"ev":"new","id":"T-391","who":"oscar@Dino","note":"ready","pts":5}
+{"ts":1796150781,"ev":"new","id":"T-392","who":"oscar@Dino","note":"ready","pts":2}
+{"ts":1796150781,"ev":"new","id":"T-393","who":"oscar@Dino","note":"ready","pts":2}
