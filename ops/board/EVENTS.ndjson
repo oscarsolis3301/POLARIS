@@ -1933,3 +1933,9 @@
 {"ts":1796153172,"ev":"step-run","id":"run-it-yourself","who":"oscar@Dino","note":"2 done"}
 {"ts":1796153199,"ev":"step-run","id":"run-it-yourself","who":"oscar@Dino","note":"3 done"}
 {"ts":1796153204,"ev":"step-run","id":"run-it-yourself","who":"oscar@Dino","note":"4 done"}
+{"ts":1796167497,"ev":"new","id":"T-395","who":"oscar@Dino","note":"ready","pts":5}
+{"ts":1796167497,"ev":"new","id":"T-396","who":"oscar@Dino","note":"backlog","pts":5}
+{"ts":1796167497,"ev":"new","id":"T-397","who":"oscar@Dino","note":"ready","pts":5}
+{"ts":1796167498,"ev":"new","id":"T-398","who":"oscar@Dino","note":"ready","pts":5}
+{"ts":1796167498,"ev":"new","id":"T-399","who":"oscar@Dino","note":"ready","pts":2}
+{"ts":1796167499,"ev":"new","id":"T-400","who":"oscar@Dino","note":"backlog","pts":3}
