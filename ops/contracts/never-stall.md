@@ -482,3 +482,35 @@ as a release step (§ 14.1) so the plan's one yes covers it. Release steps the a
 recorded steps, never "the close". Every plan shown to the owner carries a `## Release steps this run
 will take` section (each step, its kind and command). On a wait: record it (`step`, `defer --ask`), notify
 once, delete the check-in; never a private notes file; never re-ask.
+
+## 15. Agents run it themselves (owner plan, 2026-12-01 — 7.1.1)
+Why: after 7.1.0 shipped the conductor handed the owner three commands. Two were runnable by an agent
+(`prefs --set auto_major=on`; storing the new kit), one was not (`--setup`'s permission rules and hooks).
+Owner: "You are responsible the moment I approve a plan." A hand-off is downtime.
+
+### 15.1 The store updates without the owner (card U1 — bootstrap.py)
+`arm_machine` (run by `--claude-skill`, with or without `--no-permissions`, and under CLAUDECODE) also runs
+the store step when the machine was set up once (`$POLARIS_HOME/kit/current` exists): `_setup_store`
+semantics (zip verbatim, `.stored` last, SHA-256 of the archive recorded) and the flip goes through the same
+quiet-project rule as `update` (`_store_switch`'s rule: every joined project quiet → `current`, else the kit is
+staged as `next` and the line says so). A MAJOR flips only when `auto_major: on` (machine prefs or the run's
+CONVENTIONS), else it is staged as `next` with today's major line. It writes NO permission rule, auto-mode
+key or hook. Never set up → nothing stored, one line `store: not set up on this machine — skipped`.
+Output: `✅ kit stored: <dir> (current: <ver>)` or `   kit staged: <ver> (next — <why>)`.
+
+### 15.2 "Needs you" only when true (card U2 — bootstrap.py)
+Under CLAUDECODE (or --no-permissions) the installer compares, read-only, what `--setup` WOULD write to
+`~/.claude/settings.json` (permission rules via `merge_permissions`, hook registrations via `_setup_hooks`)
+against what is there. Nothing would change → no `⛔ needs you` line at all. Something would → ONE line:
+`   optional: python "<zip>" --setup in your own terminal — <n> rule(s)/hook(s) would change (<one-phrase
+summary, e.g. "narrows bash ops/polaris:* to POLARIS verbs">); nothing waits on it`. The `⛔` marker is kept
+ONLY when a hook the kit needs to run at all is missing (no dispatcher registered).
+
+### 15.3 The rule agents follow (card U3 — roles/PROTOCOL/output style)
+"Run it yourself. A command goes to the owner only after the kit or Claude Code refused it for you, and
+you quote that refusal." The close lists under "yours" only steps that were refused (quoted) or that need
+a person by nature (another machine, a sign-in, the autonomy dial), never a step the agent did not try.
+
+### 15.4 finish ignores its own job (card U4 — qa.sh)
+`finish`'s pending-jobs walk skips the job whose pid is an ancestor of the running finish (or whose name is
+`$POLARIS_BG_JOB` when bg run exports it), so `bg run <name> -- polaris finish` can finish.
