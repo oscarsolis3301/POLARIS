@@ -156,6 +156,19 @@ _tune_behind() { # _tune_behind — tune.md § 5: TUNE_WHY + TUNE_STEP, the firs
   fi
 }
 
+_tune_hops_median() { # → TUNE_HOPS: the median reads-before-first-edit when it is over 15, else empty
+  TUNE_HOPS=""
+  local f m
+  for f in "$PRIMARY"/.polaris/hops/*.tsv; do
+    [ -f "$f" ] || return 0
+    break
+  done
+  m="$("$SELF" hops --real 2>/dev/null | tr -d '\r' | sed -n 's/^median .* reads before first edit \([0-9.]*\)$/\1/p' || true)"
+  case "$m" in ''|*[!0-9.]*) return 0;; esac
+  if [ "${m%%.*}" -gt 15 ] || { [ "${m%%.*}" -eq 15 ] && [ "$m" != 15 ] && [ "$m" != 15.0 ]; }; then TUNE_HOPS="$m"; fi
+  return 0
+}
+
 cmd_tune() { # tune — tune.md § 1: one line per thing that slows this project, each with its fix line(s).
   # rc 0 = nothing (one line) · rc 1 = findings · rc 2 = usage (cache untouched). Read-only on the
   # board, the repo and config; its ONE write is .polaris/tune-due (§ 2), on every rc 0/1 run.
@@ -207,6 +220,16 @@ EOF
       _tk layout; due=0
       printf 'layout: %s\n   fix: the layout pass — run bash ops/polaris role TIDY\n' "${hm#layout pass due — }"
     fi
+  fi
+
+  # hops — the real hops the hook recorded (never-stall § 16.1): named when the median reads before
+  # a card's first edit, over the last 10 cards, is over 15. A report line only: it does not make the
+  # tune-up due (old cards would keep it due after the pass that fixed it). No records, no python run.
+  _tune_hops_median
+  if [ -n "$TUNE_HOPS" ] && [ "$(cfg hops on)" != off ]; then
+    _tk hops
+    printf 'hops: a median %s reads before a card'\''s first edit (over 15) — agents look around before they land\n' "$TUNE_HOPS"
+    printf '   fix: see where they went: bash ops/polaris hops --real — then the layout pass (bash ops/polaris role TIDY)\n'
   fi
 
   # lanes — autolaunch_max above the lane count that lands the most cards per hour here

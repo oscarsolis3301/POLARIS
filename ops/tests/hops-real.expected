@@ -1,0 +1,47 @@
+--- 1. a card's lookups and edits, from inside its worktree
+  E | Read | src/a.py
+  E | Grep | def \(main
+  E | Glob | src/**/*.py
+  E | Bash | grep -rn foo src
+  E | Bash | sed -n 1,40p src/a.py
+  E | Bash | git show HEAD:src/b.py
+  E | Edit | src/a.py
+  E | Write | src/new.py
+  E | MultiEdit | src/a.py
+  E | Read | src/c.py
+--- 2. never recorded: other Bash commands, sed without -n, PostToolUse, the primary, a non-task folder
+  T-1 still has 10 lines
+T-1.tsv 
+--- 3. from the primary's cwd: the path, or a leading cd into the worktree, names the card
+  E | Read | kit/x.sh
+  E | Bash | cat kit/y.sh
+  E | Grep | needle
+--- 4. hops --real for one card, an unknown one, a bad name
+T-1  opened 3 files · edited 2 · searches 3 · reads before first edit 3
+  rc=0
+T-1  opened 3 files · edited 2 · searches 3 · reads before first edit 3
+T-9  nothing recorded
+  rc=1
+⛔ usage: polaris hops --real [<ID>…]
+  rc=2
+--- 5. the coordinator's case: one Bash grep and one sed -n are 1 search and 1 opened file
+T-3  opened 1 files · edited 0 · searches 1 · reads before first edit 1
+  rc=0
+--- 6. no ID: the last 10 cards by their newest line, then the median
+C-3  opened 4 files · edited 1 · searches 0 · reads before first edit 4
+C-4  opened 5 files · edited 1 · searches 0 · reads before first edit 5
+C-5  opened 6 files · edited 1 · searches 0 · reads before first edit 6
+C-6  opened 7 files · edited 1 · searches 0 · reads before first edit 7
+C-7  opened 8 files · edited 1 · searches 0 · reads before first edit 8
+C-8  opened 9 files · edited 1 · searches 0 · reads before first edit 9
+C-9  opened 10 files · edited 1 · searches 0 · reads before first edit 10
+C-10  opened 11 files · edited 1 · searches 0 · reads before first edit 11
+C-11  opened 12 files · edited 1 · searches 0 · reads before first edit 12
+C-12  opened 13 files · edited 1 · searches 0 · reads before first edit 13
+median  opened 8.5 files · edited 1 · searches 0 · reads before first edit 8.5
+  rc=0
+--- 7. nothing recorded yet
+hops --real — nothing recorded yet (.polaris/hops/ is empty)
+  rc=0
+--- 8. from a real git worktree the records are the primary's
+T-5  opened 1 files · edited 0 · searches 1 · reads before first edit 1

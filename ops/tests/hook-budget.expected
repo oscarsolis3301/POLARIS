@@ -23,3 +23,14 @@ shim lines: 22 (≤ 30: yes)
 == the every-tool beat (never-stall § 6.2): a Read in a task worktree, PATH emptied ==
 worktree Read: none · beat moved: yes
 primary Read: none · beat moved: no
+== real hops (never-stall § 16.1): worktree lookups recorded, PATH emptied, verdict unchanged ==
+worktree Read                      none        empty PATH same: yes
+worktree Grep                      none        empty PATH same: yes
+worktree Bash sed -n               allow       empty PATH same: yes
+recorded: Read src/a.py
+recorded: Read src/a.py
+recorded: Grep foo
+recorded: Grep foo
+recorded: Bash sed -n 1,40p src/a.py
+recorded: Bash sed -n 1,40p src/a.py
+no hops folder, PATH emptied: none · folder not made (its one mkdir needs PATH)

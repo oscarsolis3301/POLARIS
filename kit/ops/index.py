@@ -2282,6 +2282,130 @@ def _hops_questions(root, s, moves):
     return 0 if qs else 1
 
 
+# ---------------------------------------------------------------- hops --real
+# never-stall § 16.1: the hook (hooks/dispatch.sh) appends `<epoch> TAB <tool> TAB <path or pattern>`
+# to <primary>/.polaris/hops/<ID>.tsv for every lookup and edit made in a task worktree; this reads
+# those files back. A Bash line holds the command: its first word says search or read, as the hook
+# chose it. Local files only — nothing here leaves the machine.
+_REAL_SEARCH = frozenset(("grep", "rg", "ls", "find", "git grep"))
+_REAL_READ = frozenset(("cat", "head", "tail", "sed", "git show"))
+_REAL_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+_REAL_WT = re.compile(r"^.*?/\.polaris/wt/[^/]+/")
+
+
+def _real_dir(root):
+    """<primary>/.polaris/hops — the primary is the git common dir's parent, from a worktree too."""
+    cd = sh(["git", "rev-parse", "--git-common-dir"], root).strip()
+    cd = os.path.normpath(os.path.join(root, cd)) if cd else ""
+    prim = os.path.dirname(cd) if os.path.basename(cd) == ".git" else root
+    return os.path.join(prim, ".polaris", "hops")
+
+
+def _real_path(p):
+    p = p.strip().strip("\"'").replace("\\", "/")
+    return _REAL_WT.sub("", p)
+
+
+def _real_bash(cmd):
+    """('search' | 'read' | None, the file a read opens) for one recorded Bash command."""
+    cmd = cmd.strip()
+    m = re.match(r"cd\s+\S+\s*&&\s*(.*)$", cmd)
+    if m:
+        cmd = m.group(1)
+    seg = re.split(r"\|\||&&|[|;<>]|\b2>", cmd)[0].split()
+    if not seg:
+        return None, ""
+    word = seg[0] + (" " + seg[1] if seg[0] == "git" and len(seg) > 1 else "")
+    if word in _REAL_SEARCH:
+        return "search", ""
+    if word in _REAL_READ and (word != "sed" or "-n" in seg):
+        args = [a for a in seg[1:] if not a.startswith("-") and a != "show"]
+        return "read", _real_path(args[-1]) if args else ""
+    return None, ""
+
+
+def _real_card(path):
+    """(opened, edited, searches, reads before first edit, last epoch) for one card's file."""
+    opened, edited, searches, before, last, editing = set(), set(), 0, 0, 0, False
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return None
+    for ln in lines:
+        parts = ln.rstrip("\r").split("\t", 2)
+        if len(parts) != 3:
+            continue
+        ep, tool, text = parts
+        if ep.isdigit():
+            last = max(last, int(ep))
+        kind, what = None, ""
+        if tool == "Read":
+            kind, what = "read", _real_path(text)
+        elif tool in ("Edit", "Write", "MultiEdit"):
+            edited.add(_real_path(text))
+            editing = True
+        elif tool in ("Grep", "Glob"):
+            kind = "search"
+        elif tool == "Bash":
+            kind, what = _real_bash(text)
+        if kind == "search":
+            searches += 1
+        elif kind == "read":
+            if what:
+                opened.add(what)
+            if not editing:
+                before += 1
+    return len(opened), len(edited), searches, before, last
+
+
+def _real_num(x):
+    return ("%d" % x) if x == int(x) else ("%.1f" % x)
+
+
+def _real_median(xs):
+    xs = sorted(xs)
+    n = len(xs)
+    return float(xs[n // 2]) if n % 2 else (xs[n // 2 - 1] + xs[n // 2]) / 2.0
+
+
+def _real_line(name, c):
+    return "%s  opened %s files · edited %s · searches %s · reads before first edit %s" % (
+        name, _real_num(c[0]), _real_num(c[1]), _real_num(c[2]), _real_num(c[3]))
+
+
+def _hops_real(root, ids):
+    """hops --real [<ID>…] — one line per card; no ID: the last 10 cards and a median line.
+    rc 0 · 1 an asked-for card has nothing recorded · 2 usage."""
+    if any(not _REAL_ID.match(i) for i in ids):
+        sys.stderr.write("⛔ usage: polaris hops --real [<ID>…]\n")
+        return 2
+    d = _real_dir(root)
+    if ids:
+        rc = 0
+        for i in ids:
+            c = _real_card(os.path.join(d, i + ".tsv"))
+            if c is None:
+                print("%s  nothing recorded" % i)
+                rc = 1
+            else:
+                print(_real_line(i, c))
+        return rc
+    try:
+        names = sorted(n[:-4] for n in os.listdir(d) if n.endswith(".tsv") and _REAL_ID.match(n[:-4]))
+    except OSError:
+        names = []
+    cards = [(n, c) for n, c in ((n, _real_card(os.path.join(d, n + ".tsv"))) for n in names) if c]
+    if not cards:
+        print("hops --real — nothing recorded yet (.polaris/hops/ is empty)")
+        return 0
+    cards = sorted(cards, key=lambda x: (x[1][4], x[0]))[-10:]
+    for n, c in cards:
+        print(_real_line(n, c))
+    print(_real_line("median", [_real_median([c[k] for _, c in cards]) for k in range(4)]))
+    return 0
+
+
 def cmd_hops(root, args):
     """hops [--tsv | --propose | --stale | --due | --questions | --facts <dir>] · hops --score |
     --owned | --proof | --remap <moves.tsv> — the layout report, the next pass's moves, when a pass
@@ -2293,11 +2417,14 @@ def cmd_hops(root, args):
     only the STALE rows, rc 0 when there is one and 1 when there is none · --due: the verdict, rc 0
     due / 1 not, always rewriting .polaris/hops-due · --questions: at most 3, rc 1 with none ·
     --facts <dir>: the 15 lines a guide is written from · --score --owned --proof --remap: § 1.6,
-    each reading ONE moves file (§ 0.3). A moves file or folder that is missing or malformed, or
-    anything else, is a usage line on stderr and rc 2 — never a traceback. It never edits code: the
+    each reading ONE moves file (§ 0.3). --real [<ID>…]: what agents really opened, searched and
+    edited per card, from the hook's records (never-stall § 16.1). A moves file or folder that is
+    missing or malformed, or anything else, is a usage line on stderr and rc 2 — never a traceback. It never edits code: the
     files it writes are the index cache build() keeps for `find` anyway, the verdict cache
     (--due) and, for --remap only, the harness baseline.
     """
+    if args and args[0] == "--real":
+        return _hops_real(root, args[1:])
     if len(args) == 2 and args[0] in _HOPS_PLAN:
         rows = _hops_plan(root, args[1])
         if rows is None:

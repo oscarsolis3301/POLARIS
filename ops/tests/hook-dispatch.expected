@@ -80,3 +80,12 @@ watchdog deny (detaches)                     dispatcher=deny       separate=deny
 watchdog exempt (bash ops/polaris bg wait)   dispatcher=allow      separate=allow
 deny reason: POLARIS: detaches (&) — long or detached commands run under the watchdog: bash ops/polaris watch -- <cmd> (or bg run <name> -- <cmd>)
 every-tool beat: a Read in a worktree → none, beat moved: yes
+== (g) never-stall § 16.1: real hops recorded through the full dispatcher, every verdict unchanged ==
+worktree Bash grep (recorded)                dispatcher=allow      separate=allow
+worktree Bash git push (not recorded)        dispatcher=none       separate=none
+worktree Read → none
+worktree Glob → none
+worktree Read, PostToolUse → none
+recorded: Bash grep -rn foo src
+recorded: Read src/a.py
+recorded: Glob **/*.sh

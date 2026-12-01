@@ -48,3 +48,9 @@ layout: ~52% fewer folders per change · 4 folders of 5+ files have no guide
   hops-due now: the new base due
   tune-due now: the new base due kinds layout
   next: tidy
+--- 8. real hops (never-stall § 16.1): named when the median reads before the first edit is over 15
+hops: a median 16 reads before a card's first edit (over 15) — agents look around before they land
+   fix: see where they went: bash ops/polaris hops --real — then the layout pass (bash ops/polaris role TIDY)
+  tune-due kinds: layout,hops
+  median 15: 0 hops: line(s)
+  no records: 0 hops: line(s)
