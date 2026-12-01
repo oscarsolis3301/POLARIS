@@ -627,9 +627,144 @@ _check_times() {
   return 0
 }
 
+# ---- the safe runner (T-368): no golden can hang check, seal, qa or finish ------------------------
+# _check_limit <name> — sets _CHECK_LIM, the golden's deadline in seconds: POLARIS_CHECK_LIMIT when set
+# (the test seam), else 3 x its time in _CHECK_T (the check-times lines; unknown = 300), floor 300,
+# cap 1800 — sized so real work on a slow, loaded machine is never killed (a CLI start ~15 s there,
+# hook-dispatch alone 910 s). Builtins only.
+_check_limit() {
+  local t="${POLARIS_CHECK_LIMIT:-}" l
+  case "$t" in ''|*[!0-9]*) ;; *) _CHECK_LIM=$((10#$t)); [ "$_CHECK_LIM" -ge 1 ] || _CHECK_LIM=1; return 0;; esac
+  t=300
+  case "${_CHECK_T:-}" in *"
+$1 "*) l="${_CHECK_T#*
+"$1" }"; l="${l%%
+*}"; l="${l%% *}"; l="${l%$'\r'}"
+    case "$l" in ''|*[!0-9]*) ;; *) t=$((10#$l * 3));; esac;; esac
+  [ "$t" -lt 300 ] && t=300; [ "$t" -gt 1800 ] && t=1800
+  _CHECK_LIM=$t
+}
+
+# _check_loadtimes <file> — sets _CHECK_T to the check-times lines, newline-framed, for _check_limit.
+_check_loadtimes() {
+  local l; _CHECK_T="
+"
+  [ -f "$1" ] || return 0
+  while IFS= read -r l || [ -n "$l" ]; do _CHECK_T="$_CHECK_T$l
+"; done < "$1"
+  return 0
+}
+
+# _check_procs — sets _CHECK_PS to " <pid> … " from /proc (builtins; " " without /proc): the
+# processes alive before a golden starts, which its leak check never reads.
+_check_procs() {
+  local d; _CHECK_PS=" "
+  [ -d /proc/self ] || return 0
+  for d in /proc/[0-9]*; do _CHECK_PS="$_CHECK_PS${d#/proc/} "; done
+}
+
+# _check_leaks <tag> — sets _CHECK_LEFT to the pids still carrying POLARIS_GOLDEN_TAG=<tag>. With
+# /proc: only pids born since _check_procs, environ read with builtins; Git Bash reads only orphans
+# (ppid 1) — another process's environ costs milliseconds there, and whatever a finished golden left
+# is an orphan or below one (its tree is killed whole). Without /proc (macOS): one ps eww.
+_check_leaks() {
+  local tag="$1" d p pp e msys=""
+  _CHECK_LEFT=""
+  case "${OSTYPE:-}" in msys*|cygwin*) msys=1;; esac
+  if [ -d /proc/self ]; then
+    for d in /proc/[0-9]*; do
+      p="${d#/proc/}"
+      case "$_CHECK_PS" in *" $p "*) continue;; esac
+      if [ -n "$msys" ]; then pp=""; IFS= read -r pp 2>/dev/null < "$d/ppid" || true; [ "$pp" = 1 ] || continue; fi
+      e=""; IFS= read -r -d $'\001' e 2>/dev/null < "$d/environ" || true
+      case "$e" in *"POLARIS_GOLDEN_TAG=$tag") ;; *"POLARIS_GOLDEN_TAG=$tag"[!0-9]*) ;; *) continue;; esac
+      _CHECK_LEFT="$_CHECK_LEFT $p"
+    done
+  else
+    _CHECK_LEFT="$(ps eww -A -o pid= -o command= 2>/dev/null | awk -v t="POLARIS_GOLDEN_TAG=$tag" '
+      { for (i = 2; i <= NF; i++) if ($i == t) { printf " %s", $1; break } }')"
+  fi
+  return 0
+}
+
+# _check_timer <out> — the deadline, builtins on its common path: it reads the golden's wrapper through
+# a pipe — line 1 the wrapper's pid, then nothing until the wrapper exits, and EOF ends the timer at
+# once. EOF alone is never trusted: no verdict (<out>.rc) yet and the wrapper still alive → wait it out
+# one second at a time. A read that runs out the _CHECK_LIM seconds is the deadline: <out>.why says so
+# and the wrapper's whole tree is killed (_bgwatch_kill). Leaked processes never hold that pipe.
+_check_timer() {
+  local gp="" x s=$SECONDS
+  IFS= read -r gp || return 0
+  case "$gp" in ''|*[!0-9]*) gp="";; esac
+  if IFS= read -r -t "$_CHECK_LIM" x; then :; elif [ $? -gt 128 ]; then _check_late "$1" "$gp"; return 0; fi
+  while [ ! -f "$1.rc" ] && [ -n "$gp" ] && kill -0 "$gp" 2>/dev/null; do
+    [ $((SECONDS - s)) -ge "$_CHECK_LIM" ] && { _check_late "$1" "$gp"; return 0; }
+    sleep 1
+  done
+  return 0
+}
+
+# _check_late <out> <pid> — the deadline verdict: <out>.why, then the tree under <pid> killed.
+_check_late() {
+  [ -f "$1.why" ] || printf 'timed out after %ss (killed)\n' "$_CHECK_LIM" > "$1.why"
+  [ -n "${2:-}" ] && _bgwatch_kill "$2"
+  return 0
+}
+
+# _check_run <root> <name> <out> <heavy> — run ONE golden, safely. stdout goes to the FILE <out>, never
+# a pipe: a command substitution waits for every process holding its pipe, and one leaked fifo writer
+# hung a seal for hours. stdin /dev/null, stderr dropped, POLARIS_PREFS= and its own heavy folder as
+# always, plus a unique POLARIS_GOLDEN_TAG. Its wrapper is piped into _check_timer (the deadline). After
+# it exits, any process still carrying its tag is a leak: killed, and red. Writes <out>.rc, and
+# <out>.why when red for either.
+_check_run() {
+  local root="$1" name="$2" out="$3" heavy="$4" tag p q i=0 alive seen=" " n=0
+  _check_limit "$name"
+  _CHECK_N=$((${_CHECK_N:-0} + 1)); tag="$name-${EPOCHSECONDS:-$(date +%s)}-$_CHECK_N"
+  rm -f "$out.rc" "$out.why" "$out.pid"; : > "$out"
+  _check_procs
+  ( set +e
+    p="${BASHPID:-$(exec sh -c 'echo $PPID')}"; echo "$p" > "$out.pid"; echo "$p"
+    export POLARIS_GOLDEN_TAG="$tag" POLARIS_PREFS= POLARIS_HEAVY_DIR="$heavy"
+    if cd "$root"; then bash -c "$(cat "$G_DIR/$name.cmd")" > "$out" < /dev/null; r=$?; else r=1; fi
+    echo "$r" > "$out.rc" ) 2>/dev/null | _check_timer "$out" &
+  # wait on the TIMER, never on the golden: whatever becomes of the golden, the timer ends by the
+  # deadline. No verdict when it ends (the timer itself was killed) → the golden is red and its tree
+  # killed, never waited on.
+  wait $! 2>/dev/null || true
+  if [ ! -f "$out.rc" ]; then
+    p=""; IFS= read -r p 2>/dev/null < "$out.pid" || true
+    case "$p" in ''|*[!0-9]*) p="";; esac
+    _check_late "$out" "$p"
+  fi
+  _check_leaks "$tag"
+  # a process a breath from exiting is not a leak: up to 1 s for the found ones to go on their own
+  while [ -n "$_CHECK_LEFT" ] && [ "$i" -lt 5 ]; do
+    alive=""; for p in $_CHECK_LEFT; do kill -0 "$p" 2>/dev/null && alive="$alive $p"; done
+    _CHECK_LEFT="$alive"; [ -n "$alive" ] || break
+    sleep 0.2; i=$((i + 1))
+  done
+  [ -n "$_CHECK_LEFT" ] || return 0
+  for p in $_CHECK_LEFT; do
+    for q in $(_bgwatch_tree "$p"); do case "$seen" in *" $q "*) ;; *) seen="$seen$q "; n=$((n + 1));; esac; done
+  done
+  for p in $_CHECK_LEFT; do _bgwatch_kill "$p"; done
+  [ -f "$out.why" ] || printf 'left %s process(es) behind (killed)\n' "$n" > "$out.why"
+  return 0
+}
+
+# _check_read <out> — load a _check_run result into G_GOT / G_RC / G_WHY.
+_check_read() {
+  G_GOT="$(< "$1")"; G_RC=""; G_WHY=""
+  IFS= read -r G_RC 2>/dev/null < "$1.rc" || true
+  IFS= read -r G_WHY 2>/dev/null < "$1.why" || true
+  return 0
+}
+
 # _check_ok <name> — quiet verdict on the golden's result in G_GOT / G_RC (no printing).
 _check_ok() {
   local exp="$G_DIR/$1.expected" rcf="$G_DIR/$1.rc" want=0
+  [ -z "${G_WHY:-}" ] || return 1
   [ -f "$exp" ] || return 1
   [ -f "$rcf" ] && want="$(tr -d ' \r\n' < "$rcf")"
   [ "$G_RC" = "$want" ] || return 1
@@ -641,6 +776,7 @@ _check_ok() {
 _check_say() {
   local name="$1" exp="$G_DIR/$1.expected" rcf="$G_DIR/$1.rc" want=0
   [ -f "$rcf" ] && want="$(tr -d ' \r\n' < "$rcf")"
+  if [ -n "${G_WHY:-}" ]; then printf '⛔ %s — %s\n' "$name" "$G_WHY"; return 1; fi
   if [ ! -f "$exp" ]; then printf '⛔ %s — no golden yet (polaris check --only %s --update)\n' "$name" "$name"; return 1; fi
   if [ "$G_RC" != "$want" ]; then printf '⛔ %s — exit %s, expected %s\n' "$name" "$G_RC" "$want"; return 1; fi
   if printf '%s\n' "$G_GOT" | diff -q - "$exp" >/dev/null 2>&1; then say "$name"; return 0; fi
@@ -659,7 +795,7 @@ _check_say() {
 # preferences layer is OFF, so the owner's real ~/.claude/polaris/preferences never reaches a fixture.
 # A golden that needs the layer ON sets POLARIS_PREFS=<fixture> itself.
 _check_parallel() {
-  local root="$1" jobs="$2" names="$3" tmp i pids="" name s r red=0 n=0 tf="$PRIMARY/.polaris/check-times"
+  local root="$1" jobs="$2" names="$3" tmp i pids="" name s red=0 n=0 tf="$PRIMARY/.polaris/check-times"
   G_DIR="$root/ops/tests"
   tmp="$(mktemp -d 2>/dev/null)" || die "check: could not make a temp folder"
   # deal longest-first, round-robin over the descending list (unknown = 20 s) — ONE awk
@@ -671,10 +807,10 @@ _check_parallel() {
   i=0
   while [ "$i" -lt "$jobs" ]; do
     if [ -f "$tmp/w$i" ]; then
-      ( while IFS= read -r name <&3; do
+      ( _CHECK_N=$(( (i + 1) * 10000 ))
+        while IFS= read -r name <&3; do
           s=$SECONDS
-          ( cd "$root" && POLARIS_PREFS= POLARIS_HEAVY_DIR="$tmp/heavy/$name" bash -c "$(cat "$G_DIR/$name.cmd")" ) > "$tmp/$name.out" 2>/dev/null && r=0 || r=$?
-          echo "$r" > "$tmp/$name.rc"
+          _check_run "$root" "$name" "$tmp/$name.out" "$tmp/heavy/$name"
           echo "$name $((SECONDS - s))" >> "$tmp/w$i.t"
         done 3< "$tmp/w$i" ) &
       pids="$pids $!"
@@ -685,9 +821,12 @@ _check_parallel() {
   while IFS= read -r name; do
     [ -n "$name" ] || continue
     n=$((n + 1))
-    G_GOT="$(< "$tmp/$name.out")"; G_RC="$(< "$tmp/$name.rc")"
-    if ! _check_ok "$name" && [ -f "$G_DIR/$name.expected" ]; then
-      G_GOT="$( cd "$root" && POLARIS_PREFS= POLARIS_HEAVY_DIR="$tmp/heavy-alone/$name" bash -c "$(cat "$G_DIR/$name.cmd")" 2>/dev/null )" && G_RC=0 || G_RC=$?
+    _check_read "$tmp/$name.out"
+    # red beside others → once more alone, through the same safe runner; a leak is never retried —
+    # the tag proves those processes were this golden's own
+    if ! _check_ok "$name" && [ -f "$G_DIR/$name.expected" ] && [ "${G_WHY#left }" = "$G_WHY" ]; then
+      _check_run "$root" "$name" "$tmp/$name.alone" "$tmp/heavy-alone/$name"
+      _check_read "$tmp/$name.alone"
       if _check_say "$name"; then
         note "note: $name passed alone but not beside others — it shares state with another golden"
       else red=1; fi
@@ -763,6 +902,7 @@ cmd_check() { # check [--only <glob>] [--update] [--jobs <N>] [--scaffold] — g
       printf '%s' "$miss" | LC_ALL=C sort -u | while IFS= read -r g; do note "no goldens matched '$g'"; done
       return 1
     fi;; esac
+  G_DIR="$dir"; _CHECK_N=0; _check_loadtimes "$PRIMARY/.polaris/check-times"
   # Side by side (minutes.md § 6) unless --update, one job, or one golden: those keep the loop below.
   if [ "$upd" -eq 0 ] && [ "$jobs" -gt 1 ] && [ "$cnt" -gt 1 ]; then
     [ "$jobs" -gt "$cnt" ] && jobs=$cnt; _check_parallel "$root" "$jobs" "$sel"; return $?
@@ -773,10 +913,12 @@ cmd_check() { # check [--only <glob>] [--update] [--jobs <N>] [--scaffold] — g
     f="$dir/$name.cmd"
     n=$((n+1)); exp="$dir/$name.expected"; rcf="$dir/$name.rc"
     t0=$SECONDS
-    got="$( cd "$root" && POLARIS_PREFS= POLARIS_HEAVY_DIR="$htmp/$name" bash -c "$(cat "$f")" 2>/dev/null )" && grc=0 || grc=$?
+    _check_run "$root" "$name" "$htmp/$name.out" "$htmp/$name"
+    _check_read "$htmp/$name.out"; got="$G_GOT"; grc="$G_RC"
     times="$times$name $((SECONDS - t0))
 "
     want=0; [ -f "$rcf" ] && want="$(tr -d ' \r\n' < "$rcf")"
+    if [ -n "$G_WHY" ]; then printf '⛔ %s — %s\n' "$name" "$G_WHY"; red=1; continue; fi
     if [ "$upd" -eq 1 ]; then printf '%s\n' "$got" > "$exp"; say "updated golden: $name"; continue; fi
     if [ ! -f "$exp" ]; then printf '⛔ %s — no golden yet (polaris check --only %s --update)\n' "$name" "$name"; red=1; continue; fi
     if [ "$grc" != "$want" ]; then printf '⛔ %s — exit %s, expected %s\n' "$name" "$grc" "$want"; red=1; continue; fi

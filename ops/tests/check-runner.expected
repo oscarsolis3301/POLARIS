@@ -1,0 +1,11 @@
+== three goldens, side by side ==
+⛔ a-block — timed out after 3s (killed)
+⛔ b-leak — left 1 process(es) behind (killed)
+✅ c-clean
+⛔ check: 3 golden(s) run, at least one red
+rc=1
+left running: 0 · the check's own processes left: 0
+== the same three, one at a time ==
+same output: yes
+left running: 0 · the check's own processes left: 0
+times the block golden started: 3
