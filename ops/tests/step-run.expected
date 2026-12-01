@@ -1,0 +1,55 @@
+== refusals write nothing
+⛔ step add: a prod step needs its command — usage: polaris step add <slug> --kind prod|publish|content -m "<what>" [-- <cmd…>]
+   rc=1
+⛔ step add: --kind is prod, publish or content — usage: polaris step add <slug> --kind prod|publish|content -m "<what>" [-- <cmd…>]
+⛔ step add: -m "<what, plain words>" is required — usage: polaris step add <slug> --kind prod|publish|content -m "<what>" [-- <cmd…>]
+   board identical
+== record three steps
+release step 1 (prod) recorded on plan rel: migrate the production database
+release step 2 (publish) recorded on plan rel: upload the build and tag it
+release step 3 (content) recorded on plan rel: the What's New text ships as drafted
+rel 1 prod recorded — migrate the production database · echo prod >> order.txt
+rel 2 publish recorded — upload the build and tag it · echo publish >> order.txt
+rel 3 content recorded — the What's New text ships as drafted · -
+== auto-mode arming alone runs nothing
+nothing approved to run on plan rel
+3 release step(s) not approved — they wait for: approve --plan rel
+   nothing ran
+   3 recorded
+== approve --plan approves every row present, in one commit
+approved plan rel: 0 scope(s) on 0 task(s)
++ 3 release step(s) — step run rel takes them, in order
+chore(board): approve plan rel
+rel 1 prod approved: WHO, DATE — migrate the production database · echo prod >> order.txt
+rel 2 publish approved: WHO, DATE — upload the build and tag it · echo publish >> order.txt
+rel 3 content approved: WHO, DATE — the What's New text ships as drafted · -
+== a row added after the approval waits
+release step 4 (content) recorded on plan rel: a late screenshot
+rel 4 content recorded — a late screenshot · echo late >> order.txt
+== step run: approved rows in order, recorded
+release step 1 (prod) done: migrate the production database
+release step 2 (publish) done: upload the build and tag it
+release step 3 (content) done: the What's New text ships as drafted
+1 release step(s) not approved — they wait for: approve --plan rel
+   rc=0
+   ran: prod publish 
+rel 1 prod done — migrate the production database · echo prod >> order.txt
+rel 2 publish done — upload the build and tag it · echo publish >> order.txt
+rel 3 content done — the What's New text ships as drafted · -
+rel 4 content recorded — a late screenshot · echo late >> order.txt
+chore(board): step rel 1 done
+chore(board): step rel 2 done
+chore(board): step rel 3 done
+-- again: nothing left to run
+nothing approved to run on plan rel
+1 release step(s) not approved — they wait for: approve --plan rel
+== a failing command stops the rest
+release step 1 (prod) recorded on plan fail: a deploy that fails
+release step 2 (publish) recorded on plan fail: never reached
+approved plan fail: 0 scope(s) on 0 task(s)
++ 2 release step(s) — step run fail takes them, in order
+⛔ release step 1 (prod) failed: rc 3 — a deploy that fails · the rest wait
+   rc=1
+0
+fail 1 prod failed: 3 — a deploy that fails · exit 3
+fail 2 publish approved: WHO, DATE — never reached · echo never >> order.txt

@@ -958,11 +958,12 @@ cmd_approve_plan() { # approve --plan <slug> -m "why" — ONE yes for every scop
       [ "$(fm_get plan "$f" 2>/dev/null || true)" = "$slug" ] && any=1
     done
   done
+  [ -f "$(_steps_file "$slug")" ] && any=1   # never-stall § 14.1: a plan's release steps are its too
   [ -n "$any" ] || die "approve --plan refused: no task carries plan: $slug"
   _presence_bind "$slug"   # away.md § 4: a slug approved in this session is bound to the approval on record
   who
   _APE_DAY="$(date +%F)"
-  local n=0 m=0
+  local n=0 m=0 k=0
   mutex_on
   for col in active ready review blocked backlog done; do
     for f in "$BOARD/$col/"*.md; do
@@ -972,13 +973,17 @@ cmd_approve_plan() { # approve --plan <slug> -m "why" — ONE yes for every scop
       n=$((n+_APE_N)); [ "$_APE_N" -eq 0 ] || m=$((m+1))
     done
   done
-  if [ "$n" -gt 0 ]; then
+  # never-stall § 14.1: every release step row present NOW is approved in this same board commit;
+  # a row added later stays `recorded`. Auto-mode arming never reaches here — only this human verb.
+  _steps_approve "$slug" "$WHO" "$_APE_DAY"; k="$_STEPS_K"
+  if [ "$((n+k))" -gt 0 ]; then
     evt approve-plan "$slug"
     board_commit "chore(board): approve plan $slug"
     sync_board
   fi
   mutex_off; trap - EXIT
   say "approved plan $slug: $n scope(s) on $m task(s)"
+  [ "$k" -eq 0 ] || note "+ $k release step(s) — step run $slug takes them, in order"
   # smooth.md § 5.4: the approved plan is this run's plan, so `drain: plan` takes its cards.
   if [ -n "${CLAUDE_CODE_SESSION_ID:-}" ]; then
     local pd; pd="$(next_dir)"

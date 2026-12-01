@@ -225,6 +225,15 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  (rc 0) or preflight: <n> need you (rc 1)
   defer -m "why" -- <cmd…>       park a command for the close: one line in .polaris/run/deferred.tsv;
                                  finish lists it. No -m or no command → usage, rc 1, nothing written
+  step add <slug> --kind prod|publish|content -m "<what>" [-- <cmd…>]
+                                 record a release step on plan <slug> (production change, store upload
+                                 or tag, user-facing content): one row in ops/board/steps/<slug>.tsv,
+                                 state recorded. prod/publish need the command; content may have none.
+                                 approve --plan <slug> approves every row present then; a later row waits
+  step list [<slug>]             the release steps and their state (recorded · approved · done · failed)
+  step run <slug>                runs the approved steps in order as watched jobs step-<slug>-<n>, marks
+                                 each done or failed: <rc>, stops at the first failure; never runs a
+                                 recorded (unapproved) step
   speed [--plan <slug> [<draft.md>…]]
                                  how your last 30 changes would be tested (skip / related tests / everything),
                                  your last full run time, build and land medians, build time by lanes in
@@ -459,13 +468,13 @@ case "${1:-}" in
   _match|_rules|_guard) _mods="core ownership" ;;
   role|doc|router) _mods="core docs" ;;
   prefs)         _mods="core ownership prefs" ;;
-  doctor)        _mods="core ownership workspace surfaces visual builder integrate knowledge search observe drift check route qa admin bg bgwatch progress pulse awake handover presence skills author tune flow docs prefs store join
+  doctor)        _mods="core ownership workspace surfaces visual builder integrate knowledge search observe drift check route qa admin bg bgwatch progress pulse awake handover presence skills author tune flow docs prefs store join steps
                         selftest/spine selftest/board selftest/history selftest/report
                         selftest/brain selftest/policy selftest/remote selftest/fast selftest/hops" ;;
   reap)          _mods="core bg bgwatch" ;;   # never-stall § 12.3: no board, no workspace
   beat)          _mods="core progress" ;;   # never-stall § 4.1: a sign of work, cheap enough to run every few minutes
   join|migrate)  _mods="core ownership admin bg store join" ;;   # shared-kit §§ 6-7 (module-layout v12; bg: board_quiescent's bg_alive)
-  *)             _mods="core ownership workspace surfaces visual builder integrate knowledge search observe drift check route qa admin bg bgwatch progress pulse awake handover presence skills author tune flow" ;;
+  *)             _mods="core ownership workspace surfaces visual builder integrate knowledge search observe drift check route qa admin bg bgwatch progress pulse awake handover presence skills author tune flow steps" ;;
 esac
 # The kit store (shared-kit.md § 1, § 5) rides only the verbs that reach it: `update` (the machine
 # update) and the hidden `__quiet` (the quiescence probe the machine update runs in each project).
@@ -619,6 +628,7 @@ case "${1:-}" in
   pulse)      shift; cmd_pulse "$@";;       # no update_check_maybe: a timer-woken session runs it (walk-away § 2.2)
   preflight)  shift; cmd_preflight "$@";;   # read-only: what needs a person before an away run starts
   defer)      shift; cmd_defer "$@";;       # one line in .polaris/run/deferred.tsv; finish lists it
+  step)       shift; cmd_step "$@";;        # release steps the plan's one yes covers (never-stall § 14.1)
   awake) shift; cmd_awake "$@";;   # machine-level, never the board — the daemon outlives every session
   next) shift; cmd_next "$@";;     # no update_check_maybe: read-only router, run at every role boundary
   promote) shift; cmd_next --do "$@";;   # the verb `next` prints is literally runnable (role-handover.md v2)

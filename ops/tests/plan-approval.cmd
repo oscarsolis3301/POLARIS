@@ -76,3 +76,10 @@ printf 'autonomy: standard\n' > ops/CONVENTIONS.md
 cov standard T-1
 printf 'autonomy: trusted\n' > ops/CONVENTIONS.md
 cov trusted T-1
+echo "== release steps ride the same yes (never-stall § 14.1)"
+bash "$KIT" step add p --kind publish -m "tag the release" -- true >/dev/null 2>&1
+bash "$KIT" approve --plan p -m "the plan, with its release" 2>&1 | grep -E 'approved plan|release step' | sed -E 's/^[^a+]*(approved plan|\+)/\1/'
+git log -1 --format=%s refs/heads/polaris/board
+bash "$KIT" step list p | sed -E 's/approved: [^,]+, [0-9-]+/approved: WHO, DATE/'
+bash "$KIT" step add p --kind content -m "a later line" >/dev/null 2>&1
+bash "$KIT" step list p | tail -1

@@ -32,3 +32,9 @@ hand T-4 rc=1 a hand-recorded approval is on the task
 == autonomy: standard keeps the per-merge stop
 standard T-1 rc=1 autonomy: standard
 trusted T-1 rc=0 
+== release steps ride the same yes (never-stall § 14.1)
+approved plan p: 0 scope(s) on 0 task(s)
++ 1 release step(s) — step run p takes them, in order
+chore(board): approve plan p
+p 1 publish approved: WHO, DATE — tag the release · true
+p 2 content recorded — a later line · -
