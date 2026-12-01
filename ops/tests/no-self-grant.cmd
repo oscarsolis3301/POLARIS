@@ -229,6 +229,75 @@ lane5() {
   VERDICT 'bootstrap, a human' b5h
 }
 
-for n in 1 2 3 4 5; do ( "lane$n" ) > "$F/report$n" 2>&1 & done
+# SAID <file> — the store / needs-you lines an arm printed, paths made portable
+SAID() {
+  tr -d '\r' < "$1" | grep -a -e 'store:' -e 'kit stored:' -e 'kit staged:' -e 'needs you' -e 'optional:' \
+    | sed -E -e 's#python "[^"]*"#python "<zip>"#' -e 's#(stored: +).*[/\\]kit[/\\]#\1<PH>/kit/#' \
+             -e "s#$F#<F>#g" -e "s#$KV#<KV>#g" -e 's#^#   #'
+}
+
+# ---- lane 6: an agent's arm stores the kit (never-stall.md § 15.1) -----------------------------
+lane6() {
+  MACHINE "$F/h6"; export CLAUDECODE=1
+  local PH="$CLAUDE_CONFIG_DIR/polaris" A="$F/a6" z
+  sha() { POLARIS_HOME="$PH" bash -c ". \"$F/kit/ops/lib/store.sh\"; _sha256 \"\$1\"" _ "$1"; }
+  arm6() { ( cd "$F" && "$PY" "$1" --claude-skill ) > "$F/o6" 2>&1; echo "   rc=$?"; SAID "$F/o6"; }
+  state() { printf '   current: %s · next: %s\n' "$(cat "$PH/kit/current" 2>/dev/null || echo none)" "$(cat "$PH/kit/next" 2>/dev/null || echo none)"; }
+  for v in 0.0.1 0.0.2 0.0.3 1.0.0; do ZIP "$F/k6-$v.zip" "$v" "file://$U/chan6"; done
+  echo '== arm (CLAUDECODE=1), a machine never set up: nothing stored =='
+  SNAP n6; arm6 "$F/k6-0.0.2.zip"
+  echo "   kit store: $([ -d "$PH/kit" ] && echo CREATED || echo none)"
+  VERDICT 'arm, not set up' n6
+  POLARIS_HOME="$PH" bash -c ". \"$F/kit/ops/lib/store.sh\"; _store_put \"\$1\" 0.0.1 \"\$2\" && _store_flip 0.0.1" _ "$F/k6-0.0.1.zip" "$(sha "$F/k6-0.0.1.zip")"
+  echo '== arm 0.0.2 on a machine set up at 0.0.1, no joined project: current moves =='
+  SNAP s6; arm6 "$F/k6-0.0.2.zip"; state
+  z="$(cut -d' ' -f2 "$PH/kit/0.0.2/.stored")"
+  echo "   .stored sha256: $([ "$z" = "$(sha "$F/k6-0.0.2.zip")" ] && echo "the archive's" || echo WRONG) · zip beside it: $(cmp -s "$PH/kit/0.0.2/polaris-v5.zip" "$F/k6-0.0.2.zip" && echo verbatim || echo DIFFERS)"
+  VERDICT 'arm, set up' s6
+  echo '== arm 0.0.2 again: nothing new =='
+  arm6 "$F/k6-0.0.2.zip"; state
+  echo '== arm 0.0.3 while a joined project has a card in flight: staged as next =='
+  mkrepo "$A"; mkdir -p "$A/ops/board/active" "$A/.polaris/brain"
+  cp "$F/kit/ops/launcher" "$A/ops/polaris"; printf 'base: main\n' > "$A/ops/CONVENTIONS.md"
+  printf '.polaris/\nops/board/\nops/SPRINT.md\n' > "$A/.gitignore"; commit_all "$A" joined
+  : > "$A/ops/board/active/T-1.md"
+  mkdir -p "$POLARIS_AWAKE_HOME/repos"; printf '%s\n' "$A" > "$POLARIS_AWAKE_HOME/repos/1"
+  SNAP b6; arm6 "$F/k6-0.0.3.zip"; state
+  VERDICT 'arm, project busy' b6
+  rm -f "$A/ops/board/active/T-1.md"
+  echo '== arm 1.0.0 (a MAJOR), the project quiet, auto_major off: staged with the major line =='
+  arm6 "$F/k6-1.0.0.zip"; state
+  echo '== arm 1.0.0 again with auto_major: on in the machine prefs: current moves =='
+  printf 'auto_major: on\n' > "$F/prefs6"
+  ( export POLARIS_PREFS="$F/prefs6"; arm6 "$F/k6-1.0.0.zip" ); state
+}
+
+# ---- lane 7: "needs you" only when true (never-stall.md § 15.2) --------------------------------
+lane7() {
+  MACHINE "$F/h7"
+  local R="$F/r7"
+  arm7() { ( cd "$F" && CLAUDECODE=1 "$PY" "$F/polaris-v5.zip" --claude-skill ) > "$F/o7" 2>&1; echo "   rc=$?"; SAID "$F/o7"; }
+  # EDIT <py> — change the fake machine's settings.json the way the owner's editor would (indent 2)
+  EDIT() { "$PY" - "$CLAUDE_CONFIG_DIR/settings.json" "$1" <<'PY'
+import json, sys
+p = sys.argv[1]; d = json.load(open(p, encoding="utf-8"))
+exec(sys.argv[2])
+open(p, "w", encoding="utf-8").write(json.dumps(d, indent=2) + "\n")
+PY
+}
+  echo '== agent arm, nothing set up: the dispatcher is missing, so ⛔ =='
+  arm7
+  ( cd "$F" && CLAUDECODE= "$PY" "$F/polaris-v5.zip" --setup ) >/dev/null 2>&1
+  echo '== agent arm after the owner ran --setup: nothing would change, no line at all =='
+  SNAP c7; arm7; VERDICT 'arm, set up' c7
+  echo '== one POLARIS rule gone, a blanket rule back: one optional line, no ⛔ =='
+  EDIT 'a = d["permissions"]["allow"]; a.remove([r for r in a if r.startswith("Bash(bash ops/polaris ")][0]); a.append("Bash(bash ops/polaris:*)")'
+  SNAP o7; arm7; VERDICT 'arm, rules drifted' o7
+  echo '== the dispatcher entries removed: ⛔ again =='
+  EDIT 'd["hooks"] = {k: [e for e in v if "polaris/hook" not in json.dumps(e)] for k, v in d["hooks"].items()}'
+  arm7
+}
+
+for n in 1 2 3 4 5 6 7; do ( "lane$n" ) > "$F/report$n" 2>&1 & done
 wait
-for n in 1 2 3 4 5; do sed -e "s#$F#<F>#g" "$F/report$n"; done
+for n in 1 2 3 4 5 6 7; do sed -e "s#$F#<F>#g" "$F/report$n"; done

@@ -502,7 +502,7 @@ def arm_file(z, member, dest):
     return True
 
 
-def arm_machine(archive, permissions=True, setup=False):
+def arm_machine(archive, permissions=True, setup=False, repo=None):
     """Teach Claude Code, on THIS machine, how to install POLARIS into ANY repo.
 
     The project skill (.claude/skills/polaris/) only exists once POLARIS is installed, so it
@@ -562,6 +562,8 @@ def arm_machine(archive, permissions=True, setup=False):
         shutil.copyfile(archive, cached)
         changed = True
     out(f"✅ kit cached:            {cached}")
+    if not setup:                  # --setup stores (and flips) on its own, right after this arm
+        _arm_store(archive, repo)
 
     # (5) the VOICE — the half of "installed" that was only ever per-repo.
     # install.sh copies the output style and the vendored i-have-adhd skill into <repo>/.claude,
@@ -611,9 +613,15 @@ def arm_machine(archive, permissions=True, setup=False):
             changed = True
     elif _agent_run():
         # Run by an agent (shared-kit.md § 11): the settings file is the owner's to grant, so no rule
-        # block to paste either — an agent handed one would paste it. ONE line, always printed.
+        # block to paste either — an agent handed one would paste it. never-stall.md § 15.2: the
+        # owner hears about --setup only when it would change something; ⛔ only when the hook
+        # dispatcher is not registered at all (or the file cannot be judged).
         merge_model_guard(archive, find_bash(), register=False)
-        print(_NEEDS_YOU.format(zip=archive))
+        delta = _setup_delta()
+        if delta is None or not delta[2]:
+            print(_NEEDS_YOU.format(zip=archive))
+        elif delta[0]:
+            print(_OPTIONAL.format(zip=archive, n=delta[0], what=delta[1]))
     else:
         out("   --no-permissions: ~/.claude/settings.json not touched (keep-awake included).")
         # The Haiku ban is the owner's rule, but --no-permissions is a documented promise about
@@ -639,6 +647,9 @@ _SETUP_REFUSED = ("⛔ --setup changes Claude Code's own settings — run it in 
                   "not through an agent")
 _NEEDS_YOU = ('⛔ needs you: python "{zip}" --setup in your own terminal '
               "(permissions and hooks are yours to grant)")
+# never-stall.md § 15.2 — the dispatcher is there, and --setup would still change something.
+_OPTIONAL = ('   optional: python "{zip}" --setup in your own terminal — {n} rule(s)/hook(s) would change '
+             "({what}); nothing waits on it")
 
 # hook-dispatch.md § 3: one dispatcher entry per event — (event, matcher, timeout, first). The two
 # refusing events go FIRST, where the model-guard entries they fold sat.
@@ -678,6 +689,13 @@ def _setup_store(archive):
     kit/<ver> is kept as found. Then `current` (temp + replace); a `next` naming <ver> is spent.
     Returns (<ver>, <kit dir>).
     """
+    ver, dest = _store_put(archive)
+    _store_flip(ver)
+    return ver, dest
+
+
+def _store_put(archive):
+    """_setup_store's first half: kit/<ver> complete (`.stored` last), `current` untouched."""
     import hashlib
     import time
     with zipfile.ZipFile(archive) as z:
@@ -721,16 +739,234 @@ def _setup_store(archive):
             shutil.rmtree(tmp, ignore_errors=True)
             raise
         _write_atomic(os.path.join(dest, ".stored"), f"{int(time.time())} {sha}\n".encode())
+    return ver, dest
+
+
+def _store_flip(ver):
+    """`current` ← <ver> (temp + replace); a `next` naming <ver> — or any older one — is spent."""
+    kit = os.path.join(_polaris_home(), "kit")
     _write_atomic(os.path.join(kit, "current"), f"{ver}\n".encode())
     nxt = os.path.join(kit, "next")
     try:
         with open(nxt, encoding="utf-8") as fh:
-            spent = fh.readline().strip() == ver
-        if spent:
+            staged = _store_tok(fh.readline().strip())
+        if staged is None or staged <= _store_tok(ver):
             os.unlink(nxt)
     except OSError:
         pass
-    return ver, dest
+
+
+def _store_tok(s):
+    """A version token as a comparable tuple, or None (store.sh's _store_tok / _store_newer)."""
+    parts = (s or "").strip().split(".")
+    if len(parts) != 3 or not all(p.isdigit() for p in parts):
+        return None
+    return tuple(int(p) for p in parts)
+
+
+def _cfg_line(path, key):
+    """cfg's per-file rule: the first `<key>:` line, value trimmed, a trailing `# …` dropped; '' = blank."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                if line.startswith(key + ":"):
+                    v = line[len(key) + 1:].strip()
+                    if v.startswith("#"):
+                        return ""
+                    for sep in (" #", "\t#"):
+                        v = v.split(sep, 1)[0]
+                    return v.strip()
+    except OSError:
+        pass
+    return ""
+
+
+def _auto_major(repo):
+    """`auto_major` as cfg reads it: the run's ops/CONVENTIONS.md, else the machine prefs
+    (POLARIS_PREFS overrides the path; set-but-empty = the layer off). Default off."""
+    repo = repo or git_toplevel(os.getcwd())          # --claude-skill: the repo it was run in, if any
+    v = _cfg_line(os.path.join(repo, "ops", "CONVENTIONS.md"), "auto_major") if repo else ""
+    if not v:
+        m = os.environ.get("POLARIS_PREFS", os.path.join(_polaris_home(), "preferences"))
+        v = _cfg_line(m, "auto_major") if m else ""
+    return v == "on"
+
+
+def _store_switch_sh(old, new):
+    """`update`'s step 4, run by the NEW stored kit's own store.sh `_store_switch` (one bash): every
+    registered joined project asked with that kit's `__quiet`; all quiet → `current` flipped, else
+    `kit/next` staged. The registry holds bash paths, so bash reads it. Returns None when flipped, else
+    the reason it was staged. No bash → staged, nothing asked."""
+    bash = find_bash()
+    if not bash:
+        _write_atomic(os.path.join(_polaris_home(), "kit", "next"), f"{new}\n".encode())
+        return "no bash here to ask the projects — `bash ops/polaris update --auto` switches it"
+    lib = os.path.join(_polaris_home(), "kit", new, "ops", "lib", "store.sh").replace("\\", "/")
+    env = dict(os.environ, POLARIS_HOME=_polaris_home().replace("\\", "/"))
+    try:
+        r = subprocess.run([bash, "-c", '. "$1" && _store_switch "$2" "$3" ""', "_", lib, old, new],
+                           env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                           stderr=subprocess.DEVNULL, timeout=600)
+        said = r.stdout.decode("utf-8", "replace").replace("\r", "").strip()
+    except (OSError, subprocess.SubprocessError) as exc:
+        said = f"the switch did not run ({exc})"
+    try:
+        with open(os.path.join(_polaris_home(), "kit", "current"), encoding="utf-8") as fh:
+            if fh.readline().strip() == new:
+                return None
+    except OSError:
+        pass
+    lead = f"kit {new} is ready — "
+    return said[len(lead):] if said.startswith(lead) else (said or "the switch did not answer")
+
+
+def _arm_store(archive, repo):
+    """never-stall.md § 15.1 — the store step an arm runs on a machine set up once (kit/current there).
+
+    _setup_store's put (zip verbatim, `.stored` last, the archive's SHA-256), then the flip through
+    `update`'s rules: a MAJOR flips only under auto_major: on; every joined project quiet → `current`,
+    else `next` is staged. An older zip is stored and `current` kept. Writes no settings file, no
+    permission rule, no auto-mode key and no hook — so an agent may run it.
+    """
+    kit = os.path.join(_polaris_home(), "kit")
+    try:
+        with open(os.path.join(kit, "current"), encoding="utf-8") as fh:
+            cur = fh.readline().strip()
+    except OSError:
+        out("   store: not set up on this machine — skipped")
+        return
+    ver, dest = _store_put(archive)
+    new, old = _store_tok(ver), _store_tok(cur)
+    why = None
+    if old is not None and new <= old:
+        if new == old:
+            _store_flip(ver)
+        out(f"✅ kit stored:            {dest} (current: {cur if new < old else ver})")
+        return
+    if old is not None and new[0] > old[0] and not _auto_major(repo):
+        why = (f"a MAJOR update (you have {cur}) — it will not apply itself; "
+               "when you want it: bash ops/polaris update --major")
+        _write_atomic(os.path.join(kit, "next"), f"{ver}\n".encode())
+    else:
+        why = _store_switch_sh(cur, ver)
+    if why:
+        print(f"   kit staged: {ver} (next — {why})")
+        return
+    out(f"✅ kit stored:            {dest} (current: {ver})")
+
+
+def _perm_delta(data):
+    """merge_permissions(prune=True)'s answer, read-only: (added, removed, auto keys) — or None when
+    the settings data is not something it would write."""
+    if not isinstance(data, dict):
+        return None
+    perms = data.get("permissions", {})
+    if not isinstance(perms, dict):
+        return None
+    allow = perms.get("allow", [])
+    if not isinstance(allow, list):
+        return None
+    removed = [r for r in allow if r in _NARROW_OLD]
+    added = [r for r in PERMS if r not in allow]
+    auto = int("defaultMode" not in perms) + sum(k not in data for k in
+                                                 ("skipAutoPermissionPrompt", "useAutoModeDuringPlan"))
+    return added, removed, auto
+
+
+def _setup_delta():
+    """never-stall.md § 15.2 — what `--setup` WOULD change in ~/.claude/settings.json, read-only:
+    (<count>, <summary>, <dispatcher registered>) — or None when the file cannot be judged."""
+    import copy
+    settings = os.path.join(os.path.expanduser("~"), ".claude", "settings.json")
+    data = {}
+    if os.path.isfile(settings):
+        try:
+            with open(settings, encoding="utf-8") as fh:
+                data = json.load(fh)
+        except (OSError, ValueError):
+            return None
+    delta = _perm_delta(data)
+    if delta is None:
+        return None
+    added, removed, auto = delta
+    hooks = copy.deepcopy(data.get("hooks", {}))
+    if not isinstance(hooks, dict):
+        return None
+    ents = _hook_ents(os.path.join(_polaris_home(), "hook"))
+    if any(not isinstance(hooks.get(ev, []), list) for ev, _, _ in ents):
+        return None
+    registered = any(_hook_mine(e) for have in hooks.values() if isinstance(have, list) for e in have)
+    h = _hooks_merge(hooks, ents)
+    said = []
+    if removed:
+        said.append("narrows bash ops/polaris:* to POLARIS verbs")
+    if added:
+        said.append(f"adds {len(added)} permission rule(s)")
+    if auto:
+        said.append("arms auto mode")
+    if h:
+        said.append("registers the hook dispatcher" if not registered else f"updates {h} hook entr"
+                    + ("y" if h == 1 else "ies"))
+    return len(added) + len(removed) + auto + h, ", ".join(said), registered
+
+
+def _hook_ents(shim_dest):
+    """The dispatcher entries, one per event: [(event, entry, first)] (hook-dispatch.md § 3)."""
+    shim = shim_dest.replace("\\", "/")
+    ents = []
+    for ev, matcher, timeout, first in _DISPATCH:
+        hook = {"type": "command", "command": f'bash "{shim}" {ev}', "timeout": timeout}
+        ents.append((ev, {"matcher": matcher, "hooks": [hook]} if matcher else {"hooks": [hook]}, first))
+    return ents
+
+
+def _hook_cmd(h):
+    return str(h.get("command", "")).replace("\\", "/") if isinstance(h, dict) else ""
+
+
+def _hook_mine(e):
+    """True when settings entry <e> runs the dispatcher shim (by script identity)."""
+    import re
+    return isinstance(e, dict) and isinstance(e.get("hooks"), list) and any(
+        re.search(r'polaris/hook(?:"|\s|$)', _hook_cmd(h)) for h in e["hooks"])
+
+
+def _hooks_merge(hooks, ents):
+    """Merge <ents> into the `hooks` object in place, by script identity; returns the change count."""
+    import re
+    guard = re.compile(r"polaris/model-guard\.sh")
+    n = 0
+    for name, have in list(hooks.items()):     # the folded model-guard entries go, by script identity
+        if not isinstance(have, list):
+            continue
+        keep = []
+        for e in have:
+            hs = e.get("hooks") if isinstance(e, dict) else None
+            if isinstance(hs, list) and any(guard.search(_hook_cmd(h)) for h in hs):
+                n += 1
+                rest = [h for h in hs if not guard.search(_hook_cmd(h))]
+                if not rest:
+                    continue
+                e = dict(e, hooks=rest)
+            keep.append(e)
+        hooks[name] = keep
+    for ev, ent, first in ents:
+        have = hooks.setdefault(ev, [])
+        at = [i for i, e in enumerate(have) if _hook_mine(e)]
+        if not at:
+            if first:
+                have.insert(0, ent)
+            else:
+                have.append(ent)
+            n += 1
+            continue
+        if have[at[0]] != ent:
+            have[at[0]] = ent
+            n += 1
+        for i in reversed(at[1:]):           # one entry per event, never two
+            del have[i]
+            n += 1
+    return n
 
 
 def _setup_hooks(archive, settings):
@@ -743,7 +979,6 @@ def _setup_hooks(archive, settings):
     found. Written only when something changed, so a second run is byte-identical. Fails OPEN like
     merge_permissions: a settings file it cannot read is never rewritten — the entries are printed.
     """
-    import re
     home = _polaris_home()
     shim_dest = os.path.join(home, "hook")
     trust_dest = os.path.join(home, "trust", "readonly-allow.sh")
@@ -757,11 +992,7 @@ def _setup_hooks(archive, settings):
     out(f"✅ hook shim:             {shim_dest}")
     out(f"✅ trust tier:            {trust_dest}")
 
-    shim = shim_dest.replace("\\", "/")
-    ents = []
-    for ev, matcher, timeout, first in _DISPATCH:
-        hook = {"type": "command", "command": f'bash "{shim}" {ev}', "timeout": timeout}
-        ents.append((ev, {"matcher": matcher, "hooks": [hook]} if matcher else {"hooks": [hook]}, first))
+    ents = _hook_ents(shim_dest)
 
     def _bail(why):
         print(f"⚠ {settings} {why} — left untouched. Add these hook entries by hand:")
@@ -784,41 +1015,7 @@ def _setup_hooks(archive, settings):
     for ev, _, _ in ents:
         if not isinstance(hooks.get(ev, []), list):
             return _bail(f'has a non-list "{ev}"')
-    ours = re.compile(r'polaris/hook(?:"|\s|$)')
-    guard = re.compile(r"polaris/model-guard\.sh")
-    cmd = lambda h: str(h.get("command", "")).replace("\\", "/") if isinstance(h, dict) else ""
-    mine = lambda e: isinstance(e, dict) and any(ours.search(cmd(h)) for h in (e.get("hooks") or []))
-    n = 0
-    for name, have in list(hooks.items()):     # the folded model-guard entries go, by script identity
-        if not isinstance(have, list):
-            continue
-        keep = []
-        for e in have:
-            hs = e.get("hooks") if isinstance(e, dict) else None
-            if isinstance(hs, list) and any(guard.search(cmd(h)) for h in hs):
-                n += 1
-                rest = [h for h in hs if not guard.search(cmd(h))]
-                if not rest:
-                    continue
-                e = dict(e, hooks=rest)
-            keep.append(e)
-        hooks[name] = keep
-    for ev, ent, first in ents:
-        have = hooks.setdefault(ev, [])
-        at = [i for i, e in enumerate(have) if mine(e)]
-        if not at:
-            if first:
-                have.insert(0, ent)
-            else:
-                have.append(ent)
-            n += 1
-            continue
-        if have[at[0]] != ent:
-            have[at[0]] = ent
-            n += 1
-        for i in reversed(at[1:]):           # one entry per event, never two
-            del have[i]
-            n += 1
+    n = _hooks_merge(hooks, ents)
     if n:
         # Text mode, the platform's own line ends — exactly how merge_permissions and the keep-awake
         # install write this file, so a second --setup (which re-runs them) changes not one byte.
@@ -913,7 +1110,7 @@ def main():
     if "--no-machine-setup" not in args:
         # Only announce it the first time it actually changes something — on every install after
         # that it is a no-op, and a no-op does not deserve a line of the user's attention.
-        if arm_machine(archive, permissions=permissions) and not VERBOSE:
+        if arm_machine(archive, permissions=permissions, repo=target) and not VERBOSE:
             print('   machine armed — "install polaris" now works in any repo here, offline')
 
     tmp = tempfile.mkdtemp(prefix="polaris-kit-")
