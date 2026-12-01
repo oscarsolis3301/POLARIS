@@ -70,6 +70,7 @@ kit/ops/KEYS.tsv	key	model_runner
 kit/ops/KEYS.tsv	key	model_strong
 kit/ops/KEYS.tsv	key	notify
 kit/ops/KEYS.tsv	key	owners
+kit/ops/KEYS.tsv	key	pace
 kit/ops/KEYS.tsv	key	plan_gate
 kit/ops/KEYS.tsv	key	port_base
 kit/ops/KEYS.tsv	key	publish

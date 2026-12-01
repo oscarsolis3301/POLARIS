@@ -1406,6 +1406,13 @@ heal_claudemd() { # append the marked efficiency section to the repo's OWN CLAUD
   # adjacent) changes, the first one found — a line its owner has edited is theirs and stays. Its line
   # ending is kept and every other byte with it; a file holding none of them is never written. Builtins
   # only past the one grep, so a CLAUDE.md that never had any of them costs that grep and nothing more.
+  # THE CONTEXTS line (never-stall § 13.1): P1 (the first heal) and P2 (every heal since) told agents one
+  # context beats three; the mission now names two costs, time and tokens, so either becomes PN — the
+  # same exact-whole-line rule, the first one found.
+  local p1='- **Prefer ONE context over three.** Twenty-five subagents in a day is a failure, not diligence.'
+  local p2='- **Prefer ONE context over three**, and the smallest check that proves the change.'
+  local pn='- **Two costs: your time and tokens.** Independent cards build in parallel by default (`pace: fast`); thrift targets waste — re-reading, a whole suite for a small diff, a strong model running plain commands, idle waiting.'
+  local phit=0
   local ma='- **Never name a model.** Fable and Haiku are forbidden outright; every spawn inherits the session.'
   local mb='- **Never name a model.** Every spawn inherits the session; Haiku is blocked, and Fable runs only when the owner picks it.'
   local mc='- **Never name a model** — every spawn inherits the session.'
@@ -1416,7 +1423,7 @@ heal_claudemd() { # append the marked efficiency section to the repo's OWN CLAUD
   local n1='- **Long, mechanical, no judgement in it?** Run it yourself, detached: one command per line in a file, then'
   local n2='  `bash ops/polaris bg run <name> --steps <file>` and collect once. 🚩 only what needs a person, only while they are here.'
   local ml='' me='' mt='' mhit=0 hhit=0 hold=0 he='' ht=''
-  if grep -qF -e "$ma" -e "$mb" -e "$mc" -e "$mo" -e "$h1" -- "$f" 2>/dev/null; then
+  if grep -qF -e "$ma" -e "$mb" -e "$mc" -e "$mo" -e "$h1" -e "$p1" -e "$p2" -- "$f" 2>/dev/null; then
     # `|| { mhit=0; hhit=0; }`: under the CLI's set -e a failed write must neither kill heal nor leave a half copy.
     # hold=1: an H1 seen and not yet printed — it changes only if the very next line is H2.
     {
@@ -1432,13 +1439,15 @@ heal_claudemd() { # append the marked efficiency section to the repo's OWN CLAUD
         fi
         if [ "$hhit" = 0 ] && [ "$ml" = "$h1" ]; then hold=1; he="$me"; ht="$mt"; continue; fi
         if [ "$mhit" = 0 ] && { [ "$ml" = "$ma" ] || [ "$ml" = "$mb" ] || [ "$ml" = "$mc" ] || [ "$ml" = "$mo" ]; }; then ml="$mn"; mhit=1; fi
+        if [ "$phit" = 0 ] && { [ "$ml" = "$p1" ] || [ "$ml" = "$p2" ]; }; then ml="$pn"; phit=1; fi
         printf '%s%s%s' "$ml" "$me" "$mt"
       done < "$f"
       if [ "$hold" = 1 ]; then printf '%s%s%s' "$h1" "$he" "$ht"; fi
-    } > "$f.heal-tmp" 2>/dev/null || { mhit=0; hhit=0; }
-    if [ "$mhit$hhit" != 00 ] && mv -f "$f.heal-tmp" "$f" 2>/dev/null; then
+    } > "$f.heal-tmp" 2>/dev/null || { mhit=0; hhit=0; phit=0; }
+    if [ "$mhit$hhit$phit" != 000 ] && mv -f "$f.heal-tmp" "$f" 2>/dev/null; then
       if [ "$mhit" = 1 ]; then note "healed: CLAUDE.md — the model line now says helpers are sized by route (your prose untouched)"; fi
       if [ "$hhit" = 1 ]; then note "healed: CLAUDE.md — the long-command lines now say run it yourself, detached (your prose untouched)"; fi
+      if [ "$phit" = 1 ]; then note "healed: CLAUDE.md — the contexts line now names two costs, time and tokens (your prose untouched)"; fi
     else
       rm -f "$f.heal-tmp" 2>/dev/null || true
     fi
@@ -1448,10 +1457,11 @@ heal_claudemd() { # append the marked efficiency section to the repo's OWN CLAUD
     printf '\n%s\n' "$HEAL_MARK"
     printf '%s\n' '## Token efficiency — the first property'
     printf '%s\n' ''
-    printf '%s\n' 'Every token is the owner'"'"'s money. Finish the task, prove it, spend as little as possible — the'
+    printf '%s\n' 'A run spends two things of the owner'"'"'s: time and tokens. Finish the task, prove it, waste neither — the'
     printf '%s\n' 'lookup ladder and the ask-first rule live in the POLARIS block above (FEWEST HOPS).'
     printf '%s\n' ''
-    printf '%s\n' '- **Prefer ONE context over three**, and the smallest check that proves the change.'
+    printf '%s\n' "$pn"
+    printf '%s\n' '- **Run the smallest check that proves the change** — never a full suite for a small diff.'
     printf '%s\n' "$mn"
     printf '%s\n' "$n1" "$n2"
     printf '%s\n' ''

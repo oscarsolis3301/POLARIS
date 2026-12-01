@@ -1,6 +1,29 @@
 # POLARIS lib/route.sh — choosing the lane, sourced by ops/polaris (the lib loader): triage, route,
 # and depth. Moved out of observe.sh unchanged (ops/contracts/minutes.md § 3).
 
+_triage_indep() { # _triage_indep <ID>… — never-stall § 13.1: rc 0 when two or more ready tasks have
+  # pairwise disjoint files_owned (pat_overlap) and no depends_on naming another of them.
+  local a b pa pb da
+  [ $# -ge 2 ] || return 1
+  for a in "$@"; do
+    da=" $(fm_list depends_on "$BOARD/ready/$a.md" | tr ',[]\n' '    ') "
+    for b in "$@"; do
+      [ "$a" = "$b" ] && continue
+      case "$da" in *" $b "*) return 1;; esac
+      while IFS= read -r pa; do [ -n "$pa" ] || continue
+        while IFS= read -r pb; do [ -n "$pb" ] || continue
+          pat_overlap "$pa" "$pb" && return 1
+        done <<EOF
+$(fm_list files_owned "$BOARD/ready/$b.md")
+EOF
+      done <<EOF
+$(fm_list files_owned "$BOARD/ready/$a.md")
+EOF
+    done
+  done
+  return 0
+}
+
 cmd_triage() { # triage [<ID…>] — print the LANE this board's work belongs in: solo | express | full | tidy.
   # The six conditions below were prose in CONDUCTOR.md, which meant a model re-derived them from
   # the board every run — reading task files, weighing points, re-reading CONVENTIONS — and paid
@@ -18,7 +41,7 @@ cmd_triage() { # triage [<ID…>] — print the LANE this board's work belongs i
   # the run, not the first claim) — `claim`'s first-claim write (builder.sh) stays the fallback for
   # a bare `start`. No IDs ⇒ every branch below is byte-identical to before.
   local n=0 id="" f base pts risk owned p why="" lane=full k sum big
-  local named=0 first_id="" active_n=0 aid
+  local named=0 first_id="" active_n=0 aid ids=""
   # publish: pr (publish-modes.md v2): one fetch per run, silent. T-230 owns `next` (handover.sh),
   # so triage — run once per run, first — is the sync point. Direct mode: cmd_sync is a no-op.
   cmd_sync >/dev/null 2>&1 || true
@@ -164,9 +187,16 @@ $owned
 EOF
       fi
       if [ -n "$why" ]; then printf 'full\n'; note "$id: $why"; return 0; fi
-      sum=$((sum + pts)); [ "$pts" -gt "$big" ] && big="$pts"
+      sum=$((sum + pts)); [ "$pts" -gt "$big" ] && big="$pts"; ids="$ids $id"
     done
     if [ "$(cfg express auto)" = "off" ]; then printf 'full\n'; note "express: off in CONVENTIONS.md"; return 0; fi
+    # never-stall § 13.1: `pace: fast` (the default) — independent work builds side by side. The owner's
+    # time is a cost too, and `speed` measures parallel lanes as the most cards per hour here. `thrifty`
+    # leaves the solo budget below to decide, exactly as before.
+    if [ "$(cfg pace fast)" != thrifty ] && _triage_indep $ids; then
+      set -- $ids
+      printf 'full\n'; note "pace: fast — $# independent tasks build side by side"; return 0
+    fi
     if [ "$big" -le 3 ] && [ "$n" -le 4 ] && [ "$sum" -le 6 ]; then
       printf 'solo\n'
       note "$n tasks · $sum pts ≤ 6 — one context (~7,300 tokens cold start) beats a full wave's $((n + 3)) contexts (~$(( (n + 3) * 7300 )) tokens); work them one at a time: claim → build → land --express → next"

@@ -31,7 +31,7 @@ printf '%s\n' "$OUT" | grep -c 'T-2'
 # --- an ID that is not in ready/ or active/ is a hard error: rc 1, nothing on stdout. -----------
 OUT="$(bash "$KIT" triage T-2 T-999 2>/dev/null)"; RC=$?
 printf 'rc=%s out=%s\n' "$RC" "${OUT:-<empty>}"
-# --- no IDs at all stays byte-identical: BOTH ready tasks count, so n=2 prices contexts. ---------
+# --- no IDs at all: BOTH ready tasks count; independent, so `pace: fast` (never-stall § 13.1) → full.
 bash "$KIT" triage 2>&1 | sed -n 1p
 # --- scope recording: with a session id, triage T-2 writes T-2's plan (not FIX-1's, not merged). -
 export CLAUDE_CODE_SESSION_ID=rs-sid

@@ -9,10 +9,11 @@ owner prose: intact
 <!-- POLARIS:EFFICIENCY -->
 ## Token efficiency — the first property
 
-Every token is the owner's money. Finish the task, prove it, spend as little as possible — the
+A run spends two things of the owner's: time and tokens. Finish the task, prove it, waste neither — the
 lookup ladder and the ask-first rule live in the POLARIS block above (FEWEST HOPS).
 
-- **Prefer ONE context over three**, and the smallest check that proves the change.
+- **Two costs: your time and tokens.** Independent cards build in parallel by default (`pace: fast`); thrift targets waste — re-reading, a whole suite for a small diff, a strong model running plain commands, idle waiting.
+- **Run the smallest check that proves the change** — never a full suite for a small diff.
 - **Size every helper** — pass the model and effort `route` prints on each spawn; Haiku runs only the kit's job runner, and Fable runs only when the owner picks it.
 - **Long, mechanical, no judgement in it?** Run it yourself, detached: one command per line in a file, then
   `bash ops/polaris bg run <name> --steps <file>` and collect once. 🚩 only what needs a person, only while they are here.

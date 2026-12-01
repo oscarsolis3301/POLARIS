@@ -1,0 +1,14 @@
+== a. T-1 lands on the open wave, T-4 is handed off only ==
+land rc=0
+T-1: review · T-4: review · T-1 on main: no
+== b. promote ==
+promote rc=0
+held: T-3 — waits on T-4 (review)
+T-2: ready · T-3: backlog
+== c. drift ==
+ready-gate findings: 0
+== d. claim T-2: cut from the wave tip ==
+claim rc=0
+cut from the wave tip: yes
+key = wave tip: yes
+T-1's f in the worktree: y
