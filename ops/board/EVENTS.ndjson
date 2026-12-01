@@ -1816,3 +1816,4 @@
 {"ts":1796108608,"ev":"handoff","id":"T-369","who":"oscar@Dino","note":""}
 {"ts":1796108657,"ev":"done","id":"T-375","who":"oscar@Dino","note":"","pts":8}
 {"ts":1796108660,"ev":"grant","id":"T-357","who":"oscar@Dino","note":"ops/tests/cfg-layers.expected"}
+{"ts":1796108665,"ev":"done","id":"T-379","who":"oscar@Dino","note":"","pts":2}
