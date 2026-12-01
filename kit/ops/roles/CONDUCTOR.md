@@ -409,6 +409,10 @@ work.
    board holds the detail. It quotes the plan's `projected:` line beside the real time, says where
    the time went (`bash ops/polaris speed`), lists the owner-only "record" items (they are never
    cards) and the release steps `finish` ran (`bash ops/polaris step list <slug>`) and names each task an `away:` line reported (merged on the approved plan's yes).
+   **Run it yourself:** a command goes to the owner only after the kit or Claude Code refused it for
+   you, and you quote that refusal — `prefs --set auto_major=on` is run, never handed over. The
+   "yours" list holds only quoted refusals and steps that need a person by nature (another machine,
+   a sign-in or one-time code, the autonomy dial): `bash ops/polaris doc PROTOCOL "SAVE HOPS"`.
    Then, and only then, run `bash ops/polaris finish` — the one command that decides how this run
    ends. It re-checks the board mechanically (nothing building, nothing waiting to land, `ready/`
    drained per `drain:`, no unmerged `integrate/<date>`, no orphan locks, clean tree, `qa` green on

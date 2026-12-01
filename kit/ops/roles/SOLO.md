@@ -147,6 +147,8 @@ Do not read `ops/board/**` in bulk; `board-fm` exists for that.
    everything left needs a person — close with its `⛔ waiting on you:` lines, no 🎉, no looping. Away,
    both endings end with `run: <total> - …`; quote it as where the time went. What needs a person is
    `PLANNER.md` § Needs you before I start; anything else long and mechanical you run yourself.
+   **Run it yourself:** a command goes to the owner only after the kit or Claude Code refused it for
+   you, and you quote that refusal (`bash ops/polaris doc PROTOCOL "SAVE HOPS"`).
    Every close also says how long the run took and where the time went (`bash ops/polaris speed`),
    and names each task an `away:` line reported. Full shape in `.claude/output-styles/polaris.md` § How a session ends.
 
