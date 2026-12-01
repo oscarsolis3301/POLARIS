@@ -33,3 +33,5 @@ printf 'bgwatch-progress-pulse-after-bg %s\n' "$(grep -c ' bg bgwatch progress p
 # join answers above the environment block, so it runs where there is no ops/ at all.
 printf 'join-migrate-need-scoped %s\n' "$(grep -c '^  join|migrate)  _mods="core ownership admin bg store join" ;;' kit/ops/polaris | tr -d ' ')"
 printf 'join-before-env %s\n' "$(sed -n '/^# ---------------------------------------------------------------- resolve env/q;p' kit/ops/polaris | grep -c 'join) shift; cmd_join "\$@"; exit' | tr -d ' ')"
+# beat loads only core and progress (never-stall § 4.1): a sign of work cheap enough to run every few minutes.
+printf 'beat-need-scoped %s\n' "$(grep -c '^  beat)          _mods="core progress" ;;' kit/ops/polaris | tr -d ' ')"

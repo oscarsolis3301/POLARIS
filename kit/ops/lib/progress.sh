@@ -194,3 +194,82 @@ _progress_tick() { # _progress_tick <dir> <pid> <cwd> <now> <warn> <kill> <every
   esac
   PROG_V="$v"
 }
+
+# ---- signs of work on demand (never-stall § 4, T-356): beat, watch, the long-command record ----
+
+_progress_text() { # _progress_text <text> → PROG_T: the first 160 characters, TAB/CR/newline → one space
+  local t="${1//$'\r'/ }"
+  t="${t//$'\t'/ }"; t="${t//$'\n'/ }"
+  PROG_T="${t:0:160}"
+}
+
+cmd_beat() { # beat <ID> -m "<what>" | beat --job <name> -m "<what>" — a sign of work (never-stall
+  # § 4.1): one local file, no commit, no EVENTS line, no lock. <ID> → .polaris/run/beat/<ID> and the
+  # worktree's polaris-beat; --job <name> → that job's beat file, which the watchdog reads (§ 2.2).
+  local u='usage: polaris beat <ID> -m "<what>" | beat --job <name> -m "<what>"' job="" id f
+  [ "${1:-}" = --job ] && { job=1; shift; }
+  id="${1:-}"
+  case "$id" in ''|*[!A-Za-z0-9._-]*) die "$u";; esac
+  [ $# -eq 3 ] && [ "$2" = -m ] && [ -n "$3" ] || die "$u"
+  _progress_text "$3"
+  if [ -n "$job" ]; then
+    f="$PRIMARY/.polaris/bg/$id"
+    [ -d "$f" ] || die "beat: no job $id — bash ops/polaris bg status lists them"
+    f="$f/beat"
+  else
+    mkdir -p "$PRIMARY/.polaris/run/beat"
+    f="$PRIMARY/.polaris/run/beat/$id"
+    [ ! -d "$GCD/worktrees/$id" ] || : 2>/dev/null > "$GCD/worktrees/$id/polaris-beat" || true
+  fi
+  printf '%s\t%s\n' "$(date +%s)" "$PROG_T" > "$f"
+  printf 'beat: %s · %s\n' "$id" "$PROG_T"
+}
+
+cmd_watch() { # watch [--name <n>] [--max <s>] [--idle <s>] -- <cmd…> — `bg run` + `bg wait` in one
+  # call (never-stall § 4.2): the command runs as a watched background job; the wait is bounded
+  # (default 150 s) and exits with bg wait's code. Still running → ONE resumable `--max 120` line.
+  # --idle <s> rides through to bg run (this job's no-progress kill, § 2.4).
+  local u='usage: polaris watch [--name <n>] [--max <s>] -- <cmd…>' n="" max=150 idle="" dd="" l r
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --name) [ $# -ge 2 ] || die "$u"; n="$2"; shift 2;;
+      --max)  [ $# -ge 2 ] || die "$u"; max="$2"; shift 2;;
+      --idle) [ $# -ge 2 ] || die "$u"; idle="$2"; shift 2;;
+      --)     dd=1; shift; break;;
+      *)      die "$u";;
+    esac
+  done
+  [ -n "$dd" ] && [ $# -gt 0 ] || die "$u"
+  case "$max" in ''|*[!0-9]*) die "watch: --max takes seconds, got '$max'";; esac
+  [ -n "$n" ] || n="w-$(date +%s)"
+  if [ -n "$idle" ]; then bg_run "$n" --idle "$idle" -- "$@"; else bg_run "$n" -- "$@"; fi
+  bg_wait "$n" --max "$max" | while IFS= read -r l; do
+    [ "$l" != "still running — bash ops/polaris bg wait $n" ] || l="$l --max 120"
+    printf '%s\n' "$l"
+  done
+  r="${PIPESTATUS[0]}"
+  return "$r"
+}
+
+_progress_long() { # _progress_long <name> <dir> — bg wait's green verdict (never-stall § 4.3): a job
+  # that ran > 100 s appends `<first three words>\t<seconds>` to .polaris/bg/long.tsv, once per job
+  # dir (marker <dir>/long). Never a kit command (either of its first two words ends in ops/polaris),
+  # never a prefix already in the file. rc 0 always.
+  local d="$2" f="$PRIMARY/.polaris/bg/long.tsv" s="" e="" c="" p a b
+  [ ! -f "$d/long" ] || return 0
+  read -r s 2>/dev/null < "$d/start" || true; s="${s%$'\r'}"
+  read -r e 2>/dev/null < "$d/end" || true; e="${e%$'\r'}"
+  case "$s$e" in ''|*[!0-9]*) return 0;; esac
+  [ -n "$s" ] && [ -n "$e" ] && [ $(( e - s )) -gt 100 ] || return 0
+  : > "$d/long"
+  read -r c 2>/dev/null < "$d/cmd" || true
+  set -f; set -- ${c%$'\r'}; set +f
+  [ $# -gt 0 ] || return 0
+  case "$1" in *ops/polaris) return 0;; esac
+  case "${2:-}" in *ops/polaris) return 0;; esac
+  p="$1"; [ $# -lt 2 ] || p="$p $2"; [ $# -lt 3 ] || p="$p $3"
+  if [ -f "$f" ]; then
+    while IFS=$'\t' read -r a b; do [ "$a" != "$p" ] || return 0; done < "$f"
+  fi
+  printf '%s\t%s\n' "$p" "$(( e - s ))" >> "$f"
+}

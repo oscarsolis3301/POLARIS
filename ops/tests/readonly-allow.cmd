@@ -230,3 +230,18 @@ SR 'json Bash ask' '{"tool_name":"Bash","tool_input":{"command":"tee out.txt"}}'
 SR 'json another tool' '{"tool_name":"Read","tool_input":{"file_path":"a"}}'
 SR 'no stdin at all' ''
 rm -rf "$SRF"
+# --- never-stall § 4.4 (T-356): `beat` writes only local files (no commit, no board, no spawn), so
+#     every form of it is a read here; `watch` runs a command, which must be judged — it keeps its prompt.
+while IFS= read -r c; do
+  [ -z "$c" ] && continue
+  case "$c" in '#'*) continue;; esac
+  printf '%s  %s\n' "$(bash "$H" --test "$c")" "$c"
+done <<'BEATCASES'
+bash ops/polaris beat T-1 -m x
+bash ops/polaris beat T-356 -m "building the watch verb"
+bash ops/polaris beat --job qa -m "running tests"
+bash ops/polaris beat T-1 -m x && bash ops/polaris bg status
+bash ops/polaris watch -- true
+bash ops/polaris watch --name t --max 60 -- npm test
+bash ops/polaris beat T-1 -m x && bash ops/polaris watch -- true
+BEATCASES
