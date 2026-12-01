@@ -1940,3 +1940,4 @@
 {"ts":1796167498,"ev":"new","id":"T-399","who":"oscar@Dino","note":"ready","pts":2}
 {"ts":1796167499,"ev":"new","id":"T-400","who":"oscar@Dino","note":"backlog","pts":3}
 {"ts":1796167536,"ev":"new","id":"T-401","who":"oscar@Dino","note":"ready","pts":1}
+{"ts":1796167574,"ev":"claim","id":"T-401","who":"oscar@Dino","note":"","pts":1}
