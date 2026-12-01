@@ -124,7 +124,7 @@ So POLARIS collapses SESSIONS, never CHECKS:
 |---|---|---|
 | `solo` | **1** | small and few, nothing a human must decide — `triage` prints the budget it applied and the arithmetic behind it |
 | `express` | 2 | one small task, one builder, one integrator |
-| `full` | 4+ | anything else — real parallelism, real merge risk |
+| `full` | 4+ | anything else — real parallelism, real merge risk; under `pace: fast` (the default) also two or more independent tasks: one builder per card, all spawned at once |
 
 Every gate the long path runs, SOLO runs: `verify` (ownership + RULES), the task's `verify:` list,
 the test run the change's size calls for at `land --express` (`polaris depth` — the whole suite only
@@ -133,7 +133,8 @@ change fit the lane, **the lane is wrong** — release it back and take the full
 
 **Checks cost no tokens — they cost minutes.** Each card pays a claim, a worktree, its `verify:`
 list, a land and a share of a seal, so ten one-point cards cost far more wall time than one card of
-ten. **The unit to save is a card.** A card runs its own checks and the full suite runs once per
+ten. **The unit to save is a card.** Parallel lanes are not that waste: under `pace: fast` a card
+starts as soon as its dependencies have LANDED on the open wave — it never waits for the seal. A card runs its own checks and the full suite runs once per
 wave (Invariant 4); a chain of dependent work is one card of up to 13 points with `steps:`, built one
 commit per step (Invariant 2); and `speed --plan <slug>` prices a plan before it is approved, against
 `target_minutes:` (default 60). One heavy job (a verify list, `qa`, the express suite, the push) runs
@@ -160,7 +161,8 @@ at all and delegates each one to a fresh subagent, so roles still never mix insi
 since 6.1.0; unset composes to `self` in code, because `update` never rewrites an installed
 CONVENTIONS). SOLO and `land --express` proved one session can carry one task from claim to merged;
 `landing: self` generalizes the precedent: a Builder's `handoff` continues into a lease-gated
-`land`, and the last lane out seals the wave. This is not a second role in the session — the
+`land`, and the last lane out starts the seal as its own job (`seal-<date>`, watched and time-limited)
+— the handoff returns right after its land; the conductor collects the seal. This is not a second role in the session — the
 integration lease IS the Integrator (Invariant 9): there is exactly one holder at any instant, and
 taking it is what makes a session one. No check moves: verify/ownership/RULES still gate the
 handoff, `land` is still squash + audit, the full suite still runs once per wave, and the hard
@@ -372,10 +374,11 @@ The lookup ladder lives in § SAVE HOPS.
 - Phrase is tier-relative on purpose: models change, the routing rule doesn't.
 
 ## LONG COMMANDS — living under the 600s tool cap
-A foreground tool call is capped at 600s (600000ms). Past its timeout the harness moves the call to the
-background (a subagent's at about 180 s) and its output comes back only as a completion notification —
-which wakes a top-level session, never a subagent whose turn has ended. So a long command starts
-detached from the outset and its rc file is the truth. MEASURED on this repo, so nobody re-measures:
+A foreground tool call is capped at 600s (600000ms). At its timeout the harness MOVES the call to the
+background (a subagent's at about 180 s) — it is not killed — and whoever started it, a background
+subagent included, is told when it ends. But nothing watches it there: no budget, no idle check, and a
+subagent whose turn has ended never collects it. So anything that may take over a minute starts under
+the watchdog from the outset (`watch`, `bg run` — § SIGNS OF WORK) and its rc file is the truth. MEASURED on this repo, so nobody re-measures:
 
 | command | measured | under the cap? |
 |---|---|---|
@@ -404,8 +407,9 @@ CI and `pack.py --dogfood` always run `full`, serially, and never read the stamp
 
 Three bands, and the band is a property of the MEASURED time, not of how important the command feels:
 1. **Under ~60s** — plain foreground call. No ceremony.
-2. **60s to the cap** — foreground WITH an explicit tool timeout ≥ the measured time (600000ms for
-   anything near the top of the range). A defaulted timeout is how suites die at 120s.
+2. **May take over a minute** — `bash ops/polaris watch -- <cmd>`: `bg run` + `bg wait --max 150` in
+   one call; still running → it prints the one `bg wait <n> --max 120` line to repeat. Never `&`, a
+   background call or a long tool timeout: the checkout guard refuses those (§ SIGNS OF WORK).
 3. **Past ~300s, or past the cap** — `ops/polaris bg run <key>` (a bare CONVENTIONS suite key: `test` ·
    `test_fast` · `lint` · `typecheck` · `build` · `uat` · `qa`, or `<name> -- <cmd…>`), then wait the
    way the table below names for where you are. `bg tail` reads the log without waiting.
@@ -415,7 +419,7 @@ of polling it; the Haiku runner sits between):
 
 | situation | path |
 |---|---|
-| any job measured or expected < 300 s | foreground with an explicit timeout ≥ the measured time |
+| any job measured or expected < 300 s | `bash ops/polaris watch -- <cmd>` (under ~60 s: plain foreground) |
 | top-level session, ≥ 300 s | `bg run <name> -- <cmd>` · ONE `bg wait <name> --done` with `run_in_background: true` · end the turn; the harness wakes it once; the rc file is the truth |
 | top-level, ≥ 300 s, no background wake-up in this harness, `runner:` not `off` | spawn the runner (`route --role RUNNER` prints `agent: polaris-runner`) with the job name |
 | builder subagent | collect in-turn with `bg wait <name> --max 120` while rc 2, or hand `running: <name>` up to the caller |
@@ -426,9 +430,9 @@ of polling it; the Haiku runner sits between):
 past its budget and was killed, retried, killed again (§ AWAY RUNS). The runner only ever waits and
 reads the tail; the caller starts the job and names the command.
 
-- **SUBAGENT rule — never end a turn with a job still running.** Your existence ends with your turn,
-  and completion notifications re-invoke only the TOP-LEVEL session, so a job you leave behind has
-  nobody left to collect it and needs a conductor rescue (two of those last sprint). Poll INSIDE your
+- **SUBAGENT rule — never end a turn with a job still running.** You are told when your own
+  background command ends only while you still exist; your existence ends with your turn, so a job
+  you leave behind has nobody left to collect it and needs a conductor rescue (two of those last sprint). Poll INSIDE your
   turn: chunked `bg wait` until it returns a verdict, then report.
 - **TOP-LEVEL rule** — the main session waits with ONE backgrounded `bg wait <name> --done`
   (`run_in_background: true`), because it is the one context a completion notification can wake.
@@ -440,6 +444,57 @@ reads the tail; the caller starts the job and names the command.
   instead of 1225s. Start it at the top of the wave gate and drain `review/` while it runs.
 - Mechanics — registry layout, rc-file-first verdicts (a pid check alone NEVER declares one), one-slot
   rotation, the `finish` guard — are specified in `ops/contracts/bg-jobs.md`.
+
+## SIGNS OF WORK — nothing runs for long without showing it
+A run never waits on something that does nothing. Every lane and every job shows signs of work, and
+whatever shows none for 10 minutes is warned, stopped, retried once and parked — while real work is
+never taken for a hang. **Any one of these counts:**
+- the job's output grew (any line — a script's `POLARIS-BEAT: <what>` lines are simply output);
+- its processes changed, or it used CPU (≥ 1 s a minute: `silent` — working quietly, never stopped);
+- files in its folder changed (checked only once it looks idle);
+- a beat: `bash ops/polaris beat <ID> -m "<what>"` for a lane, `beat --job <name> -m "<what>"` for a
+  job; every tool call a session makes inside a task folder beats for that task too.
+
+**The watchdog** samples every `bg run` / `watch` job once a minute. After `idle_warn_minutes`
+(default 5) flat: one line, `bg: no sign of work for 5m (flat: <names>) — killed at 10m unless it
+moves`, and a deeper look (the whole process tree's CPU, `git status`). After `idle_minutes` (default
+10) flat: the whole process tree is stopped, `bg: hung — idle 10m · flat: <names> · last lines:`,
+and the job is retried once (`bg_retries`); hung again → `bg wait` exits 4 with the ⛔ line. A lane
+that gets exit 4 parks its card — `bash ops/polaris release <ID> --to blocked -m "<job> hung: <the ⛔
+line>"` — and reports `parked:`. Budgets still apply on top (§ AWAY RUNS).
+
+**Why `watch` exists.** Only a job started by POLARIS has a watchdog, so anything that may take over
+a minute runs as `bash ops/polaris watch -- <cmd>` (or `bg run <name> -- <cmd>` + `bg wait`). The
+checkout guard refuses the other ways to run long — a background call, a tool timeout over 170 s in
+a subagent (300 s at the top), a trailing `&` / `nohup` / `Start-Process`, or a command that already
+took over 100 s here (learned in `.polaris/bg/long.tsv`) — with the line naming `watch`.
+
+**Beats are the lane's job.** At least every 10 minutes of work and before any wait:
+`bash ops/polaris beat <ID> -m "<what you are doing>"`. A script you write prints
+`POLARIS-BEAT: <what>` after every step, each step under a minute. Beat from real progress, never
+from a timer: a timer beats for a hung step too.
+```bash
+for f in "$@"; do
+  run_one "$f"
+  echo "POLARIS-BEAT: $f done"
+done
+```
+```python
+for item in items:
+    run_one(item)
+    print(f"POLARIS-BEAT: {item} done", flush=True)
+```
+
+**The 10-minute pulse.** A run with lanes out arms `pulse --brief` every `pulse_minutes` (default 10):
+the verdict, `last outcome <age> ago · landed n of m`, then one line per lane — its last beat and its
+job's state. Results over activity: a card with no beat and no job progress for `idle_minutes` is
+stalled, and the ladder runs `act nudge <ID>` → `act release <ID>` → `act release <ID> --to blocked`;
+a step at twice its expected time says `act overdue <step>`, at three times `act stop <step>`.
+"Tests are still starting" is never progress.
+
+**`bash ops/polaris reap [--dry-run]`** stops only processes POLARIS started and marked — its jobs,
+its goldens, the lanes of cards no longer active — whole tree, one line each, never by name.
+Anything without a POLARIS mark is never touched.
 
 ## AWAY RUNS — budgets, the pulse, parked
 A plan approved into auto mode **arms** the run (`.polaris/run/<sid>.armed`, written by the
@@ -456,9 +511,10 @@ unarmed, every command prints what it always did.
   does not cover, the measured suite time). The full list is `PLANNER.md` § Needs you before I start.
 - **Mid-run: `bash ops/polaris defer -m "why" -- <cmd…>`** parks a step that needs a person and the
   run keeps going; the close names it.
-- **The pulse.** At approval the conductor arms a timer every `pulse_minutes` (default 30) that runs
-  `bash ops/polaris pulse` — it says `ok` / `act` / `parked` / `done` off the board — and deletes the
-  timer at `done` or `parked`. `pulse --reenter` resumes a stalled run from the board (`reentry_max`).
+- **The pulse.** When the FIRST lane spawns — any run, away or not — the conductor arms a timer every
+  `pulse_minutes` (default 10) that runs `bash ops/polaris pulse --brief` — line 1 says `ok` / `act` /
+  `parked` / `done` off the board, then one line per lane — and deletes the timer at `done` or
+  `parked` (§ SIGNS OF WORK). `pulse --reenter` resumes a stalled run from the board (`reentry_max`).
 - **Stall lines.** A busy heavy slot or lease, armed, says `queued:` once and never waits on it; the
   Stop gate blocks an armed session that tries to stop with work left, and after three blocks writes
   `.polaris/run/stalled` and lets it go — the close names it.
