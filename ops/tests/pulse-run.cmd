@@ -92,3 +92,20 @@ echo '== not armed, a card in active/: the pulse acts (never-stall § 7.1) — o
 mk active T-P5 normal src/a.txt
 P
 rm -f ops/board/active/T-P5.md
+
+echo '== defer --ask: a waiting question, command - ; with a command, or with no -m: usage =='
+bash "$KIT" defer --ask -m "ship it?" -- echo hi 2>&1; echo "rc $?"
+bash "$KIT" defer --ask 2>&1; echo "rc $?"
+bash "$KIT" defer --ask -m "ship the What's New text as drafted?" 2>&1; echo "rc $?"
+awk -F'\t' 'NR > 1 { print "row: <epoch> | " $2 " | " $3 " | fields " NF }' "$RUN/deferred.tsv"
+
+echo '== preflight (never-stall § 14): a recorded release step needs a yes; armed with no notify: warns =='
+mkdir -p ops/board/steps
+printf '1\tprod\tmigrate the database\tbash migrate.sh\tapproved someone 2026-12-01\n2\tpublish\tthe release tag\tgit tag v1\trecorded\n3\tcontent\tthe What'"'"'s New text\t-\trecorded\n' > ops/board/steps/fix.tsv
+arm
+bash "$KIT" preflight fix 2>&1; echo "rc $?"
+rm -f "$RUN/pr-sid.armed" ops/board/steps/fix.tsv
+echo '== preflight: the plan text from $HOME/.claude/plans naming the slug (it names gh) =='
+mkdir -p "$HOME/.claude/plans"; printf '# plan fix\nopen the PR with gh pr create\n' > "$HOME/.claude/plans/some-plan.md"
+bash "$KIT" preflight fix 2>&1 | grep -c 'gh '
+rm -rf "$HOME/.claude/plans"

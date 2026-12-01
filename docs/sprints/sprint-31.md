@@ -546,7 +546,7 @@ No other change.
 - amend: verify[1] "grep -q Anything that may take over a minute kit/ops/roles/PLANNER.md" → "grep -q SIGNS kit/ops/roles/PLANNER.md" — conductor: one-word pattern (amend drops quotes): SIGNS appears only in the new wording
 
 ## T-383 — reap is a decided verb - excluded from --setup's pre-approved list until the owner chooses otherwise
-points 1 · risk normal · landed 0a3a3a96 (2026-12-01) · claimed 2026-12-01
+points 1 · risk normal · landed 0a3a3a96 (2026-12-01) · claimed 2026-12-01 → done 2026-12-01
 files touched: kit/ops/bootstrap.py, ops/tests/setup-narrow.cmd
 
 ### Why
@@ -559,7 +559,7 @@ purpose (if there is such a comment; never add it to `_NARROW_VERBS`). setup-nar
 byte-identical.
 
 ## T-384 — "Release 7.1.0, never stall - version 7.1.0, its changelog with measured claims only, and every golden of the plan run once on the joined tree"
-points 2 · risk normal · landed 853b3719 (2026-12-01) · claimed 2026-12-01
+points 2 · risk normal · landed 853b3719 (2026-12-01) · claimed 2026-12-01 → done 2026-12-01
 files touched: CHANGELOG.md, kit/ops/VERSION
 
 ### Why
@@ -577,3 +577,43 @@ conductor's release ritual — not this card's.
 - [ ] kit/ops/VERSION `version: 7.1.0`
 - [ ] CHANGELOG `## 7.1.0 — <date>` first; measured claims only; names the owner's one step (re-run `python polaris-v5.zip --setup`) and how to switch auto_major on
 - [ ] the joined-tree golden run green (verify line 3)
+
+## T-385 — Release steps the plan's one yes covers - record them, approve them with the plan, run them in order
+points 5 · risk normal · landed c09f3fbe (2026-12-01) · claimed 2026-12-01
+files touched: kit/ops/bootstrap.py, kit/ops/lib/builder.sh, kit/ops/lib/steps.sh, kit/ops/polaris, ops/tests/api-kit.expected, ops/tests/plan-approval.cmd, ops/tests/plan-approval.expected, ops/tests/setup-narrow.cmd, ops/tests/step-run.cmd, ops/tests/step-run.expected
+
+### Why
+ops/contracts/never-stall.md § 14.1. On 2026-11-30 a Sonoba run waited all night for a production step, a
+TestFlight upload and a content sign-off because the plan's one yes (`approve --plan`) only covers board
+cards and release steps were never cards. Add a `step` verb (new module kit/ops/lib/steps.sh: `step add
+<slug> --kind prod|publish|content -m "<what>" [-- <cmd>]`, `step list [<slug>]`, `step run <slug>`) over the
+board file `ops/board/steps/<slug>.tsv`, with board mutations through the kit's existing board-commit helpers
+(read how `note`/`new` commit to refs/heads/polaris/board). Extend `cmd_approve_plan` (builder.sh ~:938) to
+mark every recorded step row `approved` in the same board commit and print `+ <k> release step(s)`. `step
+run` runs approved rows in order under the bg watchdog (job `step-<slug>-<n>`), records done/failed, stops at
+the first failure; a `content` row with no command is done at once; auto-mode arming alone approves nothing.
+Decide the new verb in --setup: `step` is EXCLUDED from pre-approval (it runs commands of the plan's
+choosing, like `bg`/`watch`) — add it to the comment above `_NARROW_VERBS` in bootstrap.py and to the
+setup-narrow golden's exclusion list; never to `_NARROW_VERBS`. New golden step-run per § 14.1; plan-approval
+gains appended cases only. Another card (R2) wires `finish`/`_fin_gated`/`preflight` to the step file by its
+documented format — do not edit qa.sh or pulse.sh.
+
+## T-386 — A waiting question is recorded, finish and pulse see it, the owner is told once and the check-in stops
+points 5 · risk normal · landed bbfd328d (2026-12-01) · claimed 2026-12-01
+files touched: kit/ops/lib/core.sh, kit/ops/lib/pulse.sh, kit/ops/lib/qa.sh, ops/tests/pulse-parked.cmd, ops/tests/pulse-parked.expected, ops/tests/pulse-run.cmd, ops/tests/pulse-run.expected
+
+### Why
+ops/contracts/never-stall.md § 14.1 (finish/gate/preflight wiring) and § 14.2. On 2026-11-30 a Sonoba run
+parked three questions in a private notes file finish never read, then re-asked them at every check-in all
+night. (1) `defer --ask -m "<question>"` (cmd_defer, pulse.sh ~:282) records a question with no command.
+(2) `_fin_gated` (qa.sh ~:416) lists deferred questions and every `recorded`/`failed` row of
+`ops/board/steps/<bound slug>.tsv` (format in § 14.1; read the file directly, no dependency on steps.sh).
+(3) `finish`, after its suite is green and base is pushed, runs `"$SELF" step run <slug>` when that verb
+exists and the step file has approved rows (`finish --no-steps` skips). (4) `pulse` says `parked` once
+everything left is owner-gated, with the CronDelete note from § 14.2. (5) `notify_fire` (core.sh ~:406)
+fires a given (event, id, note) once per run (`.polaris/run/notified/<hash>`), and notify-gate question uses
+it. (6) `preflight` flags recorded-but-unapproved steps, warns when `notify:` is unset on an away run, and
+reads the plan from plans/<slug>.md or $HOME/.claude/plans/*.md. Add NO new top-level function names the
+lib-census/api-kit goldens list (R1 owns those goldens) — extend existing functions or use local helpers;
+if impossible, return NEEDS PATH. Existing goldens other than the owned ones stay byte-identical.
+- finish --no-steps works only as finish's first argument: the dispatch in kit/ops/polaris (T-385's file) passes ${1:-} alone; notify_fire de-dupes gate-severity notices only (run = armed epoch, else session id), info events fire as before

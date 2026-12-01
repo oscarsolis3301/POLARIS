@@ -45,6 +45,8 @@ cmd_pulse() { # pulse [--reenter|--brief] — reap first (only budgets kill); li
 _pulse_say() { # _pulse_say — cmd_pulse's verdict line and notes (its locals: pk a act sc run sid now).
   if [ -n "$pk" ]; then
     printf 'parked\n'; note "$pk"; note "what waits on you: bash ops/polaris finish"
+  elif [ -n "$a" ] && _pulse_gated; then
+    return 0
   elif [ -n "$a" ]; then
     out="$(cmd_next 2>/dev/null)" || true
     l1="${out%%$'\n'*}"
@@ -63,6 +65,33 @@ _pulse_say() { # _pulse_say — cmd_pulse's verdict line and notes (its locals: 
   else
     printf 'ok\n'; note "not armed — the pulse only acts on an approved away run"
   fi
+}
+
+_pulse_gated() { # _pulse_gated — never-stall § 14.2 (cmd_pulse's locals: a act run): armed, nothing active,
+  # ready or running, every review/ card owner-gated, and finish's gated list (_fin_gated) non-empty →
+  # print `parked` + notes, fire `notify-gate parked` (told once: notify_fire remembers it), rc 0. Else rc 1,
+  # silent. Builtins until the board is quiet; _fin_gated runs only then.
+  local f g e="" n id
+  [ -z "$act" ] || return 1
+  for f in "$BOARD"/ready/*.md; do [ -f "$f" ] && return 1; done
+  for f in "$PRIMARY"/.polaris/bg/*/; do
+    [ -d "$f" ] || continue; case "${f%/}" in *.prev) continue;; esac
+    [ -f "${f}rc" ] || return 1
+  done
+  declare -F _fin_gated >/dev/null 2>&1 || return 1
+  read -r e 2>/dev/null < "$a" || true; e="${e%$'\r'}"; case "$e" in ''|*[!0-9]*) e=0;; esac
+  g="$(_fin_gated "$a" "$e" 2>/dev/null)" || g=""
+  [ -n "$g" ] || return 1
+  for f in "$BOARD"/review/*.md; do
+    [ -f "$f" ] || continue; id="${f##*/}"; id="${id%.md}"
+    case $'\n'"$g" in *$'\n'"review:$id$POLARIS_TAB"*) ;; *) return 1;; esac
+  done
+  n="$(printf '%s\n' "$g" | grep -c .)" || n=0
+  printf 'parked\n'
+  note "$n waiting on you — bash ops/polaris finish lists them"
+  note "everything left needs the owner — told once; delete this check-in (CronDelete) and stop"
+  ( cmd_notify_gate parked ) >/dev/null 2>&1 || true
+  return 0
 }
 
 _pulse_scan() { # _pulse_scan — ONE stat + ONE awk (EVENTS, job dirs, active cards): \037 lines W <id> <rung> ·
@@ -226,7 +255,12 @@ cmd_preflight() { # preflight <slug> — read-only: one line per mechanical chec
   else
     printf '✅ no origin remote — nothing to reach\n'
   fi
-  pf="$PRIMARY/plans/$slug.md"
+  pf="$PRIMARY/plans/$slug.md"   # never-stall § 14.1: else the approved plan in $HOME/.claude/plans naming the slug
+  if [ ! -f "$pf" ]; then
+    for f in "$HOME"/.claude/plans/*.md; do
+      [ -f "$f" ] && grep -qF -- "$slug" "$f" 2>/dev/null && { pf="$f"; break; }
+    done
+  fi
   if [ "$(cfg publish direct)" = pr ] || { [ -f "$pf" ] && grep -qE '(^|[^A-Za-z0-9_./-])gh([^A-Za-z0-9_-]|$)' "$pf" 2>/dev/null; }; then
     if ! command -v gh >/dev/null 2>&1; then printf '⛔ needs you: gh is not installed — install the GitHub CLI, then gh auth login\n'; need=$(( need + 1 ))
     elif _pf_timed 20 gh auth status; then printf '✅ gh is signed in\n'
@@ -270,7 +304,16 @@ EOF
     printf '⛔ needs you: %s has no yes for %s — bash ops/polaris approve --plan %s -m "why"\n' "$id" "$miss" "$slug"
     need=$(( need + 1 ))
   done
+  # never-stall § 14.1: a release step recorded after (or without) approve --plan waits on a yes
+  if [ -f "$BOARD/steps/$slug.tsv" ]; then
+    v="$(awk -F'\t' '{ sub(/\r$/, "") } $1 ~ /^[0-9]+$/ && $5 ~ /^[ \t]*recorded/ { k++ } END { print k + 0 }' "$BOARD/steps/$slug.tsv" 2>/dev/null)" || v=0
+    case "$v" in ''|*[!0-9]*|0) ;; *) printf '⛔ needs you: %s release step(s) not approved\n' "$v"; need=$(( need + 1 ));; esac
+  fi
   [ "$need" -eq 0 ] && printf '✅ plan %s: %s card(s) — nothing in it waits on a yes\n' "$slug" "$n"
+  # never-stall § 14.2: an away run with no notify: hook tells nobody when it parks
+  if [ -z "$(cfg notify "")" ] && { _run_armed >/dev/null 2>&1 || { declare -F _presence_away >/dev/null 2>&1 && _presence_away; }; }; then
+    printf '⚠ no notify: set — the owner hears about a parked run only when they look\n'
+  fi
   v=""; read -r v rk 2>/dev/null < "$PRIMARY/.polaris/last-suite-seconds" || true; v="${v%$'\r'}"
   case "$v" in ''|*[!0-9]*) printf '✅ suite time: unknown — the first wave gate will measure it\n';;
     *) printf '✅ suite time: %s (the last full run)\n' "$(bg_age "$v")";; esac
@@ -279,20 +322,24 @@ EOF
   return 1
 }
 
-cmd_defer() { # defer -m "<why>" -- <cmd…> — park a command for the close: ONE line
+cmd_defer() { # defer -m "<why>" -- <cmd…> | defer --ask -m "<question>" — park a command (or, with
+  # --ask, a waiting question: command `-`, never-stall § 14.2) for the close: ONE line
   # `<epoch><TAB><why><TAB><cmd>` in .polaris/run/deferred.tsv (TABs and newlines folded to spaces),
-  # then `deferred: <cmd> — finish lists it`. No -m or no command → usage, rc 1, nothing written.
-  local why="" cmd run="$PRIMARY/.polaris/run"
+  # then `deferred: <cmd> — finish lists it` (`asked: <question> — finish lists it`). No -m, no
+  # command without --ask, or a command with --ask → usage, rc 1, nothing written.
+  local why="" cmd ask="" run="$PRIMARY/.polaris/run" u='usage: polaris defer -m "why" -- <cmd…>'
   while [ $# -gt 0 ]; do
     case "$1" in
       -m) why="${2:-}"; [ $# -ge 2 ] && shift 2 || shift;;
+      --ask) ask=1; u='usage: polaris defer --ask -m "the question" (no command)'; shift;;
       --) shift; break;;
-      *)  die "usage: polaris defer -m \"why\" -- <cmd…>";;
+      *)  die "$u";;
     esac
   done
-  [ -n "$why" ] && [ $# -gt 0 ] || die "usage: polaris defer -m \"why\" -- <cmd…>"
-  cmd="$*"; cmd="${cmd//$POLARIS_TAB/ }"; cmd="${cmd//$'\n'/ }"; why="${why//$POLARIS_TAB/ }"; why="${why//$'\n'/ }"
+  if [ -n "$ask" ]; then [ -n "$why" ] && [ $# -eq 0 ] || die "$u"; cmd="-"
+  else [ -n "$why" ] && [ $# -gt 0 ] || die "$u"; cmd="$*"; fi
+  cmd="${cmd//$POLARIS_TAB/ }"; cmd="${cmd//$'\n'/ }"; why="${why//$POLARIS_TAB/ }"; why="${why//$'\n'/ }"
   mkdir -p "$run" || die "defer: could not make $run"
   printf '%s\t%s\t%s\n' "$(date +%s)" "$why" "$cmd" >> "$run/deferred.tsv" || die "defer: could not write $run/deferred.tsv"
-  printf 'deferred: %s — finish lists it\n' "$cmd"
+  if [ -n "$ask" ]; then printf 'asked: %s — finish lists it\n' "$why"; else printf 'deferred: %s — finish lists it\n' "$cmd"; fi
 }

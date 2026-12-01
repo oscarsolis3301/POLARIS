@@ -424,7 +424,18 @@ _fin_gated() { # _fin_gated <armed file> <armed epoch> — walk-away § 5.1: eve
 '
   { read -r x; IFS= read -r sl; } 2>/dev/null < "$a" || true; sl="${sl%$'\r'}"
   {
-    [ -f "$run/deferred.tsv" ] && awk -F'\t' -v e="$e" '$1 + 0 >= e && $3 != "" { print "run\t" $3 "\t" ($2 == "" ? "deferred" : $2) }' "$run/deferred.tsv"
+    [ -f "$run/deferred.tsv" ] && awk -F'\t' -v e="$e" '$1 + 0 >= e && $3 != "" { sub(/\r$/, "", $3)
+      if ($3 == "-") { if ($2 != "") print "run\t" $2 "\ta question for you (defer --ask)" }
+      else print "run\t" $3 "\t" ($2 == "" ? "deferred" : $2) }' "$run/deferred.tsv"
+    # never-stall § 14.1: every recorded or failed release step of the armed plan(s) — the board file
+    # steps/<slug>.tsv, `<n>\t<kind>\t<what>\t<cmd or ->\t<state>`, read directly (one awk, no steps.sh)
+    set --
+    for x in $sl; do case "$x" in *[!A-Za-z0-9._-]*) ;; *) [ -f "$BOARD/steps/$x.tsv" ] && set -- "$@" "$BOARD/steps/$x.tsv";; esac; done
+    [ $# -eq 0 ] || awk -F'\t' '{ sub(/\r$/, "") } $1 ~ /^[0-9]+$/ {
+        p = FILENAME; sub(/.*\//, "", p); sub(/\.tsv$/, "", p); st = $5; sub(/^[ \t]+/, "", st)
+        if (st ~ /^recorded/) print "run\tbash ops/polaris approve --plan " p " -m \"why\"\tneeds you: release step " $1 " (" $2 "): " $3
+        else if (st ~ /^failed/) { r = st; sub(/^failed:?[ \t]*/, "", r)
+          print "run\tbash ops/polaris step run " p "\tneeds you: release step " $1 " (" $2 ") failed" (r == "" ? "" : " (rc " r ")") ": " $3 } }' "$@"
     [ -f "$run/denied.tsv" ] && awk -F'\t' -v e="$e" '$1 + 0 >= e && $3 != "" { print "run\t" $3 "\t" ($2 == "" ? "a tool" : $2) " was denied — it needs a person" }' "$run/denied.tsv"
     set --
     for f in "$BOARD/review/"*.md "$BOARD/blocked/"*.md; do [ -f "$f" ] && set -- "$@" "$f"; done
@@ -579,8 +590,12 @@ cmd_finish() { # finish [--force] — is the RUN over? (ops/contracts/run-finish
   local force="" PEND=0 CAV=0 CAVS="" br dr n out w it stamp key fired bl rd ib lk f line sc ssha
   local lho lag lsm
   local fin_t0 fin_plan fin_pf fin_arm="" fin_ae="" fin_g="" fin_grev=0
+  local fin_nosteps="" fin_ss=""
   fin_t0="$(date +%s)"
-  [ "${1:-}" = "--force" ] && force=1
+  while [ $# -gt 0 ]; do
+    case "$1" in --force) force=1;; --no-steps) fin_nosteps=1;; esac   # never-stall § 14.1: --no-steps
+    shift
+  done
   fin_pending() { PEND=$((PEND+1)); printf '⛔ pending: %s\n' "$1"; }
   fin_caveat()  { CAV=$((CAV+1));  CAVS="$CAVS$1
 "; }
@@ -914,6 +929,27 @@ EOF
       if [ -n "$shurl" ]; then say "ship: open this one link, merge it with a MERGE COMMIT (never squash):"; printf '%s\n' "$shurl"
       else say "ship: open a PR from $shp into $BASE on your host (merge commit, never squash)"; fi
     fi
+  fi
+
+  # never-stall § 14.1: the plan's one yes covers its release steps — suite green and base pushed,
+  # `step run <slug>` takes every approved row of the run's bound plan (the armed file's line 2, else
+  # this session's recorded plan), only when the board's step file has one and the verb exists.
+  # `finish --no-steps` skips it. A failed step takes the `finished` marker back and ends rc 1.
+  if [ -z "$fin_nosteps" ]; then
+    fin_ss=""
+    [ -n "$fin_arm" ] && { { read -r line; IFS= read -r fin_ss; } 2>/dev/null < "$fin_arm" || true; fin_ss="${fin_ss%$'\r'}"; }
+    [ -n "$fin_ss" ] || fin_ss="$fin_plan"
+    for sc in $fin_ss; do
+      case "$sc" in ''|*[!A-Za-z0-9._-]*) continue;; esac
+      [ -f "$BOARD/steps/$sc.tsv" ] || continue
+      awk -F'\t' '$1 ~ /^[0-9]+$/ && $5 ~ /^[ \t]*approved/ { f = 1 } END { exit !f }' "$BOARD/steps/$sc.tsv" 2>/dev/null || continue
+      declare -F cmd_step >/dev/null 2>&1 || grep -qE '^[[:space:]]+step\)' "$SELF" 2>/dev/null || continue
+      say "release steps: $sc (approved with the plan)"
+      if ! "$SELF" step run "$sc"; then
+        [ -z "${hsd:-}" ] || rm -f "$hsd/finished" 2>/dev/null || true
+        die "finish: a release step of $sc failed — the code is pushed; bash ops/polaris step list $sc names it, then run finish again (or finish --no-steps)"
+      fi
+    done
   fi
 
   # FIRE-ONCE, keyed on the base tip sha. notify-gate is observe-only by contract (it may not touch

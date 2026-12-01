@@ -94,7 +94,8 @@ def out(msg="", always=False):
 # `watch -- <anything>`, so the command INSIDE them was never judged by auto mode. Every dispatched
 # verb of ops/polaris is here, plus find/show/hops/help/version/init-board/beat, EXCEPT the ones that
 # run or grant something of the caller's choosing: `bg` (only its wait/status/tail), `watch`,
-# `approve` (a human's yes), `reap` (the owner decides its pre-approval) and `uninstall`; `_`-prefixed and hidden verbs are internal. A literal
+# `approve` (a human's yes), `reap` (the owner decides its pre-approval), `step` (its `run` executes
+# the release commands a plan recorded — production, store, tag — never-stall § 14.1) and `uninstall`; `_`-prefixed and hidden verbs are internal. A literal
 # list, read off the dispatch case when it was written: a new verb is a new decision, and the
 # setup-narrow golden reds until it is made here.
 _NARROW_VERBS = (

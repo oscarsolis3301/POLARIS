@@ -1,0 +1,47 @@
+== 1. armed, nothing waits on the owner: not parked ==
+done
+== 2. a waiting question, recorded with defer --ask ==
+asked: ship the What's New text as drafted? — finish lists it
+rc 0
+== 3. three pulses: parked every time, the CronDelete note, told once ==
+pulse 1
+parked
+   1 waiting on you — bash ops/polaris finish lists them
+   everything left needs the owner — told once; delete this check-in (CronDelete) and stop
+rc 0
+pulse 2
+parked
+   1 waiting on you — bash ops/polaris finish lists them
+   everything left needs the owner — told once; delete this check-in (CronDelete) and stop
+rc 0
+pulse 3
+parked
+   1 waiting on you — bash ops/polaris finish lists them
+   everything left needs the owner — told once; delete this check-in (CronDelete) and stop
+rc 0
+notified: 1
+  waiting  run-parked gate
+markers: 1
+== 4. a card is ready again: not parked ==
+act build T-1
+== 5. notify-gate question twice for one card: told once ==
+rc 0
+notified: 2
+  waiting  run-parked gate
+  waiting T-9 builder-question gate
+== 6. finish lists the question and parks; the hook is not told again ==
+rc 1
+⛔ finish: parked - 1 waiting on you
+⛔ waiting on you: ship the What's New text as drafted? - a question for you (defer --ask)
+markers: 2
+armed: 0 · parked: pk-sid.parked 
+== 7. release steps (never-stall § 14.1): recorded and failed rows park the run; approved and done rows do not ==
+parked
+   2 waiting on you — bash ops/polaris finish lists them
+rc 1
+⛔ finish: parked - 2 waiting on you
+⛔ waiting on you: bash ops/polaris step run walk - needs you: release step 2 (publish) failed (rc 3): upload the build
+⛔ waiting on you: bash ops/polaris approve --plan walk -m "why" - needs you: release step 3 (content): the What's New text
+== 8. finish --no-steps: an approved release step is not run ==
+rc 0
+ran: no · armed: 0

@@ -407,8 +407,24 @@ notify_fire() { # notify_fire <ev> <id> <note> <severity> — invoke the CONVENT
   # hook: background subshell, output discarded, failures ignored, rc 0 always. Shared by evt()
   # and cmd_notify_gate so the shim invokes the hook EXACTLY as board events do. Pure observation:
   # writes nothing, takes no lock, can never stall a run. No notify: configured → silent no-op.
+  # never-stall § 14.2 — TOLD ONCE: a `gate` notice (the owner is being asked for something) fires
+  # once per (event, id, note) per run — the run = the newest armed file's epoch, else the session
+  # id; neither → no memory, today's every-call behaviour. The one write: .polaris/run/notified/<hash>.
   local ncmd; ncmd="$(cfg notify "")"
-  [ -n "$ncmd" ] && ( POLARIS_EV="$1" POLARIS_ID="$2" POLARIS_NOTE="$3" POLARIS_SEVERITY="$4" \
+  [ -n "$ncmd" ] || return 0
+  if [ "${4:-}" = gate ]; then
+    local nrk="" nf nd="$PRIMARY/.polaris/run/notified"
+    if declare -F _run_armed >/dev/null 2>&1 && nf="$(_run_armed 2>/dev/null)"; then
+      read -r nrk 2>/dev/null < "$nf" || true; nrk="${nrk%$'\r'}"; nrk="armed:$nrk"
+    elif [ -n "${CLAUDE_CODE_SESSION_ID:-${CLAUDE_SESSION_ID:-}}" ]; then
+      nrk="sid:${CLAUDE_CODE_SESSION_ID:-${CLAUDE_SESSION_ID:-}}"
+    fi
+    if [ -n "$nrk" ]; then
+      nf="$(printf '%s\037%s\037%s\037%s' "$nrk" "$1" "$2" "$3" | cksum | tr -c '0-9\n' '-' | tr -d '\n')"
+      if mkdir -p "$nd" 2>/dev/null; then ( set -C; : > "$nd/$nf" ) 2>/dev/null || return 0; fi
+    fi
+  fi
+  ( POLARIS_EV="$1" POLARIS_ID="$2" POLARIS_NOTE="$3" POLARIS_SEVERITY="$4" \
       bash -c "$ncmd" ) >/dev/null 2>&1 &
   return 0
 }
