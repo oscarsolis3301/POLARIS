@@ -87,7 +87,7 @@ strict diff runs at the wave gate.
 - [ ] api-kit gains exactly three rows: auto_major (key), cmd_beat and cmd_watch (fn, progress.sh)
 
 ## T-359 — "A progress line every 10 minutes for any run - pulse --brief shows each lane's minutes, last beat and job state, a stalled lane is nudged, restarted, then set aside, and migrate works from an older major"
-points 7 · risk normal · landed add4543a (2026-12-01) · claimed 2026-11-30
+points 7 · risk normal · landed add4543a (2026-12-01) · claimed 2026-11-30 → done 2026-12-01
 files touched: kit/.claude/skills/polaris-install/SKILL.md, kit/ops/KEYS.tsv, kit/ops/lib/join.sh, kit/ops/lib/pulse.sh, ops/tests/join-migrate.cmd, ops/tests/join-migrate.expected, ops/tests/pulse-brief.cmd, ops/tests/pulse-brief.expected, ops/tests/pulse-run.cmd, ops/tests/pulse-run.expected
 
 ### Why
@@ -210,7 +210,7 @@ share no wave with this one (never-stall § 0, § 11). risk: high — the plan's
 - [ ] plan-approval, plan-approval-gates, away-run, stop-away, heavy-slot byte-identical (re-pin an owned one only if § 11 moves it, with the reason)
 
 ## T-365 — "The roles teach signs of work - beat every 10 minutes and before any wait, long commands under watch, heartbeat lines in scripts, park on a hung job, the conductor arms the 10-minute pulse at the first lane, and auto mode never stops for a yes"
-points 6 · risk normal · landed e6e3e141 (2026-11-30) · claimed 2026-11-30
+points 6 · risk normal · landed e6e3e141 (2026-11-30) · claimed 2026-11-30 → done 2026-12-01
 files touched: kit/CLAUDE.md, kit/ops/PROTOCOL.md, kit/ops/roles/BUILDER.md, kit/ops/roles/CONDUCTOR.md, kit/ops/roles/INTEGRATOR.md, kit/ops/roles/SOLO.md, ops/tests/api-kit.expected
 
 ### Why
@@ -531,7 +531,7 @@ today's rule; `--jobs` and POLARIS_CHECK_JOBS still win. Pin it in check-paralle
 moving any other line.
 
 ## T-382 — PLANNER's long-command line says watch or bg run, like every other role
-points 1 · risk normal · landed cf95d536 (2026-11-30) · claimed 2026-11-30
+points 1 · risk normal · landed cf95d536 (2026-11-30) · claimed 2026-11-30 → done 2026-12-01
 files touched: kit/ops/roles/PLANNER.md
 
 ### Why
@@ -544,3 +544,16 @@ No other change.
 - amend: verify[1] ""! grep -q 'foreground with an explicit timeout' kit/ops/roles/PLANNER.md"" → "sh -c test "$(grep -c "foreground with an explicit timeout" kit/ops/roles/PLANNER.md)" -eq 0" — conductor: the runner does not take a leading '!'; count the old line instead
 - amend: verify[1] "sh -c test "$(grep -c "foreground with an explicit timeout" kit/ops/roles/PLANNER.md)" -eq 0" → "grep -q Anything that may take over a minute kit/ops/roles/PLANNER.md" — conductor: positive check for the new wording; the old quoting did not survive
 - amend: verify[1] "grep -q Anything that may take over a minute kit/ops/roles/PLANNER.md" → "grep -q SIGNS kit/ops/roles/PLANNER.md" — conductor: one-word pattern (amend drops quotes): SIGNS appears only in the new wording
+
+## T-383 — reap is a decided verb - excluded from --setup's pre-approved list until the owner chooses otherwise
+points 1 · risk normal · landed 0a3a3a96 (2026-12-01) · claimed 2026-12-01
+files touched: kit/ops/bootstrap.py, ops/tests/setup-narrow.cmd
+
+### Why
+2026-12-01, T-363's joined-tree drill: setup-narrow went red — `dispatched, neither pre-approved nor excluded:
+reap` — because T-369 added the `reap` verb without deciding it. never-stall § 12.3 proposed pre-approving it,
+but the owner kept that decision for themselves (2026-11-30: the reap card changes no permission list), so
+`reap` is EXCLUDED: add it to the golden's named exclusions (`case "$v" in bg|watch|approve|uninstall`, ~:90),
+and add `reap` to the comment beside `_NARROW_VERBS` in kit/ops/bootstrap.py that names the verbs left out on
+purpose (if there is such a comment; never add it to `_NARROW_VERBS`). setup-narrow.expected stays
+byte-identical.
