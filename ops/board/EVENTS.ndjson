@@ -1859,3 +1859,4 @@
 {"ts":1796112305,"ev":"done","id":"T-365","who":"oscar@Dino","note":"","pts":6}
 {"ts":1796112310,"ev":"done","id":"T-382","who":"oscar@Dino","note":"","pts":1}
 {"ts":1796112315,"ev":"done","id":"T-359","who":"oscar@Dino","note":"","pts":7}
+{"ts":1796112324,"ev":"promote","id":"T-363","who":"oscar@Dino","note":"deps done: T-355, T-356, T-357, T-364, T-359, T-360, T-361, T-365","pts":2}
