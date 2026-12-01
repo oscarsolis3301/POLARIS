@@ -1190,6 +1190,94 @@ cmd_pack() { # pack <ID> — the whole context for one task, in ONE call. Read-o
     printf '\nread-only context:\n%s\n' "$ctx"
   fi
 
+  # 4b. never-stall § 16.2: land the builder ON THE LINE. For each owned and each context FILE (no glob,
+  # no dir/, present in the primary): its top 5 symbols as `path:line name` (names from the same ONE
+  # `find --api` call PUBLIC SURFACE reads, lines from the file itself; names the card's title or Why
+  # say come first, then file order), the files that changed with it in the last 180 days (top 3,
+  # ≥ 3 times — _card_siblings, author.sh) and the test files that name it (_card_reach's own rows).
+  # Every one of those used to cost a find/show or a Read before the first edit. OMITTED ENTIRELY when
+  # no file has anything to say, so every pack golden that slices around it stays byte-identical.
+  local sh_x sh_ex="" sh_ctx="" sh_nl='
+' sh_text sh_sib="" sh_ct="" sh_tf sh_out="" sh_one sh_n
+  while IFS= read -r sh_x; do
+    case "$sh_x" in ''|'#'*|*/|*'*'*) continue;; esac
+    case "$sh_nl$sh_ex" in *"$sh_nl$sh_x$sh_nl"*) continue;; esac
+    [ -f "$PRIMARY/$sh_x" ] && sh_ex="$sh_ex$sh_x$sh_nl"
+  done <<EOF_SH
+$owned
+$ctx
+EOF_SH
+  set --
+  while IFS= read -r p; do [ -n "$p" ] && set -- "$@" "$p"; done <<EOF_SH
+$owned
+EOF_SH
+  sh_n=$#   # the owned patterns, then the context files the owned ones do not already ask for
+  while IFS= read -r sh_x; do
+    [ -n "$sh_x" ] || continue
+    case "$sh_nl$owned$sh_nl" in *"$sh_nl$sh_x$sh_nl"*) ;; *) set -- "$@" "$sh_x"; sh_ctx="$sh_ctx$sh_x$sh_nl";; esac
+  done <<EOF_SH
+$sh_ex
+EOF_SH
+  [ "$#" -gt 0 ] && { api="$("$SELF" find --api "$@" 2>/dev/null)" || true; }
+  if [ -n "$sh_ex" ]; then
+    sh_text="$title$sh_nl$(awk '/^## Why/{on=1;next} on&&/^## /{exit} on{print}' "$f" 2>/dev/null)"
+    if command -v _card_siblings >/dev/null 2>&1; then
+      # shellcheck disable=SC2086 — exact tracked paths carry no blanks; one word each is the point
+      sh_sib="$(_card_siblings $sh_ex 2>/dev/null || true)"
+    fi
+    if [ -n "$sh_ctx" ] && [ -z "${POLARIS_BEGIN:-}" ] && command -v _card_reach >/dev/null 2>&1 \
+       && sh_tf="$(mktemp 2>/dev/null)"; then   # the context files' own tests: a card that owns just them
+      { printf -- '---\nfiles_owned:\n'; printf '%s' "$sh_ctx" | sed 's/^/  - /'; printf -- '---\n'; } > "$sh_tf"
+      sh_ct="$(_card_reach "$sh_tf" 2>/dev/null || true)"; rm -f "$sh_tf"
+    fi
+    while IFS= read -r sh_x; do
+      [ -n "$sh_x" ] || continue
+      sh_one="$(printf '%s\n' "$api" | awk -F'\t' -v p="$sh_x" '$1 == p && NF >= 3 && !s[$3]++ { print $2 "\t" $3 }' \
+        | PK_NAMES="$(cat)" PK_TEXT="$sh_text" awk '
+          function tok(s, w,   p, i, b, c) {   # where w stands in s as a whole token, 0 when it does not
+            p = 0
+            while ((i = index(substr(s, p + 1), w)) > 0) {
+              p += i; b = (p > 1) ? substr(s, p - 1, 1) : ""; c = substr(s, p + length(w), 1)
+              if (b !~ /[A-Za-z0-9_$]/ && c !~ /[A-Za-z0-9_$]/) return p
+            }
+            return 0
+          }
+          BEGIN { n = split(ENVIRON["PK_NAMES"], L, "\n"); ct = ENVIRON["PK_TEXT"]
+                  for (i = 1; i <= n; i++) { split(L[i], a, "\t"); kd[i] = a[1]; nm[i] = a[2] } }
+          { sub(/\r$/, "")
+            for (i = 1; i <= n; i++) {
+              if (nm[i] == "" || df[i] || !(q = tok($0, nm[i]))) continue
+              if (!an[i]) an[i] = NR
+              if (kd[i] == "heading") { if ($0 ~ /^#/) df[i] = NR; continue }
+              pre = substr($0, 1, q - 1); post = substr($0, q + length(nm[i]))
+              # a definition: only words before the name, then a defining keyword right before it, or
+              # `name()` / `name =` / `name:` after it. Else a `name(` is a call or a method: second best.
+              if (pre ~ /^[ \t]*([A-Za-z@]+[ \t]+)*$/ && (pre ~ /(def|class|function|func|fn|struct|enum|interface|type|trait|module|const|let|var|val|TABLE|table|VIEW|view)[ \t]+$/ || post ~ /^\(\)/ || post ~ /^[ \t]*(=[^=]|:[^:]|:$)/)) df[i] = NR
+              else if (!cl[i] && post ~ /^[ \t]*\(/) cl[i] = NR
+            }
+          }
+          END { for (i = 1; i <= n; i++) { ln = df[i] ? df[i] : (cl[i] ? cl[i] : an[i])
+                  if (ln) print (tok(ct, nm[i]) ? 0 : 1) "\t" ln "\t" nm[i] } }' "$PRIMARY/$sh_x" 2>/dev/null \
+        | LC_ALL=C sort -t "$POLARIS_TAB" -k1,1n -k2,2n | head -5 \
+        | awk -F'\t' -v p="$sh_x" '{ printf "   %s:%s %s\n", p, $2, $3 }')"
+      sh_one="$sh_one$(printf '%s\n' "$sh_sib" | awk -F'\t' -v p="$sh_x" '
+          $1 == p { s = s (s == "" ? "" : " · ") $2 " (" $3 "×)" } END { if (s != "") printf "\n   changes with: %s", s }')"
+      sh_one="$sh_one$(printf '%s\n%s\n' "${reach:-}" "$sh_ct" | awk -F'\t' -v p="$sh_x" '
+          BEGIN { b = p; sub(/.*\//, "", b); m = b; if (b ~ /.\./) sub(/\.[^.]*$/, "", m) }
+          $1 == "test" && ($3 == b || $3 == m) && !s[$2]++ && ++k <= 6 { t = t (t == "" ? "" : " · ") ($2 ~ /^[0-9]+ test files$/ ? $2 " name " $3 : $2) }
+          END { if (k > 6) t = t " · +" (k - 6) " more"; if (t != "") printf "\n   tests: %s", t }')"
+      sh_one="${sh_one#"$sh_nl"}"
+      [ -n "$sh_one" ] && sh_out="$sh_out$sh_x$sh_nl$sh_one$sh_nl"
+    done <<EOF_SH
+$sh_ex
+EOF_SH
+  fi
+  if [ -n "$sh_out" ]; then
+    pack_section "START HERE — where each file's main parts are, what usually changes with it, the tests that name it"
+    printf '%s' "$sh_out"
+  fi
+  set -- "${@:1:$sh_n}"   # PUBLIC SURFACE below walks the owned patterns only
+
   # 5. the neighbourhood + 6. the public surface you must not break. Both already exist as
   # generated artifacts; pack's only contribution is asking for exactly the owned paths.
   pack_section "WHERE THIS LIVES"
@@ -1250,15 +1338,9 @@ EOF_FG
   # CLI start, one python, one index refresh — not one chain per path. The loop then re-cuts the
   # answer per path with the match index.py's LIKE makes (`*` any run, no `*` = substring, `_` any
   # one character, case-blind), so each path keeps its own 25-row cap, byte for byte as before.
-  any=""; api=""
-  set --
-  while IFS= read -r p; do
-    [ -n "$p" ] || continue
-    set -- "$@" "$p"
-  done <<EOF
-$owned
-EOF
-  [ "$#" -gt 0 ] && { api="$("$SELF" find --api "$@" 2>/dev/null)" || true; }
+  # The call itself moved up to START HERE (§ 16.2), which asks for the context files in the same call:
+  # a row of theirs that an owned pattern matches here, that pattern's own lookup returned anyway.
+  any=""
   for p in "$@"; do
     [ -n "$api" ] || break
     g="$p"; case "$g" in *'*'*) ;; *) g="*$g*";; esac; g="${g//_/?}"

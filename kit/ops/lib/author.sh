@@ -89,6 +89,7 @@ cmd_new() { # new [--retire <map>] <draft.md> [<draft.md>…] — every check fi
   mutex_off; trap - EXIT
   # smooth.md § 1.3: advice, read off the filed cards once the board is free again — it never moves one
   _new_reach_block
+  _new_sibling_block   # never-stall § 16.2: the usual sibling a card does not hold
 }
 
 _new_reach_block() { # _new_reach_block — § 1.3: ONE stderr block of what touches cmd_new's filed cards'
@@ -109,6 +110,59 @@ _new_reach_block() { # _new_reach_block — § 1.3: ONE stderr block of what tou
   done
   [ -n "$out" ] || return 0
   printf '%s\n%s' "files that touch these cards' files and are not on files_owned — a builder that must change one returns NEEDS PATH in its first minute:" "$out" >&2
+  return 0
+}
+
+_card_siblings() { # _card_siblings <path>… — never-stall § 16.2: the files that changed in the same commit
+  # as each path in the last 180 days, `<path><TAB><sibling><TAB><n>` — top 3 per path by n (then name),
+  # n ≥ 3, siblings git still tracks, LC_ALL=C sorted by path. ONE git log (--full-diff: the whole commit,
+  # not just the asked paths). A commit of more than 15 files is a release or a mass edit, not a pair —
+  # skipped, the cutoff brain's co-change list (knowledge.sh brain_learned) already uses. rc 0 always.
+  [ $# -gt 0 ] || return 0
+  {
+    if [ "${_nls+set}" = set ]; then printf '%s\n' "$_nls"; else git -C "$PRIMARY" ls-files 2>/dev/null || true; fi
+    # markers no git path can be: one starting with /, and log's commit line, a lone TAB (never `/c`:
+    # Git Bash rewrites a /-led argument such as --format=/c into a Windows path)
+    printf '/log\n'
+    git -C "$PRIMARY" -c core.quotepath=off log --since=180.days.ago --full-diff --format=%x09 --name-only -- "$@" 2>/dev/null || true
+  } | POLARIS_SQ="$(printf '%s\n' "$@")" LC_ALL=C awk '
+    function flush(   i, j) {
+      if (k > 1 && k <= 15)
+        for (i = 1; i <= k; i++) if (f[i] in want) for (j = 1; j <= k; j++) if (j != i && (f[j] in live)) co[f[i] "\t" f[j]]++
+      k = 0
+    }
+    BEGIN { n = split(ENVIRON["POLARIS_SQ"], Q, "\n"); for (i = 1; i <= n; i++) if (Q[i] != "") want[Q[i]] = 1 }
+    $0 == "/log" { sec = 1; next }
+    sec == 0 { live[$0] = 1; next }
+    $0 == "\t" { flush(); next }
+    NF { f[++k] = $0 }
+    END { flush(); for (x in co) if (co[x] >= 3) print x "\t" co[x] }' \
+    | LC_ALL=C sort -t "$POLARIS_TAB" -k1,1 -k3,3nr -k2,2 | awk -F'\t' '$1 != p { p = $1; c = 0 } ++c <= 3'
+  return 0
+}
+
+_new_sibling_block() { # _new_sibling_block — § 16.2: for each filed card, a usual sibling of an owned file that
+  # the card does not hold, one stderr line each; advice only, the card is never touched
+  local i=0 own x ex s p c q hit
+  while [ "$i" -lt "$n" ]; do
+    own="$(fm_list files_owned "$BOARD/${_ncol[$i]}/${_nid[$i]}.md" 2>/dev/null | grep -v '^#' || true)"
+    ex=""
+    while IFS= read -r x; do case "$x" in ''|*/|*'*'*) ;; *) ex="$ex $x";; esac; done <<EOF
+$own
+EOF
+    # shellcheck disable=SC2086 — owned paths carry no blanks; one word each is the point
+    [ -z "$ex" ] || while IFS="$POLARIS_TAB" read -r p s c; do
+      [ -n "$s" ] || continue
+      hit=""
+      while IFS= read -r q; do [ -n "$q" ] || continue; if match_one "$s" "$q"; then hit=1; break; fi; done <<EOF
+$own
+EOF
+      [ -n "$hit" ] || printf '⚠ %s usually changes with %s (%s times) — add it to files_owned?\n' "$s" "$p" "$c" >&2
+    done <<EOF
+$(_card_siblings $ex)
+EOF
+    i=$((i+1))
+  done
   return 0
 }
 

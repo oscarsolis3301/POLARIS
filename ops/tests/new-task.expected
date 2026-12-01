@@ -152,6 +152,13 @@ ready/T-090: id: T-090|depends_on: []|status: ready|
 backlog/T-091: id: T-091|depends_on: [T-090]|status: backlog|
 retired_by: T-090
 - retired: by T-090 — filed in its place by new --retire
+== 11. the usual sibling (never-stall.md § 16.2)
+T-092 ready — nothing to wait for
+⚠ src/mate.txt usually changes with src/pair.txt (3 times) — add it to files_owned?
+T-093 backlog — waits on T-092 (ready, shares src/pair.txt)
+files_owned:
+  - src/pair.txt
+depends_on: []
 == over every call
 drafts changed: 0
 SPRINT.md untouched

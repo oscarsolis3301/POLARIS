@@ -1,0 +1,13 @@
+== 1+2. an owned python file and a context shell file ==
+=== START HERE — where each file's main parts are, what usually changes with it, the tests that name it ===
+src/worker.py
+   src/worker.py:12 run_job
+   src/worker.py:4 main
+   src/worker.py:16 Worker
+   changes with: src/schema.json (4×)
+   tests: tests/test_worker.py
+src/tool.sh
+   src/tool.sh:3 tool_main
+   src/tool.sh:7 tool_step
+== 3. nothing to say: no section ==
+T-802: 0 lines
