@@ -1849,3 +1849,4 @@
 {"ts":1796111554,"ev":"handoff","id":"T-365","who":"oscar@Dino","note":""}
 {"ts":1796111585,"ev":"new","id":"T-382","who":"oscar@Dino","note":"ready","pts":1}
 {"ts":1796111598,"ev":"claim","id":"T-382","who":"oscar@Dino","note":"","pts":1}
+{"ts":1796111748,"ev":"amend","id":"T-382","who":"oscar@Dino","note":"verify[1]"}
