@@ -1989,3 +1989,5 @@
 {"ts":1796169333,"ev":"handoff","id":"T-396","who":"oscar@Dino","note":""}
 {"ts":1796169810,"ev":"note","id":"T-397","who":"oscar@Dino","note":""}
 {"ts":1796169814,"ev":"note","id":"T-397","who":"oscar@Dino","note":""}
+{"ts":1796169890,"ev":"handoff","id":"T-397","who":"oscar@Dino","note":""}
+{"ts":1796169891,"ev":"all-review","id":"T-397","who":"oscar@Dino","note":"last lane landed — board is all review"}
