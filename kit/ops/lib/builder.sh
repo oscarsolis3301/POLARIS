@@ -894,7 +894,7 @@ cmd_note() { # note <ID> -m "<line>" — append ONE Notes line (an `assumed:` de
 }
 
 cmd_approve() { # approve <ID> <scope> -m "why" — the sibling of grant (ops/contracts/ask-approval.md).
-  case " $* " in *" --plan "*) cmd_approve_plan "$@"; return;; esac
+  case " $* " in *" --plan "*) cmd_approve_plan "$@"; return;; *" --denied "*) _approve_denied "$@"; return;; esac
   # Records a HUMAN's yes on ONE task's approved: list — to an `ask` rule, or to an ops/SURFACES.tsv
   # row (the stale-tests gate's exemption, ops/contracts/test-surfaces.md § 5). It records a decision,
   # it never infers one: nothing gating <scope> — no ask rule, no row → refuse and SAY so (approving
@@ -972,6 +972,46 @@ _approve_land() { # _approve_land <ID> — never-stall § 17.2, AFTER mutex_off:
   fi
   self_land "$1" "" || true
   return 0
+}
+
+_approve_denied() { # approve --denied <n|all> -m "<the owner's words>" — never-stall § 18.3: the owner's
+  # answer to a tool call the safety check refused during an armed run. <n> = the row's line number in
+  # .polaris/run/denied.tsv, exactly as finish/pulse print it (`approve --denied <n>`). Same containment as
+  # approve: refused on feat/*, -m required, every refusal writes nothing. denied.tsv is NEVER edited; each
+  # newly answered row appends `<denied ts>\t<who>\t<date>\t<msg>` to .polaris/run/denied-acked.tsv, and
+  # _fin_gated skips a denied row whose ts is there. A row already answered adds nothing.
+  local n="" msg="" u='usage: polaris approve --denied <n|all> -m "<the owner'"'"'s words>"'
+  while [ $# -gt 0 ]; do case "$1" in
+    --denied) n="${2:-}"; [ $# -ge 2 ] && shift 2 || shift;;
+    -m)       msg="${2:-}"; [ $# -ge 2 ] && shift 2 || shift;;
+    -*)       die "unknown flag $1 — $u";;
+    *)        die "approve --denied takes no task ID or scope ($1) — $u";;
+  esac; done
+  case "$n" in all) ;; ''|*[!0-9]*) die "approve --denied takes a row number or all — $u";; esac
+  local br; br="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+  case "$br" in feat/*)
+    die "approve refused on $br — a Builder never approves its own gate. Hand back instead: the human records their yes from the primary checkout (ops/contracts/ask-approval.md § 3)";;
+  esac
+  [ -n "$msg" ] || die "approve needs -m \"<the owner's words>\" — only the owner's words answer a refused action ($u)"
+  msg="$(printf '%s' "$msg" | tr '\t\r\n' '   ')"
+  local run="$PRIMARY/.polaris/run" rows new
+  [ -f "$run/denied.tsv" ] || die "approve --denied refused: no refused action is recorded (.polaris/run/denied.tsv) — nothing written"
+  set -- "$run/denied.tsv"; [ -f "$run/denied-acked.tsv" ] && set -- "$run/denied-acked.tsv" "$@"
+  # one awk: `A <ts>` for a row already answered, `N <ts> <n>` for a row to record (a ts once only)
+  rows="$(awk -F'\t' -v n="$n" -v ak="$run/denied-acked.tsv" '
+    FILENAME == ak { sub(/\r$/, ""); if ($1 != "") a[$1] = 1; next }
+    { sub(/\r$/, "") } $1 ~ /^[0-9]+$/ && (n == "all" || FNR == n + 0) {
+      if (($1 in a) || s[$1]++) print "A\t" $1; else print "N\t" $1 "\t" FNR }' "$@")"
+  [ -n "$rows" ] || die "approve --denied refused: no refused action numbered $n in .polaris/run/denied.tsv — bash ops/polaris finish lists them; nothing written"
+  new="$(printf '%s\n' "$rows" | awk -F'\t' '$1 == "N" { o = o (o == "" ? "" : ",") $3 } END { printf "%s", o }')"
+  if [ -z "$new" ]; then say "already answered: denied row(s) $n — nothing written"; return 0; fi
+  who
+  local d; d="$(date +%F)"
+  # the words travel in the ENVIRONMENT, never awk -v (which would rewrite a backslash in them)
+  printf '%s\n' "$rows" | POLARIS_W="$WHO" POLARIS_D="$d" POLARIS_M="$msg" \
+    awk -F'\t' '$1 == "N" { print $2 "\t" ENVIRON["POLARIS_W"] "\t" ENVIRON["POLARIS_D"] "\t" ENVIRON["POLARIS_M"] }' \
+    >> "$run/denied-acked.tsv" || die "approve --denied: could not write $run/denied-acked.tsv"
+  say "answered: denied row(s) $new — \"$msg\" recorded in .polaris/run/denied-acked.tsv; finish no longer names them"
 }
 
 cmd_approve_plan() { # approve --plan <slug> -m "why" — ONE yes for every scope an approved plan named

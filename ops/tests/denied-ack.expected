@@ -1,0 +1,36 @@
+== 1. armed, one denied row — finish parks and names the answer ==
+rc=1
+⛔ finish: parked - 1 waiting on you
+⛔ waiting on you: bash ops/polaris approve --denied 1 -m "<the owner's words>" - Bash was denied (rm -rf build) — it needs a person
+== 2. refusals write nothing ==
+  ⛔ approve needs -m "<the owner's words>" — only the owner's words answer a refused action (usage: polaris approve --denied <n|all> -m "<the owner's words>")
+  rc=1
+  ⛔ approve --denied refused: no refused action numbered 9 in .polaris/run/denied.tsv — bash ops/polaris finish lists them; nothing written
+  rc=1
+  ⛔ approve --denied takes a row number or all — usage: polaris approve --denied <n|all> -m "<the owner's words>"
+  rc=1
+  ⛔ approve refused on feat/T-9 — a Builder never approves its own gate. Hand back instead: the human records their yes from the primary checkout (ops/contracts/ask-approval.md § 3)
+  rc=1
+  acked: (no file)
+== 3. approve --denied 1 -m yes — recorded; denied.tsv untouched ==
+  ✅ answered: denied row(s) 1 — "yes" recorded in .polaris/run/denied-acked.tsv; finish no longer names them
+  rc=0
+  acked: <ts>|<who>|<date>|yes
+  denied.tsv: byte-identical
+== 4. the same answer again adds nothing ==
+  ✅ already answered: denied row(s) 1 — nothing written
+  rc=0
+  acked rows: 1
+== 5. re-armed — finish no longer names it ==
+rc=0
+✅ finish: run complete — done signal fired
+== 6. a second denied row — only it is named; --denied all answers it ==
+rc=1
+⛔ finish: parked - 1 waiting on you
+⛔ waiting on you: bash ops/polaris approve --denied 2 -m "<the owner's words>" - Write was denied (src/vault/key.txt) — it needs a person
+  ✅ answered: denied row(s) 2 — "go ahead" recorded in .polaris/run/denied-acked.tsv; finish no longer names them
+  rc=0
+  acked: <ts>|<who>|<date>|yes
+  acked: <ts>|<who>|<date>|go ahead
+rc=0
+✅ finish: run complete — done signal already fired
