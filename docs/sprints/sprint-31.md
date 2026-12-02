@@ -859,7 +859,7 @@ Re-pin verify-stamp.expected with `bash kit/ops/polaris check --update --only ve
 is exactly those two added lines; any other change → stop and report.
 
 ## T-405 — self-land-finish expects the light-verify note T-402 added
-points 1 · risk normal · landed 413a65ec (2026-12-01) · claimed 2026-12-01
+points 1 · risk normal · landed 413a65ec (2026-12-01) · claimed 2026-12-01 → done 2026-12-01
 files touched: ops/tests/self-land-finish.expected
 
 ### Why
@@ -868,3 +868,10 @@ The 7.2.0 whole-suite run (qa-720) went red on self-land-finish (finish-720, aft
 runs a light list (`grep -q y src/a.txt`) twice, so two new lines appear. That line is intended behaviour.
 Re-pin self-land-finish.expected with `bash kit/ops/polaris check --update --only verify-stamp` and confirm the diff
 is exactly those two added lines; any other change → stop and report.
+
+## T-406 — api-kit lists the wave_baseline key T-398 added
+points 1 · risk normal · landed 63c5cc73 (2026-12-01) · claimed 2026-12-01
+files touched: ops/tests/api-kit.expected
+
+### Why
+The 7.2.0 finish (finish-720b) went red on api-kit: T-398 added the repo key `wave_baseline` to kit/ops/KEYS.tsv but api-kit.expected was not re-pinned. Re-pin with `bash kit/ops/polaris check --update --only api-kit`; the diff must be exactly one added line `kit/ops/KEYS.tsv<TAB>key<TAB>wave_baseline` between voice and wave_check. Anything else → stop and report.

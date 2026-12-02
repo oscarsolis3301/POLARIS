@@ -105,6 +105,7 @@ kit/ops/KEYS.tsv	key	typecheck
 kit/ops/KEYS.tsv	key	uat
 kit/ops/KEYS.tsv	key	visual
 kit/ops/KEYS.tsv	key	voice
+kit/ops/KEYS.tsv	key	wave_baseline
 kit/ops/KEYS.tsv	key	wave_check
 kit/ops/KEYS.tsv	key	wt_live_minutes
 kit/ops/MANUAL.md	heading	<ID> — <title>
