@@ -1,4 +1,4 @@
 1	publish	wait for CI on Linux, Windows and macOS for the pushed main	bash tools/proof.sh --await macos-latest	done
-2	publish	tag v7.2.0, push the tag, wait for the published zip	bash C:/Users/oscar/AppData/Local/Temp/claude/eb7a30259dadba82/92029365-0619-40e8-8939-d1581417c574/scratchpad/rel720/tag.sh	approved: oscar@Dino, 2026-12-01
+2	publish	tag v7.2.0, push the tag, wait for the published zip	bash C:/Users/oscar/AppData/Local/Temp/claude/eb7a30259dadba82/92029365-0619-40e8-8939-d1581417c574/scratchpad/rel720/tag.sh	done
 3	publish	refresh this repo's installed copy, re-pin cli-help, commit and push	bash C:/Users/oscar/AppData/Local/Temp/claude/eb7a30259dadba82/92029365-0619-40e8-8939-d1581417c574/scratchpad/rel720/dogfood.sh	approved: oscar@Dino, 2026-12-01
 4	publish	cache 7.2.0 on this machine after the SHA-256 check (updates the kit store)	bash C:/Users/oscar/AppData/Local/Temp/claude/eb7a30259dadba82/92029365-0619-40e8-8939-d1581417c574/scratchpad/rel720/cache.sh	approved: oscar@Dino, 2026-12-01
