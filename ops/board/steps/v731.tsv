@@ -1,1 +1,2 @@
 1	publish	wait for CI on Linux, Windows and macOS for the pushed main	bash tools/proof.sh --await macos-latest	recorded
+2	publish	tag v7.3.1, push the tag, wait for the published zip	bash C:/Users/oscar/AppData/Local/Temp/claude/eb7a30259dadba82/92029365-0619-40e8-8939-d1581417c574/scratchpad/rel731/tag.sh	recorded
