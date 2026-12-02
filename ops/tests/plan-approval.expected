@@ -27,8 +27,8 @@ chore(board): approve plan p
 == idempotent re-run
 approved plan p: 0 scope(s) on 0 task(s)
 board identical
-== a hand approval is not a plan entry
-hand T-4 rc=1 a hand-recorded approval is on the task
+== a hand approval covers like a plan entry (never-stall 17.1)
+hand T-4 rc=0 
 == autonomy: standard keeps the per-merge stop
 standard T-1 rc=1 autonomy: standard
 trusted T-1 rc=0 

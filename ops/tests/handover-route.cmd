@@ -175,3 +175,33 @@ mkdir -p .polaris/bg/cj; echo "$GP" > .polaris/bg/cj/pid; echo "$PWD" > .polaris
 stall
 rm -f ops/board/active/T-HR10.md
 stall
+# --- never-stall 17.1: a `held: yes` card with a yes on record (plan_covers rc 0 AND >=1 approved:
+#     entry, here a hand one) is landable; a held card with no entry still waits "held for a yes". --
+rm -rf .polaris/bg/cj
+hc() { # hc <id> <owned> <approved-block>
+  printf -- '---
+id: %s
+title: fixture %s
+type: feature
+points: 1
+wsjf: 5
+risk: normal
+held: yes
+owner: null
+branch: null
+status: review
+contract: ops/contracts/fix.md
+files_owned:
+  - %s
+%sverify: []
+---
+## Notes
+' "$1" "$1" "$2" "$3" > "ops/board/review/$1.md"
+}
+hc T-HRH1 src/f.txt 'approved:
+  - merge — owner, 2026-12-01: land it
+'
+hc T-HRH2 src/g.txt ''
+route
+printf '%s
+' "$OUT" | sed -n '2,$p'

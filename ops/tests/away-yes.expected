@@ -41,12 +41,12 @@ landed: 0
 sealed: 0
 entries:
   []
-== away, d carries a hand entry: today's refusal
+== away, d carries a hand entry: it covers, d self-lands (never-stall 17.1)
 handoff rc=0
 away line: 0
-refusal: 1
-self-land: 0
-landed: 0
+refusal: 0
+self-land: 1
+landed: 1
 sealed: 0
 entries:
     - merge — WHO, DATE: I decide this one myself

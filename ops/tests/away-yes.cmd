@@ -7,7 +7,7 @@
 # so `approve --plan` alone binds there. Pinned: away + a bound risk: high task ⇒ its handoff writes the
 # `merge` entry ending `approved plan, owner away`, prints the `away:` line, records one away-yes event
 # and self-lands (plan_covers passed) · `default` mode ⇒ no entry, today's refusal · a slug never bound
-# ⇒ no entry · a hand entry on the task ⇒ no entry · `autonomy: standard` ⇒ no entry · `claim` never
+# ⇒ no entry · a hand entry on the task ⇒ no away entry, the hand yes covers and it self-lands (never-stall § 17.1) · `autonomy: standard` ⇒ no entry · `claim` never
 # binds · `new` binds: a task filed after the approval with no `approve --plan` at all is covered, one
 # filed before the approval is not.
 # `landed:` counts the land line every land prints, whichever tail follows it; `sealed:` pins that
@@ -88,7 +88,7 @@ ship T-004 c
 printf 'auto\n' > "$ST.mode"
 echo "== away, plan b never bound: today's refusal"
 ship T-003 b
-echo "== away, d carries a hand entry: today's refusal"
+echo "== away, d carries a hand entry: it covers, d self-lands (never-stall 17.1)"
 ship T-005 d
 echo "== away, autonomy: standard: today's refusal"
 printf 'test: true\nautonomy: standard\n' > ops/CONVENTIONS.md

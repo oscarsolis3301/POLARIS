@@ -26,7 +26,7 @@ R="$FIX/repo"
 cd "$R"
 export CLAUDE_CODE_SESSION_ID=gates-sid
 nx() { bash "$KIT" next 2>&1 | sed -n '1,3p'; }
-ex() { bash "$KIT" land --express T-1 2>&1 | sed 's/^[^a-z]*//' | sed -n 1p | sed 's/ — .*//'; }
+ex() { bash "$KIT" land --express "${1:-T-1}" 2>&1 | sed 's/^[^a-z]*//' | sed -n 1p | sed 's/ — .*//'; }
 echo "== unapproved: human lane, express refuses"
 nx
 ex
@@ -39,3 +39,28 @@ echo "== autonomy: standard refuses even with the approval"
 printf 'autonomy: standard\nexpress: off\n' > ops/CONVENTIONS.md
 nx
 ex
+echo "== a hand approved: merge on a risk: high card is landable too (never-stall 17.1)"
+printf 'autonomy: trusted
+express: off
+' > ops/CONVENTIONS.md
+rm -f ops/board/review/T-1.md
+printf -- '---
+id: T-2
+title: fixture
+type: feature
+points: 1
+wsjf: 5
+risk: high
+owner: null
+branch: null
+status: review
+contract: ops/contracts/fix.md
+files_owned:
+  - src/T-2.txt
+approved:
+  - merge — owner, 2026-12-01: land it
+verify: []
+---
+' > ops/board/review/T-2.md
+nx
+ex T-2

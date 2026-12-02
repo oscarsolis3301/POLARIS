@@ -11,3 +11,7 @@ express: off
 finish
    risk: high awaiting approval: T-1
 express refused: autonomy: standard
+== a hand approved: merge on a risk: high card is landable too (never-stall 17.1)
+integrate
+   review/: T-2
+express: off

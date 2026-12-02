@@ -17,14 +17,19 @@ next_landable() { # next_landable — row 1's predicate, ONE pass over review/ a
   # merge only a human may license · NX_LEASE = absent | mine | stale | live, on int_on's OWN steal
   # predicate (worktree-liveness.md § steals). rc 0 iff something is landable AND the lane is open —
   # under BOTH landing modes, since a self-land tail that queued leaves its task for nobody.
-  # NX_REV_HELD (smooth.md § 5.3) = `held: yes` cards: never landable, they wait for a typed land.
+  # NX_REV_HELD (smooth.md § 5.3) = `held: yes` cards that wait for a typed land — unless a yes is on
+  # record: plan_covers rc 0 AND ≥1 approved: entry lands it like any other (never-stall § 17.1).
   local f id rk ap lease now e hp sm dead held="-" hnl='
 '
   NX_REV_OK=""; NX_REV_HUMAN=""; NX_REV_HELD=""; NX_LEASE=absent; NX_LEASE_WHO=""; NX_LEASE_M=0
   for f in "$BOARD/review/"*.md; do [ -e "$f" ] || break
     id="${f##*/}"; id="${id%.md}"
     [ "$held" = "-" ] && held="$hnl$(grep -lE '^held:[[:space:]]*yes' "$BOARD/review/"*.md 2>/dev/null)$hnl"
-    case "$held" in *"$hnl$f$hnl"*) NX_REV_HELD="${NX_REV_HELD:+$NX_REV_HELD }$id"; continue;; esac
+    case "$held" in *"$hnl$f$hnl"*)
+      ap="$(approved_entries "$f")"
+      if [ -n "$ap" ] && plan_covers "$f" >/dev/null 2>&1; then NX_REV_OK="${NX_REV_OK:+$NX_REV_OK }$id"
+      else NX_REV_HELD="${NX_REV_HELD:+$NX_REV_HELD }$id"; fi
+      continue;; esac
     # one-yes.md section 2: the ONE predicate (ownership.sh) — rc 0 is landable, else the human lane
     if ! plan_covers "$f" >/dev/null 2>&1; then NX_REV_HUMAN="${NX_REV_HUMAN:+$NX_REV_HUMAN }$id"
     else NX_REV_OK="${NX_REV_OK:+$NX_REV_OK }$id"; fi
