@@ -436,7 +436,13 @@ _fin_gated() { # _fin_gated <armed file> <armed epoch> — walk-away § 5.1: eve
         if (st ~ /^recorded/) print "run\tbash ops/polaris approve --plan " p " -m \"why\"\tneeds you: release step " $1 " (" $2 "): " $3
         else if (st ~ /^failed/) { r = st; sub(/^failed:?[ \t]*/, "", r)
           print "run\tbash ops/polaris step run " p "\tneeds you: release step " $1 " (" $2 ") failed" (r == "" ? "" : " (rc " r ")") ": " $3 } }' "$@"
-    [ -f "$run/denied.tsv" ] && awk -F'\t' -v e="$e" '$1 + 0 >= e && $3 != "" { print "run\t" $3 "\t" ($2 == "" ? "a tool" : $2) " was denied — it needs a person" }' "$run/denied.tsv"
+    # never-stall § 18.3: a denied row whose ts is in denied-acked.tsv was answered (approve --denied);
+    # an unanswered one names that command, numbered by its line in denied.tsv
+    set -- "$run/denied.tsv"; [ -f "$run/denied-acked.tsv" ] && set -- "$run/denied-acked.tsv" "$@"
+    [ -f "$run/denied.tsv" ] && awk -F'\t' -v e="$e" -v ak="$run/denied-acked.tsv" '
+      FILENAME == ak { sub(/\r$/, ""); if ($1 != "") a[$1] = 1; next }
+      { sub(/\r$/, "") } $1 + 0 >= e && $3 != "" && !($1 in a) {
+        print "run\tbash ops/polaris approve --denied " FNR " -m \"<the owner\047s words>\"\t" ($2 == "" ? "a tool" : $2) " was denied (" $3 ") — it needs a person" }' "$@"
     set --
     for f in "$BOARD/review/"*.md "$BOARD/blocked/"*.md; do [ -f "$f" ] && set -- "$@" "$f"; done
     if [ $# -gt 0 ]; then

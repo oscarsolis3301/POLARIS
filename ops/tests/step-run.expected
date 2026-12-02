@@ -53,3 +53,30 @@ approved plan fail: 0 scope(s) on 0 task(s)
 0
 fail 1 prod failed: 3 — a deploy that fails · exit 3
 fail 2 publish approved: WHO, DATE — never reached · echo never >> order.txt
+== a failed row is retried first: nothing runs past a standing failure (never-stall § 18.2)
+release step 1 (prod) recorded on plan retry: a check that fails until ok.txt exists
+release step 2 (publish) recorded on plan retry: second
+release step 3 (content) recorded on plan retry: third
+approved plan retry: 0 scope(s) on 0 task(s)
++ 3 release step(s) — step run retry takes them, in order
+⛔ release step 1 (prod) failed: rc 1 — a check that fails until ok.txt exists · the rest wait
+   rc=1
+retry 1 prod failed: 1 — a check that fails until ok.txt exists · test -f ok.txt && echo one >> retry.txt
+retry 2 publish approved: WHO, DATE — second · echo two >> retry.txt
+retry 3 content approved: WHO, DATE — third · echo three >> retry.txt
+-- run again, still failing: row 1 is retried, rows 2 and 3 do not run
+⛔ release step 1 (prod) failed: rc 1 — a check that fails until ok.txt exists · the rest wait
+   rc=1
+   nothing ran past it
+retry 1 prod failed: 1 — a check that fails until ok.txt exists · test -f ok.txt && echo one >> retry.txt
+retry 2 publish approved: WHO, DATE — second · echo two >> retry.txt
+retry 3 content approved: WHO, DATE — third · echo three >> retry.txt
+-- the cause fixed: row 1 retried, then 2 and 3, in order
+release step 1 (prod) done: a check that fails until ok.txt exists
+release step 2 (publish) done: second
+release step 3 (content) done: third
+   rc=0
+   ran: one two three 
+retry 1 prod done — a check that fails until ok.txt exists · test -f ok.txt && echo one >> retry.txt
+retry 2 publish done — second · echo two >> retry.txt
+retry 3 content done — third · echo three >> retry.txt

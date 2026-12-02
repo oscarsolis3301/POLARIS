@@ -87,19 +87,21 @@ _await_or_push() {
   return "$r"
 }
 
+# A record naming an older commit never hides the commit's own run (never-stall § 18.2): --await and
+# --report fall back to run_id, printed as found; neither → no_record.
 no_record() { echo "⛔ proof: no recorded run for $s7 — run tools/proof.sh first"; exit 1; }
 
 case "${1:-}" in
   --await)
     job="${2:-}"; [ -n "$job" ] || { echo "usage: bash tools/proof.sh [--await <job> | --report]"; exit 2; }
-    id="$(recorded_id)" || no_record
+    id="$(recorded_id)" || { id="$(run_id)" || no_record; echo "proof: $s7 — CI run $id (found)"; }
     _await_or_push "$id" "$job"; r=$?
     [ "$r" -eq 5 ] && exit 3
     if [ "$r" -eq 0 ]; then echo "proof: $job — green"; exit 0; fi
     if [ "$r" -eq 1 ]; then echo "proof: $job — RED"; exit 1; fi
     echo "proof: $job — no answer after 20 minutes"; exit 1;;
   --report)
-    id="$(recorded_id)" || no_record
+    id="$(recorded_id)" || { id="$(run_id)" || no_record; echo "proof: $s7 — CI run $id (found)"; }
     "$GH" run view "$id" --json jobs --jq '.jobs[] | "\(.name): \(.status) \(.conclusion)"' 2>/dev/null | tr -d '\r'
     exit 0;;
   '') ;;
