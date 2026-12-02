@@ -567,3 +567,60 @@ not owned) and `_wc_ids` (integrate.sh, `-v roots=`: the known-failures baseline
 two checkout roots cut). Rule: a value that can hold a newline reaches awk through `ENVIRON` (an env var
 set on the awk command), never `-v`. Golden `awk-newline` runs both paths with a stand-in `awk` first on
 PATH that refuses a newline in any `-v` value, as BSD awk does, so the check holds on every OS.
+
+## 17. One yes lands the card (7.3.0, plan v730 — owner-approved 2026-12-02)
+Real case, 2026-11-30 → 12-02 in atlas: T-298 (risk: high) carried the owner's recorded `approved: merge`
+from 11-30, sat in review/ two days with `held: yes`, blocked `finish` from pushing 51 other commits, and
+then asked the owner to type "land T-298" — a second yes for the same decision. Owner: "should be
+automatic the moment I approved it". Three kit rules caused it; this section replaces them.
+Supersedes: one-yes.md § 2 item 5 (a hand entry sends the merge to the human lane) and smooth.md § 5.3's
+"until a typed land" (a held card waits for a typed `land <ID>`). Everything else there stands.
+
+### 17.1 A recorded yes covers the landing (card Y1 — ownership.sh, handover.sh)
+`plan_covers` drops item 5: a HAND entry (`<scope> — <who>, <date>: <msg>`) counts exactly like a plan
+entry. rc 0 iff autonomy is not `standard`, risk: is set, risk: high ⇒ some entry with scope `merge`
+(hand or plan), and every `needs: <v>` ⇒ some entry with scope `need:<v>`. Reasons for rc 1 keep their
+wording; the line `a hand-recorded approval is on the task` is gone. Effect: a normal-risk card whose
+ask scope the owner approved by hand self-lands at handoff (atlas's 15-45 min SURFACES-row waits).
+`next_landable`: a `held: yes` card goes to NX_REV_OK when `plan_covers` is rc 0 AND it has at least one
+`approved:` entry (the hold was waiting for a yes, and one is on record — whenever it was written);
+otherwise NX_REV_HELD as today.
+
+### 17.2 `approve` lands it at once (card Y2 — builder.sh)
+`approve <ID> merge -m "<the owner's words>"` is accepted when the card is `risk: high` or `held: yes`
+(today it dies "nothing gates 'merge'"); `approve <ID> need:<v>` when the card's `needs:` lists `<v>`.
+Every other scope keeps today's ask-rule / SURFACES-row check. Same containment: refused on feat/*,
+-m required, every refusal writes nothing.
+When the card is in review/ and, after the new entry, `plan_covers` is rc 0: the same board commit drops
+the `held:` line (if any) and appends Notes `- yes recorded (<scope>) — landing now`; then, after
+mutex_off, approve continues into the self-land tail handoff already uses (`self_land`: lease → land →
+seal → done fan-out), printing what it prints. Lane busy past the bounded wait → the `queued:` line and
+rc 0 for the approval (it is recorded; the next `next` routes the land). `landing: integrator` → no
+land; one line `approved — <ID> is landable; the integrator lands it`.
+`approve --plan <slug>`: after its commit, the same for every review/ card of that plan that is now
+covered (one self-land tail per card, in ID order).
+The self-land fan-out's held-card skip (builder.sh ~:690) skips a held card only while 17.1's held rule
+says it is not landable. Printed recipes stop saying "After the yes: bash ops/polaris land <ID>"; they say
+`after the owner's yes: bash ops/polaris approve <ID> merge -m "<their words>" — it lands by itself`.
+
+### 17.3 `finish` never waits on a card that waits on the owner (card Y3 — qa.sh)
+Armed or not, every review/ card that `plan_covers` refuses (or that is held with no `approved:` entry)
+is a gated item: printed ONCE as `needs you: <ID> — <reason> — <command>` (command: the approve line of
+17.2) and NOT counted in `N waiting to land`. With every other gate clear, finish pushes and exits 0;
+the needs-you lines stay in its output and in the done signal. Reuse `_fin_gated`'s card reading; the
+armed path stays byte-identical.
+
+### 17.4 Wording (card Y4 — roles, PROTOCOL, MANUAL, CLI help)
+Every "after the yes: land <ID>, then seal" becomes: when the owner says yes in a chat, that chat records
+it — `bash ops/polaris approve <ID> merge -m "<their words, quoted>"` — and the card lands by itself.
+A yes relayed from another chat is not the owner's yes (unchanged); the fix is that one yes is enough.
+
+### 17.5 Checks
+- `yes-lands` (Y2, hermetic): held risk:high card → `approve <ID> merge -m yes` → done/, its commit on the
+  base, no `held:`, no `land` typed · lane busy → queued line, then `next --do` (or the routed land) lands it
+  · risk:high with no yes → stays in review/ · normal-risk card with a hand-approved ask scope self-lands
+  at handoff · `approve` on feat/* refuses · `approve <ID> merge` on a normal-risk, unheld card refuses.
+- `finish-needs-you` (Y3, hermetic): one gated review card + everything else clean → rc 0, pushed, ONE
+  needs-you line naming the card and the approve command; armed output unchanged.
+- Re-pins only where 17.1-17.4 change a printed line (`plan-approval-gates`, `handover-route`,
+  `finish-parked`, `away-yes`, `builder-cmds`, `hops-hold`, `cli-help`), each named in the card's notes.
