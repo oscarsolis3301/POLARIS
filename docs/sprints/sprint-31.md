@@ -900,7 +900,7 @@ CHANGELOG.md `## 7.2.1 — 2026-12-01` entry above 7.2.0 (PATCH; every project t
 changed: the two paths above, in plain words).
 
 ## T-408 — A recorded yes covers the landing - a hand approval counts like a plan's, and a held card with a yes on record is landable
-points 3 · risk normal · landed d9e57826 (2026-12-02) · claimed 2026-12-02
+points 3 · risk normal · landed d9e57826 (2026-12-02) · claimed 2026-12-02 → done 2026-12-02
 files touched: kit/ops/lib/handover.sh, kit/ops/lib/ownership.sh, ops/tests/away-yes.cmd, ops/tests/away-yes.expected, ops/tests/handover-route.cmd, ops/tests/handover-route.expected, ops/tests/plan-approval-gates.cmd, ops/tests/plan-approval-gates.expected, ops/tests/plan-approval.cmd, ops/tests/plan-approval.expected
 
 ### Why
@@ -921,8 +921,33 @@ landable list, one without is still "held for a yes".
 - grant: ops/tests/away-yes.expected — never-stall § 17.1: this golden pins the hand-entry refusal § 17.1 removes on purpose
 - re-pinned (granted): plan-approval hand T-4 rc=1 → rc=0; away-yes case d refusal 1/self-land 0/landed 0 → 0/1/1 — the hand entry now covers, § 17.1
 
+## T-409 — approve lands it at once - approve <ID> merge records the owner's yes, clears the hold and continues into land, seal and done
+points 5 · risk normal · landed 47269418 (2026-12-02) · claimed 2026-12-02
+files touched: kit/ops/lib/builder.sh, ops/tests/builder-cmds.expected, ops/tests/yes-lands.cmd, ops/tests/yes-lands.expected
+
+### Why
+never-stall § 17.2 (needs § 17.1 — the card that changes plan_covers/next_landable — landed first).
+Today `cmd_approve` (builder.sh ~:894) dies "nothing gates 'merge'" for a risk:high card, and a `held: yes`
+card (handoff --hold, ~:382) waits for a typed `land`. Make one yes the whole job:
+- cmd_approve accepts scope `merge` when the card is risk: high or held: yes, and `need:<v>` when its
+  needs: lists <v>; other scopes keep the ask-rule / SURFACES-row check. Containment unchanged.
+- in review/ and plan_covers rc 0 after the new entry → in the SAME board commit drop the `held:` line and
+  add Notes `- yes recorded (<scope>) — landing now`; after mutex_off call `self_land "$id"` (~:460) — the
+  very tail handoff uses (lease, land, seal, done). Busy lane → its queued line, approve still rc 0.
+  `landing: integrator` → no land, one line `approved — <ID> is landable; the integrator lands it`.
+- cmd_approve_plan (~:938): after its commit, the same for each review/ card of that plan now covered,
+  in ID order.
+- the self-land fan-out's held skip (~:690) and `_sl_last_out` skip a held card only while it is not
+  landable by § 17.1's rule (held AND (plan_covers rc 1 OR no approved: entry)).
+- the printed recipes at ~:384 and ~:412 say `after the owner's yes: bash ops/polaris approve <ID> merge -m
+  "<their words>" — it lands by itself`.
+New golden yes-lands per § 17.5 (hermetic, model: away-yes.cmd). Re-pin builder-cmds / away-yes /
+plan-approval-gates only where a line truly changes; name each in Notes.
+- re-pinned builder-cmds: only § 3's two held-recipe lines (handoff --hold output + its Notes line) now name approve <ID> merge — it lands by itself; away-yes and plan-approval-gates unchanged (no printed line moved)
+- follow-up outside this card: kit/ops/MANUAL.md:152 still spells the old held Notes line (then: bash ops/polaris land <ID>)
+
 ## T-410 — finish never waits on a card that waits on the owner - it names it once and pushes the rest
-points 3 · risk normal · landed 56c68990 (2026-12-02) · claimed 2026-12-02
+points 3 · risk normal · landed 56c68990 (2026-12-02) · claimed 2026-12-02 → done 2026-12-02
 files touched: kit/ops/lib/qa.sh, ops/tests/finish-needs-you.cmd, ops/tests/finish-needs-you.expected
 
 ### Why
@@ -939,7 +964,7 @@ re-pin finish-parked only if a line truly changes (say which in Notes).
 - finish-parked unchanged, no re-pin; the card read moved into _fin_cardrows (shared by _fin_gated and the new _fin_needs_you); the done signal carries the gated IDs as POLARIS_ID
 
 ## T-411 — Wording - when the owner says yes, the chat records it with approve and the card lands by itself
-points 2 · risk normal · landed 325e2ffd (2026-12-02) · claimed 2026-12-02
+points 2 · risk normal · landed 325e2ffd (2026-12-02) · claimed 2026-12-02 → done 2026-12-02
 files touched: kit/ops/MANUAL.md, kit/ops/PROTOCOL.md, kit/ops/polaris, kit/ops/roles/CONDUCTOR.md
 
 ### Why
