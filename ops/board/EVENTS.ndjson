@@ -2011,3 +2011,5 @@
 {"ts":1796172342,"ev":"done","id":"T-404","who":"oscar@Dino","note":"","pts":1}
 {"ts":1796173991,"ev":"new","id":"T-405","who":"oscar@Dino","note":"ready","pts":1}
 {"ts":1796174004,"ev":"claim","id":"T-405","who":"oscar@Dino","note":"","pts":1}
+{"ts":1796174098,"ev":"handoff","id":"T-405","who":"oscar@Dino","note":""}
+{"ts":1796174099,"ev":"all-review","id":"T-405","who":"oscar@Dino","note":"last lane landed — board is all review"}
