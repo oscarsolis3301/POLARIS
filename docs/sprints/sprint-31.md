@@ -991,7 +991,7 @@ T-408..T-411 in plain words, read from each card's Notes and diff (git log --gre
 - grant: kit/ops/MANUAL.md — never-stall § 17.4: MANUAL:152 quotes the held note builder.sh:384 writes; T-409 changed that note
 
 ## T-413 — A folder guide written at claim never replaces the session's last event - claim stays the last thing the session did
-points 1 · risk normal · landed 3a134244 (2026-12-02) · claimed 2026-12-02
+points 1 · risk normal · landed 3a134244 (2026-12-02) · claimed 2026-12-02 → done 2026-12-02
 files touched: kit/ops/lib/workspace.sh
 
 ### Why
@@ -1005,3 +1005,22 @@ claim. The guide is part of the claim: keep the EVENTS line, but don't touch ses
 one-line comment. Proof: `bash kit/ops/polaris doctor --selftest --only fmlist,metrics,drift,finish,syncrace,upgrade,express,newcmds,busyint,bg,selfland,handover`
 green (≈7 min — run it as `bash ops/polaris bg run <name> -- …`), recorded with `note`.
 - proof: doctor --selftest --only fmlist,metrics,drift,finish,syncrace,upgrade,express,newcmds,busyint,bg,selfland,handover green in 10m (job st-413); the same set was red on HANDOVER LAST-EVENT before the fix (st-sh1)
+
+## T-414 — The CLI survives its own replacement - bash parses all of ops/polaris before running it, so a mid-run dogfood cannot feed it garbage
+points 3 · risk normal · landed ac747f47 (2026-12-02) · claimed 2026-12-02
+files touched: kit/ops/polaris, ops/tests/self-replace.cmd, ops/tests/self-replace.expected
+
+### Why
+never-stall § 18.1. 7.3.0's release: the dogfood step replaced ops/polaris while `step run` (running that same
+file) waited on it; when the step returned, bash read the NEW file at the OLD offset — `ops/polaris: line 662:
+icate,: command not found`, rc 127 after every step had succeeded. Make kit/ops/polaris's whole body one
+compound command parsed before anything runs: `{` right after the header comment, `exit` + `}` as the last
+lines (or a `main` function called on the last line) — every fast path, `exec` and `exit` keeps working;
+`set -eu` semantics unchanged. Read the whole file first; keep the diff to the wrapper plus a 2-line comment
+naming § 18.1. New hermetic golden self-replace (model: step-run.cmd): copy kit/ops to a mktemp fixture,
+record an approved step whose command overwrites the fixture's ops/polaris with a file of different length
+and content, run `step run` through the fixture's ops/polaris → rc 0, no "command not found", the step done.
+Prove the golden RED against today's file before the fix (say so in Notes). If help-quick or cli-help don't
+exist under those names, drop them from your check run and say so.
+- RED before the fix: self-replace on the old kit/ops/polaris gave rc=127 and 1 'command not found' after the step was marked done; GREEN after: rc=0, 0 'command not found', the replacement never ran. help-quick does not exist (cli-help, cli-help-parity do) — dropped from the check run.
+- amend: verify[2] "bash kit/ops/polaris check --only self-replace,step-run,cli-help,help-quick" → "bash kit/ops/polaris check --only self-replace,step-run,cli-help,cli-help-parity" — conductor: help-quick golden does not exist (the card said to drop it if missing); cli-help-parity added
