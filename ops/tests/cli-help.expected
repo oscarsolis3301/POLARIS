@@ -70,6 +70,10 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  every task of the plan for each scope it needs (merge for
                                  risk: high, need:<v> for its needs:, any ask rule it hits).
                                  Same refusals as approve (feat/*, no -m); re-running adds nothing
+  approve --denied <n|all> -m "<the owner's words>"  the owner's answer to a refused tool call, n as
+                                 finish numbers it: appended to .polaris/run/denied-acked.tsv
+                                 (denied.tsv untouched) and finish stops naming it. Same refusals
+                                 as approve (feat/*, no -m); a row already answered adds nothing
   kickback <ID> [-m note]        Integrator: red merge → review→active
   audit <ID>                     Integrator: ownership check of feat/<ID>
   run-verify <ID>                Integrator: re-run task verify: commands in CWD
