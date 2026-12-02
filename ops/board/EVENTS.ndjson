@@ -2042,3 +2042,4 @@
 {"ts":1796226822,"ev":"new","id":"T-410","who":"oscar@Dino","note":"ready","pts":3}
 {"ts":1796226822,"ev":"new","id":"T-411","who":"oscar@Dino","note":"ready","pts":2}
 {"ts":1796226846,"ev":"new","id":"T-412","who":"oscar@Dino","note":"backlog","pts":1}
+{"ts":1796226862,"ev":"step-add","id":"v730","who":"oscar@Dino","note":"1 publish"}
