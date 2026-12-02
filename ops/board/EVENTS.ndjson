@@ -1999,3 +1999,4 @@
 {"ts":1796169998,"ev":"done","id":"T-401","who":"oscar@Dino","note":"","pts":1}
 {"ts":1796170009,"ev":"done","id":"T-402","who":"oscar@Dino","note":"","pts":2}
 {"ts":1796170019,"ev":"done","id":"T-397","who":"oscar@Dino","note":"","pts":5}
+{"ts":1796170029,"ev":"promote","id":"T-403","who":"oscar@Dino","note":"deps done: T-396, T-397, T-400","pts":1}
