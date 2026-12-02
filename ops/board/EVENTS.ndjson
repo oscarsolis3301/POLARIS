@@ -2052,3 +2052,4 @@
 {"ts":1796226952,"ev":"claim","id":"T-408","who":"oscar@Dino","note":"","pts":3}
 {"ts":1796227082,"ev":"amend","id":"T-411","who":"oscar@Dino","note":"verify[2]"}
 {"ts":1796227105,"ev":"note","id":"T-408","who":"oscar@Dino","note":""}
+{"ts":1796227122,"ev":"handoff","id":"T-411","who":"oscar@Dino","note":""}
