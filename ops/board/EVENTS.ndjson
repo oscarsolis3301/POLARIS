@@ -2033,3 +2033,4 @@
 {"ts":1796194003,"ev":"step-add","id":"v721","who":"oscar@Dino","note":"3 publish"}
 {"ts":1796194007,"ev":"step-add","id":"v721","who":"oscar@Dino","note":"4 publish"}
 {"ts":1796194074,"ev":"approve-plan","id":"v721","who":"oscar@Dino","note":""}
+{"ts":1796195618,"ev":"step-run","id":"v721","who":"oscar@Dino","note":"1 done"}
