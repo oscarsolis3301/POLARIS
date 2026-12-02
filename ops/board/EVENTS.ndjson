@@ -2074,3 +2074,4 @@
 {"ts":1796229582,"ev":"all-review","id":"T-409","who":"oscar@Dino","note":"last lane landed — board is all review"}
 {"ts":1796229616,"ev":"promote","id":"T-412","who":"oscar@Dino","note":"deps done: T-408, T-409, T-410, T-411","pts":1}
 {"ts":1796229639,"ev":"done","id":"T-409","who":"oscar@Dino","note":"","pts":5}
+{"ts":1796229643,"ev":"claim","id":"T-412","who":"oscar@Dino","note":"","pts":1}
