@@ -2105,3 +2105,4 @@
 {"ts":1796246011,"ev":"handoff","id":"T-414","who":"oscar@Dino","note":""}
 {"ts":1796246037,"ev":"promote","id":"T-416","who":"oscar@Dino","note":"deps done: T-414","pts":5}
 {"ts":1796246063,"ev":"claim","id":"T-416","who":"oscar@Dino","note":"","pts":5}
+{"ts":1796246104,"ev":"done","id":"T-414","who":"oscar@Dino","note":"","pts":3}
