@@ -2076,3 +2076,5 @@
 {"ts":1796229639,"ev":"done","id":"T-409","who":"oscar@Dino","note":"","pts":5}
 {"ts":1796229643,"ev":"claim","id":"T-412","who":"oscar@Dino","note":"","pts":1}
 {"ts":1796229797,"ev":"grant","id":"T-412","who":"oscar@Dino","note":"kit/ops/MANUAL.md"}
+{"ts":1796229822,"ev":"handoff","id":"T-412","who":"oscar@Dino","note":""}
+{"ts":1796229822,"ev":"all-review","id":"T-412","who":"oscar@Dino","note":"last lane landed — board is all review"}
