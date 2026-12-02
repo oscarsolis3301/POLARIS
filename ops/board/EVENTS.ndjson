@@ -2081,3 +2081,4 @@
 {"ts":1796229873,"ev":"done","id":"T-412","who":"oscar@Dino","note":"","pts":1}
 {"ts":1796233135,"ev":"new","id":"T-413","who":"oscar@Dino","note":"ready","pts":1}
 {"ts":1796233140,"ev":"claim","id":"T-413","who":"oscar@Dino","note":"","pts":1}
+{"ts":1796233773,"ev":"note","id":"T-413","who":"oscar@Dino","note":""}
