@@ -848,7 +848,7 @@ handoff was 1-2 minutes of work; a seal on a repo with 308 known failures cost a
 macOS CI step under /bin/bash 3.2 is written but waits for the owner's word on .github/.
 
 ## T-404 — verify-stamp expects the light-verify note T-402 added
-points 1 · risk normal · landed 3186bc3f (2026-12-01) · claimed 2026-12-01
+points 1 · risk normal · landed 3186bc3f (2026-12-01) · claimed 2026-12-01 → done 2026-12-01
 files touched: ops/tests/verify-stamp.expected
 
 ### Why
@@ -856,4 +856,15 @@ The 7.2.0 whole-suite run (qa-720) went red only on verify-stamp: T-402 (never-s
 `   verify: light checks only — run at once, no heavy slot` before a light verify list, and verify-stamp's case 5
 runs a light list (`grep -q y src/a.txt`) twice, so two new lines appear. That line is intended behaviour.
 Re-pin verify-stamp.expected with `bash kit/ops/polaris check --update --only verify-stamp` and confirm the diff
+is exactly those two added lines; any other change → stop and report.
+
+## T-405 — self-land-finish expects the light-verify note T-402 added
+points 1 · risk normal · landed 413a65ec (2026-12-01) · claimed 2026-12-01
+files touched: ops/tests/self-land-finish.expected
+
+### Why
+The 7.2.0 whole-suite run (qa-720) went red on self-land-finish (finish-720, after T-404 fixed verify-stamp): T-402 (never-stall § 16, light verify) prints
+`   verify: light checks only — run at once, no heavy slot` before a light verify list, and self-land-finish's case 3
+runs a light list (`grep -q y src/a.txt`) twice, so two new lines appear. That line is intended behaviour.
+Re-pin self-land-finish.expected with `bash kit/ops/polaris check --update --only verify-stamp` and confirm the diff
 is exactly those two added lines; any other change → stop and report.

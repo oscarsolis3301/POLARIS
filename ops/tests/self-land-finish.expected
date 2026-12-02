@@ -10,9 +10,11 @@ seal ran as its own job: yes
 seal job rc=0
 T-1 is in: done
 == 3. the lane is done, so its stamp is gone: run-verify runs the lines, on any tree ==
+   verify: light checks only — run at once, no heavy slot
    verify[1]: grep -q y src/a.txt
 ✅ all 1 verify commands green
 run-verify rc=0
+   verify: light checks only — run at once, no heavy slot
    verify[1]: grep -q y src/a.txt
 ✅ all 1 verify commands green
 run-verify rc=0
