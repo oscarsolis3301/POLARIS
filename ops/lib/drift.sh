@@ -21,11 +21,11 @@ pat_overlap() { # heuristic: can patterns A and B claim a common path?
   # match src/api/handler.js). Flag conservatively — a false "verify this" beats a missed clash.
   case "$a" in *"*"*) case "$b" in *"*"*)
     local la lb
-    la="${a%%\**}"; la="${la%/*}"   # dir prefix up to the segment before the first glob
-    lb="${b%%\**}"; lb="${lb%/*}"
-    [ "$la" = "$lb" ] && return 0
-    case "$lb/" in "$la"/*) return 0;; esac
-    case "$la/" in "$lb"/*) return 0;; esac
+    la="${a%%\**}"; lb="${b%%\**}"   # full literal prefix up to the first glob (not just its dir)
+    # a path matched by both starts with both prefixes, so one must be a prefix of the other:
+    # new-task.* vs tune-report.* cannot clash; src/api/* vs src/*/handler.js (src/api/ ⊃ src/) can.
+    case "$la" in "$lb"*) return 0;; esac
+    case "$lb" in "$la"*) return 0;; esac
   ;; esac;; esac
   return 1
 }

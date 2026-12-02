@@ -291,7 +291,7 @@ DP_RE='"tool_name": *"([^"]*)"'
 if [[ $DP_HEAD =~ $DP_RE ]]; then DP_TOOL="${BASH_REMATCH[1]}"; fi
 # The every-tool beat (never-stall § 6.2), before any early return: a payload cwd inside a task worktree
 # touches <primary>/.git/worktrees/<ID>/polaris-beat — one builtin redirect, best effort, no verdict.
-DP_RE='"cwd": *"([^"]*)"'
+DP_C=''; DP_RE='"cwd": *"([^"]*)"'
 if [[ $DP_HEAD =~ $DP_RE ]]; then
   DP_C="${BASH_REMATCH[1]}"; DP_C="${DP_C//\\\\/\\}"; DP_C="${DP_C//\\//}"
   case "$DP_C" in
@@ -299,6 +299,80 @@ if [[ $DP_HEAD =~ $DP_RE ]]; then
       DP_W="${DP_C##*/.polaris/wt/}"; DP_W="${DP_W%%/*}"
       if [ -n "$DP_W" ]; then : 2>/dev/null > "${DP_C%%/.polaris/wt/*}/.git/worktrees/$DP_W/polaris-beat"; fi;;
   esac
+fi
+# Real hops (never-stall § 16.1): a Read, Grep, Glob, Edit, Write or MultiEdit made inside a task
+# worktree (the payload cwd, else the path it names) appends `<epoch> TAB <tool> TAB <path or pattern>`
+# to <primary>/.polaris/hops/<ID>.tsv. So does a Bash call whose first word reads or searches (grep rg
+# cat head tail ls find, sed -n, git grep, git show), after one leading `cd <dir> &&` — agents on big
+# repos look through Bash far more than through Read (T-340: 54 grep, 52 sed, 0 Read); its text is the
+# command. Builtins only; the folder's one mkdir is the only fork it ever costs. A worktree path is
+# written relative to the worktree; text is cut at 160 characters.
+DP_HT=''
+if [ "$DP_EV" = PreToolUse ]; then
+  case "$DP_TOOL" in
+    Read) DP_HT=file_path;;
+    Edit) DP_HT=file_path;;
+    Write) DP_HT=file_path;;
+    MultiEdit) DP_HT=file_path;;
+    Grep) DP_HT=pattern;;
+    Glob) DP_HT=pattern;;
+    Bash) DP_HT=command;;
+  esac
+fi
+if [ -n "$DP_HT" ]; then
+  DP_TI="${IN#*\"tool_input\":}"; DP_P=''; DP_Q=''
+  if [ "$DP_HT" = command ]; then
+    # The value up to its closing quote, without a regex alternation: cut at the next key or the end.
+    case "$DP_TI" in *'"command":'*) DP_P="${DP_TI#*\"command\":}";; esac
+    DP_P="${DP_P#"${DP_P%%[! ]*}"}"; DP_P="${DP_P#\"}"
+    DP_P="${DP_P%%\",\"*}"; DP_P="${DP_P%%\"\}*}"
+    DP_P="${DP_P//\\\"/\"}"; DP_P="${DP_P//\\\\/\\}"
+    DP_P="${DP_P#"${DP_P%%[! ]*}"}"
+    case "$DP_P" in
+      'cd '*' && '*)
+        DP_Q="${DP_P%% && *}"; DP_Q="${DP_Q#cd }"; DP_Q="${DP_Q//\"/}"; DP_Q="${DP_Q//\'/}"; DP_Q="${DP_Q//\\//}"
+        DP_P="${DP_P#* && }";;
+    esac
+    DP_B1="${DP_P%% *}"; DP_B2="${DP_P#"$DP_B1"}"; DP_B2="${DP_B2# }"; DP_B2="${DP_B2%% *}"
+    case "$DP_B1" in
+      grep) ;;
+      rg) ;;
+      cat) ;;
+      head) ;;
+      tail) ;;
+      ls) ;;
+      find) ;;
+      sed) case "$DP_P" in *' -n '*) ;; *) DP_HT='';; esac;;
+      git) case "$DP_B2" in grep) ;; show) ;; *) DP_HT='';; esac;;
+      *) DP_HT='';;
+    esac
+  else
+    DP_RE="\"$DP_HT\": *\"([^\"]*)\""
+    if [[ $DP_TI =~ $DP_RE ]]; then DP_P="${BASH_REMATCH[1]}"; fi
+    DP_P="${DP_P//\\\\/\\}"
+  fi
+  if [ "$DP_HT" = file_path ]; then
+    DP_P="${DP_P//\\//}"; DP_Q="$DP_P"
+  elif [ -n "$DP_HT" ] && [ "$DP_HT" != command ]; then
+    DP_RE='"path": *"([^"]*)"'
+    if [[ $DP_TI =~ $DP_RE ]]; then DP_Q="${BASH_REMATCH[1]}"; DP_Q="${DP_Q//\\\\/\\}"; DP_Q="${DP_Q//\\//}"; fi
+  fi
+fi
+if [ -n "$DP_HT" ]; then
+  DP_HW=''; DP_HR=''
+  case "$DP_C" in */.polaris/wt/*) DP_HW="${DP_C##*/.polaris/wt/}"; DP_HR="${DP_C%%/.polaris/wt/*}";; esac
+  if [ -z "$DP_HW" ]; then
+    case "$DP_Q" in */.polaris/wt/*) DP_HW="${DP_Q##*/.polaris/wt/}"; DP_HR="${DP_Q%%/.polaris/wt/*}";; esac
+  fi
+  DP_HW="${DP_HW%%/*}"
+  case "$DP_HW" in .*) DP_HW='';; *[!A-Za-z0-9._-]*) DP_HW='';; esac
+  if [ -n "$DP_P" ] && [ -n "$DP_HW" ] && [ -n "$DP_HR" ] && [ -d "$DP_HR/.polaris" ]; then
+    case "$DP_P" in "$DP_HR/.polaris/wt/$DP_HW/"*) DP_P="${DP_P#"$DP_HR/.polaris/wt/$DP_HW/"}";; esac
+    DP_E="${EPOCHSECONDS:-}"
+    if [ -z "$DP_E" ] && [ "${BASH_VERSINFO[0]:-3}" -ge 4 ]; then printf -v DP_E '%(%s)T' -1 2>/dev/null; fi
+    if [ ! -d "$DP_HR/.polaris/hops" ]; then mkdir "$DP_HR/.polaris/hops" 2>/dev/null; fi
+    { printf '%s\t%s\t%s\n' "${DP_E:-0}" "$DP_TOOL" "${DP_P:0:160}" >> "$DP_HR/.polaris/hops/$DP_HW.tsv"; } 2>/dev/null
+  fi
 fi
 
 # --- step 1: the model ban + effort bookkeeping, in every project, on the events it answers ---------

@@ -408,6 +408,111 @@ _cg_watch() {
   return 1
 }
 
+# ---------------------------------------------------------------- the worktree merge/rebase rule (§ 16.6)
+# A subagent's Bash keeps the session's START folder as its cwd, so `cd .polaris/wt/T-1 && git merge
+# main` arrived with the PRIMARY in "cwd" and was refused — a builder could not update its own stale
+# branch. _cg_wtok (rc 0 = allow) reads the command's OWN working directory instead and allows ONLY when:
+# every git invocation that mutates a checkout is a merge or rebase, none of them switches a branch
+# (`rebase --onto`, `rebase <upstream> <branch>`, a valued option are refused), no destroyer rides
+# along, the one `cd`/`Set-Location` comes first and is chained by `&&` alone, and the directory each
+# one runs in (that cd, or `git -C`) lies inside <primary>/.polaris/wt/<ID> whose own .git file points
+# at a HEAD on refs/heads/feat/<ID>.
+# Any doubt — `$(`, a backtick, `..`, `~`, `$`, --git-dir/--work-tree/-c, a quoted path with a space,
+# an unreadable file — is rc 1, and the deny that was about to fire fires unchanged. Builtins only.
+_cg_wtok() {
+  local hit="$CG_HIT" s seg d="" t w n cdok=1 rc=1 wasglob=0
+  case "$-" in *f*) wasglob=1;; esac
+  case "$CG_O" in *'$('*|*'`'*|*'<('*) return 1;; esac
+  s="${CG_O//[;&|\{\}]/$'\n'}"
+  while : ; do
+    seg="${s%%$'\n'*}"
+    seg="${seg#"${seg%%[![:blank:]]*}"}"; seg="${seg%"${seg##*[![:blank:]]}"}"
+    if [ -n "$seg" ]; then
+      case "$seg" in
+        cd|cd[[:blank:]]*|Set-Location[[:blank:]]*|set-location[[:blank:]]*|sl[[:blank:]]*|pushd[[:blank:]]*)
+          [ "$cdok" = 1 ] || { rc=1; break; }
+          # a failed cd must stop the line, or the merge runs in the primary after all: `&&` only —
+          # the cd chained by `&&`, and no `;`, `||`, lone `&`, newline or block anywhere after it.
+          t="${CG_O#*"$seg"}"; t="${t#"${t%%[![:blank:]]*}"}"
+          case "$t" in '&&'*) ;; *) rc=1; break;; esac
+          t="${t//&&/}"; t="${t//>&/}"; t="${t//&>/}"
+          case "$t" in *[\;\&\{\}]*|*'||'*|*$'\n'*) rc=1; break;; esac
+          t="${seg#*[[:blank:]]}"; [ "$t" != "$seg" ] || { rc=1; break; }
+          t="${t#"${t%%[![:blank:]]*}"}"
+          case "$t" in -Path[[:blank:]]*|-LiteralPath[[:blank:]]*) t="${t#*[[:blank:]]}"; t="${t#"${t%%[![:blank:]]*}"}";; esac
+          _cg_wtpath "$t" "${CG_CWD//\\//}" || { rc=1; break; }
+          d="$REPLY";;
+        *)
+          cg_mutating_other "$seg" && { rc=1; break; }
+          if cg_mutating_git "$seg"; then
+            case "$CG_HIT" in merge|rebase) ;; *) rc=1; break;; esac
+            case "$seg" in *--git-dir*|*--work-tree*|*GIT_DIR*|*GIT_WORK_TREE*|*' -c '*) rc=1; break;; esac
+            w="${d:-${CG_CWD//\\//}}"
+            case "$seg" in
+              *' -C '*) t="${seg#* -C }"; t="${t#"${t%%[![:blank:]]*}"}"
+                        _cg_wtpath "$t" "$w" || { rc=1; break; }
+                        w="$REPLY";;
+            esac
+            if [ "$CG_HIT" = rebase ]; then
+              t="${seg#*rebase}"; n=0
+              set -f; set -- $t; [ "$wasglob" = 1 ] || set +f
+              for t in ${1+"$@"}; do
+                case "$t" in
+                  --onto*|-s|-X|-x|--exec|--strategy|--strategy-option) n=9;;
+                  -*) ;;
+                  *) n=$(( n + 1 ));;
+                esac
+              done
+              [ "$n" -le 1 ] || { rc=1; break; }
+            fi
+            _cg_wtis "$w" || { rc=1; break; }
+            rc=0
+          fi;;
+      esac
+      cdok=0
+    fi
+    case "$s" in *$'\n'*) s="${s#*$'\n'}";; *) break;; esac
+  done
+  CG_HIT="$hit"
+  return "$rc"
+}
+
+# _cg_wtpath <word> <base> — REPLY = the directory a cd/-C word names, slashes folded; rc 1 when it
+# cannot be read with certainty (no word, a quoted stretch with a blank, `~`, `$`, a glob, a `..`).
+_cg_wtpath() {
+  local t="$1" b="$2"
+  case "$t" in
+    \"*) t="${t#\"}"; case "$t" in *\"*) t="${t%%\"*}";; *) return 1;; esac;;
+    \'*) t="${t#\'}"; case "$t" in *\'*) t="${t%%\'*}";; *) return 1;; esac;;
+    *)   t="${t%%[[:blank:]]*}";;
+  esac
+  case "$t" in ''|*[[:blank:]]*|*'~'*|*'$'*|*'*'*|*'?'*|*'['*) return 1;; esac
+  t="${t//\\//}"
+  case "/$t/" in */../*) return 1;; esac
+  case "$t" in
+    /*|[A-Za-z]:/*) REPLY="$t";;
+    *) [ -n "$b" ] || return 1; REPLY="${b%/}/$t";;
+  esac
+  return 0
+}
+
+# _cg_wtis <dir> — rc 0 when <dir> lies inside <primary>/.polaris/wt/<ID> and that worktree's own
+# .git FILE (a linked worktree; the primary has a .git DIRECTORY) points at a HEAD on feat/<ID>.
+_cg_wtis() {
+  local d="$1" id r g="" h=""
+  case "$d" in */.polaris/wt/*) ;; *) return 1;; esac
+  id="${d#*/.polaris/wt/}"; id="${id%%/*}"
+  case "$id" in ''|*[!A-Za-z0-9._-]*|.*) return 1;; esac
+  r="${d%%/.polaris/wt/*}/.polaris/wt/$id"
+  [ -f "$r/.git" ] || return 1
+  read -r g 2>/dev/null < "$r/.git" || [ -n "$g" ] || return 1
+  g="${g%$'\r'}"; case "$g" in 'gitdir: '*) g="${g#gitdir: }";; *) return 1;; esac
+  g="${g//\\//}"
+  case "$g" in /*|[A-Za-z]:/*) ;; *) g="$r/$g";; esac
+  read -r h 2>/dev/null < "$g/HEAD" || [ -n "$h" ] || return 1
+  [ "${h%$'\r'}" = "ref: refs/heads/feat/$id" ]
+}
+
 # _cg_mask — CG_CMD with every ; | & { between a pair of quotes turned into _ (the quotes themselves
 # stay, so the stretch still reads as opaque), left in CG_O. A \" never closes a stretch; an unclosed
 # quote runs to the end of the line. One expansion per quote, no per-character loop: this path sees
@@ -460,7 +565,9 @@ while : ; do
   esac
   # gate 0(never-stall § 6.1): the payload form only — --test carries no timeout, background or agent.
   if [ "$CG_TESTMODE" = 0 ] && _cg_watch; then
-    CG_WHY="${CG_WHY//\"/\'}"; CG_WHY="${CG_WHY//\\//}"     # a learned prefix must not break the JSON
+    # a learned prefix must not break the JSON. The quotes ride in variables: a quoted operand in
+    # ${//} keeps its backslash on bash ≤ 4.2 (macOS /bin/bash 3.2), and `\'` is no JSON escape.
+    CG_Q='"'; CG_A="'"; CG_WHY="${CG_WHY//$CG_Q/$CG_A}"; CG_WHY="${CG_WHY//\\//}"
     cg_deny watch "POLARIS: $CG_WHY — long or detached commands run under the watchdog: bash ops/polaris watch -- <cmd> (or bg run <name> -- <cmd>)"
     return 0
   fi
@@ -482,6 +589,9 @@ while : ; do
   # opaque (_cg_mask, shared with the watchdog rule).
   _cg_mask
   cg_mutating_git "$CG_O" || cg_mutating_other "$CG_O" || break
+  # gate 3b (never-stall § 16.6): a merge or rebase whose OWN working directory — a leading `cd`, or
+  # `git -C` — is a task worktree on its feat/<ID> updates that branch and nothing else. Still no forks.
+  case "$CG_HIT" in merge|rebase) _cg_wtok && break;; esac
   # gate 4: placement. Some classes end another session's work from ANY checkout — there is no
   # cwd where removing a worktree, deleting .polaris or killing by name is the right move — so
   # they skip the probe entirely and cost nothing.

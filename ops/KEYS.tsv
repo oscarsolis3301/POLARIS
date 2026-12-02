@@ -100,3 +100,4 @@ idle_warn_minutes	7.1.0	5	a background job with no sign of work (no output, CPU,
 idle_minutes	7.1.0	10	a background job with no sign of work for 10 minutes is killed, run once more (bg_retries), then parked as hung (bg wait exit 4); a busy job is never idle-killed		machine
 job_cap_minutes	7.1.0	60	a background job budget is at most 60 minutes (bg run --budget is never capped); a job busy the whole way that still hits it is not retried		machine
 pace	7.1.0	fast	independent ready tasks (disjoint files, no depends_on between them) build side by side in parallel lanes; thrifty keeps small work in one context, as before 7.1.0		machine
+wave_baseline	7.2.0	on	a wave-check command that fails is run once more on the base (scratch worktree, cached per base commit) and only failures the base does not already have make the wave red; off judges the wave on its own output		repo

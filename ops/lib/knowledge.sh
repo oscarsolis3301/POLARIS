@@ -379,13 +379,15 @@ guide_purpose() { # guide_purpose <dir> [<root>] — the purpose line of <dir>/C
     END { exit r }' "$root/$d/CLAUDE.md"
 }
 
-brain_code_map() { # code-map.md — per-DIRECTORY digest (≤15 lines/dir; caller caps 300 total).
+brain_code_map() { # code-map.md — per-DIRECTORY digest, ≤ 6 lines per folder and EVERY folder (never-stall § 16.3).
   # Scale by summarizing per directory, never by listing files (contract § Hop guarantee).
   # brain v3 / minutes.md § 4.1: ONE pass — one `git ls-files -z`, one symbol grep over every tracked
   # file, one LC_ALL=C awk that prints every folder. A process start costs 30-50 ms on Git Bash, and
   # the old per-folder loop paid a dozen of them per folder. Purposes are the only per-folder work, and
   # only for folders that HAVE a guide or a README. Order is pinned in C bytes, never the locale:
   # folders; extensions by count, ties ascending; the first twelve unique symbols.
+  # No overall cap: a 300-line cut fell alphabetically, so a big repo's later folders had no entry and
+  # pack's "run: ops/polaris brain" remedy could never work. The cap is per folder, by construction.
   printf '# code map — per-directory digest (files: count · symbols: grepped defs · hotspot: from ops/MAP.md)\n'
   local tmp d p map
   tmp="$(mktemp -d 2>/dev/null)" || return 0
@@ -755,7 +757,7 @@ cmd_brain() { # brain [--refresh] — generate .polaris/brain/ (ops/contracts/br
   fi
   mkdir -p "$BR" || die "cannot create $BR"
   _brain_put "$BR/INDEX.md" - brain_index
-  if [ "$build_map" -eq 1 ]; then _brain_put "$BR/code-map.md" 300 brain_code_map; fi
+  if [ "$build_map" -eq 1 ]; then _brain_put "$BR/code-map.md" - brain_code_map; fi   # per-folder cap, § 16.3
   _brain_put "$BR/board.md"     80  brain_board
   _brain_put "$BR/contracts.md" 120 brain_contracts
   _brain_put "$BR/commands.md"  80  brain_commands
