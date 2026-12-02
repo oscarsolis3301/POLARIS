@@ -979,7 +979,7 @@ re-pinned at the dogfood step, not here.
 - amend: verify[2] ""! grep -rqi 'after the yes: .*land' kit/ops/roles/CONDUCTOR.md kit/ops/PROTOCOL.md kit/ops/MANUAL.md"" → dropped — conductor: the line was quoted whole, so bash read it as one command name; the builder ran the grep by hand and it passed
 
 ## T-412 — Version 7.3.0 and its changelog - one yes lands the card
-points 1 · risk normal · landed b5a211f0 (2026-12-02) · claimed 2026-12-02
+points 1 · risk normal · landed b5a211f0 (2026-12-02) · claimed 2026-12-02 → done 2026-12-02
 files touched: CHANGELOG.md, kit/ops/MANUAL.md, kit/ops/VERSION
 
 ### Why
@@ -989,3 +989,19 @@ never-stall § 17. Bump kit/ops/VERSION to 7.3.0 and add a CHANGELOG.md `## 7.3.
 pushed, then asked for a second typed yes), "Your steps: none", and what is new — one bullet per card
 T-408..T-411 in plain words, read from each card's Notes and diff (git log --grep '[T-40x]').
 - grant: kit/ops/MANUAL.md — never-stall § 17.4: MANUAL:152 quotes the held note builder.sh:384 writes; T-409 changed that note
+
+## T-413 — A folder guide written at claim never replaces the session's last event - claim stays the last thing the session did
+points 1 · risk normal · landed 3a134244 (2026-12-02) · claimed 2026-12-02
+files touched: kit/ops/lib/workspace.sh
+
+### Why
+2026-12-02, finish for 7.3.0: the self-test's handover drill (selftest/board.sh ~:375) failed in its full
+shard — `.polaris/handover/<sid>/last-event` read `grant T-HO1`, not `claim T-HO1`. `_wt_guides`
+(workspace.sh ~:80-160, never-stall § 16.3, 7.2.0) runs after claim and its `evt grant` (~:155) also
+rewrites the session's last-event (core.sh `evt` ~:384-392), so whenever the claimed card's folder holds
+5+ files with no guide, the handover hook and `next` see a grant as the session's last act instead of the
+claim. The guide is part of the claim: keep the EVENTS line, but don't touch session state — call it as
+`CLAUDE_CODE_SESSION_ID= evt grant "$id" "$g"` (evt writes session state only when that is set), with a
+one-line comment. Proof: `bash kit/ops/polaris doctor --selftest --only fmlist,metrics,drift,finish,syncrace,upgrade,express,newcmds,busyint,bg,selfland,handover`
+green (≈7 min — run it as `bash ops/polaris bg run <name> -- …`), recorded with `note`.
+- proof: doctor --selftest --only fmlist,metrics,drift,finish,syncrace,upgrade,express,newcmds,busyint,bg,selfland,handover green in 10m (job st-413); the same set was red on HANDOVER LAST-EVENT before the fix (st-sh1)
