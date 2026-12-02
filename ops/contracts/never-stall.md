@@ -624,3 +624,38 @@ A yes relayed from another chat is not the owner's yes (unchanged); the fix is t
   needs-you line naming the card and the approve command; armed output unchanged.
 - Re-pins only where 17.1-17.4 change a printed line (`plan-approval-gates`, `handover-route`,
   `finish-parked`, `away-yes`, `builder-cmds`, `hops-hold`, `cli-help`), each named in the card's notes.
+
+## 18. A release that finishes itself (7.3.1, plan v731 — owner's yes 2026-12-02: "Yes, fix them")
+Real case, 7.3.0's release: (a) the dogfood step replaced ops/polaris while `step run` was still reading it →
+`ops/polaris: line 662: icate,: command not found`, rc 127 after every step had succeeded; (b) step 1
+(`tools/proof.sh --await macos-latest`) failed "no recorded run for 52e532d" although CI run 46934820665 for
+that very commit was green on all three systems — the local record named an older commit; (c) a re-run of
+`step run` skipped the failed step 1 and ran steps 2-4 (the tag included) past it; (d) the record of one
+tool call the safety check refused parked `finish` ("waiting on you … was denied — it needs a person") with
+no command the owner could answer it with.
+
+### 18.1 A script that survives its own replacement (card Z1 — kit/ops/polaris)
+bash reads a script as it runs, so a file replaced mid-run feeds it the new file's bytes at the old offset.
+kit/ops/polaris's whole body is made one compound command bash parses before running any of it (`{ … ;
+exit; }` around everything after the shebang/comment header, or `main "$@"; exit` with the body in a
+function) — fast paths, `exec`s and exits keep their behaviour. The lib modules are sourced whole, so they
+need nothing. Golden `self-replace`: a copied kit whose `step run` step overwrites that copy's ops/polaris
+with different content exits rc 0 with no `command not found`.
+
+### 18.2 Release steps keep their order and find the CI run (card Z2 — steps.sh, tools/proof.sh)
+- `step run`: a `failed` row is retried (run again, same job name) BEFORE any later row; a row after a
+  failure never runs while the failure stands. A retry that fails again stops there, rc 1, as today.
+- `tools/proof.sh --await <job>` and `--report`: no local record for HEAD → use the newest CI run of THIS
+  commit on GitHub (`run_id`, the same lookup the plain run does) and say so (`proof: <sha7> — CI run <id>
+  (found)`); only when neither exists the `no recorded run` line. The plain run still writes the record.
+Goldens: step-run (a failed row first; nothing past it), proof-ci (await with no record but a run).
+
+### 18.3 The owner answers a refused action (card Z3 — builder.sh, qa.sh, pulse.sh, help)
+`bash ops/polaris approve --denied <n|all> -m "<the owner's words, quoted>"` — n = the row's number as
+`finish`/`pulse` list it. Same containment as approve (refused on feat/*, -m required, writes nothing on
+refusal). It never edits .polaris/run/denied.tsv; it appends `<denied ts>\t<who>\t<date>\t<msg>` per row to
+.polaris/run/denied-acked.tsv. `_fin_gated` (and pulse's needs-you read) skip a denied row whose ts is
+acked. finish/pulse print each unacked denied row with that command. Only the owner's words count: an
+agent runs it only to record what the owner typed in its own chat (same rule as approve).
+Golden `denied-ack`: an armed fixture with one denied row parks finish; after `approve --denied 1 -m yes`
+finish no longer names it; denied.tsv is byte-identical; feat/* refuses.
