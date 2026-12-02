@@ -1007,7 +1007,7 @@ green (≈7 min — run it as `bash ops/polaris bg run <name> -- …`), recorded
 - proof: doctor --selftest --only fmlist,metrics,drift,finish,syncrace,upgrade,express,newcmds,busyint,bg,selfland,handover green in 10m (job st-413); the same set was red on HANDOVER LAST-EVENT before the fix (st-sh1)
 
 ## T-414 — The CLI survives its own replacement - bash parses all of ops/polaris before running it, so a mid-run dogfood cannot feed it garbage
-points 3 · risk normal · landed ac747f47 (2026-12-02) · claimed 2026-12-02
+points 3 · risk normal · landed ac747f47 (2026-12-02) · claimed 2026-12-02 → done 2026-12-02
 files touched: kit/ops/polaris, ops/tests/self-replace.cmd, ops/tests/self-replace.expected
 
 ### Why
@@ -1024,3 +1024,44 @@ Prove the golden RED against today's file before the fix (say so in Notes). If h
 exist under those names, drop them from your check run and say so.
 - RED before the fix: self-replace on the old kit/ops/polaris gave rc=127 and 1 'command not found' after the step was marked done; GREEN after: rc=0, 0 'command not found', the replacement never ran. help-quick does not exist (cli-help, cli-help-parity do) — dropped from the check run.
 - amend: verify[2] "bash kit/ops/polaris check --only self-replace,step-run,cli-help,help-quick" → "bash kit/ops/polaris check --only self-replace,step-run,cli-help,cli-help-parity" — conductor: help-quick golden does not exist (the card said to drop it if missing); cli-help-parity added
+
+## T-415 — Release steps keep their order and find the CI run - a failed step is retried first, and the proof await falls back to the commit's own CI run
+points 3 · risk normal · landed acf6cbbc (2026-12-02) · claimed 2026-12-02
+files touched: kit/ops/lib/steps.sh, ops/tests/proof-ci.cmd, ops/tests/proof-ci.expected, ops/tests/step-run.cmd, ops/tests/step-run.expected, tools/proof.sh
+
+### Why
+never-stall § 18.2. 7.3.0's release: step 1 (`bash tools/proof.sh --await macos-latest`) failed "no recorded
+run for 52e532d" though CI run 46934820665 for that commit was green on all three systems — `recorded_id`
+(tools/proof.sh ~:56) only reads .polaris/ci-proof, which named an older commit. Then `step run`
+(kit/ops/lib/steps.sh `_steps_run` ~:80) took only `approved` rows, so it skipped the failed step 1 and ran
+steps 2-4 (the tag) past it. Fix both:
+- `_steps_run`: the next row to take is the first row whose state is `approved` OR `failed` (file order);
+  a failed row is retried with the same job name; a row after a failure never runs while it stands. Keep
+  `recorded` rows untouched, every printed line's shape, and the stop-at-first-failure rc 1.
+- tools/proof.sh `--await` / `--report`: `recorded_id` fails → try `run_id` (same commit, ci.yml) and print
+  `proof: <sha7> — CI run <id> (found)`; neither → today's `no recorded run` line. The plain run still writes
+  the record. Use the PROOF_GH seam in proof-ci for the new case (await with no record but a run).
+step-run golden: add a case — row 1 failed, rows 2-3 approved → `step run` retries 1 first; if it fails
+again, 2 and 3 do not run.
+
+## T-416 — The owner answers a refused action - approve --denied records their words and finish stops naming it
+points 5 · risk normal · landed 4d968af0 (2026-12-02) · claimed 2026-12-02
+files touched: kit/ops/lib/builder.sh, kit/ops/lib/qa.sh, kit/ops/polaris, ops/tests/denied-ack.cmd, ops/tests/denied-ack.expected, ops/tests/finish-parked.expected
+
+### Why
+never-stall § 18.3. 7.3.0's closing finish parked on `waiting on you: … - Bash was denied — it needs a person`:
+permission-hook.sh appends refused tool calls to .polaris/run/denied.tsv during an armed run, `_fin_gated`
+(qa.sh ~:439) lists every row since the armed epoch, and nothing lets the owner answer one.
+- `cmd_approve` (builder.sh ~:894): `approve --denied <n|all> -m "<the owner's words>"` — n as finish/pulse
+  number the denied rows. Same containment (feat/* refusal, -m required, refusals write nothing). Never
+  edits denied.tsv; appends `<denied ts>\t<who>\t<date>\t<msg>` per row to .polaris/run/denied-acked.tsv.
+- `_fin_gated` (qa.sh) and pulse.sh's needs-you read skip a denied row whose ts is acked; the line they print
+  for an unacked one names `bash ops/polaris approve --denied <n> -m "<the owner's words>"`.
+- kit/ops/polaris help: the approve line names --denied (this card waits for the card that wraps that file).
+New hermetic golden denied-ack (model: finish-parked.cmd): armed fixture + one denied row → finish parks
+naming it; `approve --denied 1 -m yes` → finish no longer names it; denied.tsv byte-identical; on feat/* it
+refuses. Re-pin finish-parked / pulse-run / builder-cmds only where a line truly changes; note each.
+- finish-parked re-pinned: case 3's denied line (terminal + parked file) now names 'approve --denied 1 -m "<the owner's words>"' and puts the refused command in the reason
+- pulse.sh unchanged: its only needs-you read of denied rows is _pulse_gated -> _fin_gated, so the qa.sh skip covers pulse; pulse-run and builder-cmds stay green unpinned
+- numbering: n = the row's line number in denied.tsv (stable after an ack); the ack key is the denied ts per contract, so two denials in one second answer together
+- cli-help pins the installed ops/polaris help, so its approve --denied lines change only at the dogfood refresh
