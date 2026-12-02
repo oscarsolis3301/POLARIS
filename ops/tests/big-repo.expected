@@ -1,0 +1,44 @@
+--- 1. the code map: every folder has its entry, each capped per folder, no overall cut
+mod folders with an entry: 80 of 80
+the last one (mod/m80/): yes
+longer than the old 300-line cut: yes
+longest entry: <= 12 lines
+--- 2. pack finds a folder that sorted past the old cut
+## mod/m80/
+- files: 2 (.sh)
+- symbols: help_80 run_80
+
+--- 3. heal writes the root map an old repo never had, once
+heal rc: 0
+healed: CLAUDE.md — wrote the root map (## Where things live, 3 items from ops/MAP.md and the folder guides)
+markers: 2 · heading: 1
+- `big/` — the busy folder
+- `mod/` — eighty small modules
+- `guided/` — already has its guide · guide
+owner prose: intact
+second heal rc: 0 · root map lines: 0 · file: unchanged
+--- 4. claim writes the guide for a folder of 5+ files with none, on the card, committed
+   folder guide: big/CLAUDE.md — written from its facts and added to this card; sharpen it while you are here
+✅ claimed T-B1
+<!-- polaris:guide -->
+# big/ — 6 files, purpose not written yet
+_Written when a card first touched this folder, from its facts alone — sharpen it with what a newcomer needs._
+
+<!-- /polaris:guide -->
+last commit: docs(guide): folder guide written at claim [T-B1] · worktree clean: yes
+files_owned: big/x1.sh big/CLAUDE.md 
+- grant: big/CLAUDE.md — folder guide written at claim (never-stall § 16.3)
+board commit: chore(board): T-B1 gets its folder guide
+verify rc: 0
+ownership clean: diff ⊆ files_owned
+--- 4b. an owner's folder CLAUDE.md with no marker: the block is appended, its text untouched
+1
+# notes — my own words
+
+<!-- polaris:guide -->
+# notes/ — 5 files, purpose not written yet
+--- 5. left alone: fewer than 5 files · a folder with its guide · a guide path another card owns
+T-S1: guide lines 0 · commits on feat 0
+T-G1: guide lines 0 · commits on feat 0
+T-C1: guide lines 0 · commits on feat 0
+busy/CLAUDE.md in T-C1: no

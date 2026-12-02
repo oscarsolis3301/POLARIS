@@ -1486,6 +1486,22 @@ cmd_heal() { # heal — repair the configuration efficiency depends on. Safe to 
   if [ ! -d "$PRIMARY/.polaris/brain" ] && "$SELF" brain >/dev/null 2>&1; then
     note "healed: .polaris/brain/ — built the knowledge base every role reads first (git-ignored)"
   fi
+  # THE ROOT MAP (never-stall § 16.3). INIT writes `## Where things live` once, so a repo adopted
+  # before the map existed never had one — and a cold agent searched where a map would have pointed.
+  # heal writes it the way INIT does (`where --write`, in the primary), ONLY when CLAUDE.md exists,
+  # holds no map marker, and the map would list at least one item: an empty map is a dead end, and
+  # a repo with nothing to list stays byte-identical. Never committed here (INIT's commit, or the
+  # owner's) and never a heal failure. The marker test drops a CR exactly as cmd_where's own does.
+  local hw_k
+  if [ -f "$PRIMARY/CLAUDE.md" ] \
+     && ! awk '{ sub(/\r$/, "") } $0 == "<!-- polaris:where -->" { f = 1; exit } END { exit !f }' "$PRIMARY/CLAUDE.md" 2>/dev/null; then
+    hw_k="$(_where_items "$PRIMARY" block 2>/dev/null | head -n 1)" || hw_k=0
+    case "$hw_k" in ''|*[!0-9]*) hw_k=0;; esac
+    if [ "$hw_k" -gt 0 ] && ( cd "$PRIMARY" && cmd_where --write ) >/dev/null 2>&1 \
+       && awk '{ sub(/\r$/, "") } $0 == "<!-- polaris:where -->" { f = 1; exit } END { exit !f }' "$PRIMARY/CLAUDE.md" 2>/dev/null; then
+      note "healed: CLAUDE.md — wrote the root map (## Where things live, $hw_k items from ops/MAP.md and the folder guides)"
+    fi
+  fi
   # THE DESIGN BAR (ops/contracts/visual-check.md § v3.15). `ops/DESIGN.md` is written by INIT and by
   # NOTHING else, and INIT runs once — when a repo first adopts POLARIS. So every repo that adopted it
   # before 6.6.0 updates, receives `ops/templates/DESIGN.md`, and never gets the file five role
