@@ -222,7 +222,8 @@ EOF
       # shellcheck disable=SC2086 — owned paths carry no blanks; one word each is the point
       "$SELF" find --importers $exact -n 100000 2>/dev/null || true
     fi
-  } | LC_ALL=C awk -v owned="$own" -v globs="$globs" -v one="$one" '
+    # multi-line values ride ENVIRON, never -v: BSD awk (macOS) drops a -v newline (never-stall § 16.7)
+  } | POLARIS_OWN="$own" POLARIS_GLOBS="$globs" LC_ALL=C awk -v one="$one" '
     function g2re(g,   i, c, re) {
       re = "^"
       for (i = 1; i <= length(g); i++) {
@@ -252,8 +253,8 @@ EOF
     }
     function base(p,   n, seg) { n = split(p, seg, "/"); return seg[n] }
     BEGIN {
-      no = split(owned, ow, "\n")
-      n = split(globs, gl, "\n"); ng = 0
+      no = split(ENVIRON["POLARIS_OWN"], ow, "\n")
+      n = split(ENVIRON["POLARIS_GLOBS"], gl, "\n"); ng = 0
       for (i = 1; i <= n; i++) if (gl[i] != "") gre[++ng] = g2re(gl[i])
       sec = 0
     }
