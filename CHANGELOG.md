@@ -4,6 +4,30 @@ Versions here are the **kit version** (`kit/ops/VERSION`), not the board protoco
 A bump in `version:` is what notifies every installed kit on its next daily check — routine
 commits to `main` deliberately do not.
 
+## 7.3.0 — 2026-12-02
+
+**One yes lands the card.**
+
+**MINOR.** Every 7.x project takes it automatically at its next session start. Contract
+`ops/contracts/never-stall.md` § 17.
+
+**What drove it:** on the atlas project, a high-risk card (T-298) the owner had already approved sat for
+two days, held back 51 commits from being pushed, and then asked for a second typed yes before it would land.
+
+**Your steps:** none.
+
+**What is new:**
+
+- **A recorded yes now covers the landing (T-408).** An approval you gave by hand counts the same as one
+  that came with an approved plan, and a held card with a yes on record is picked up as ready to land.
+- **One command does the whole job (T-409).** When you say yes in a chat, that chat runs
+  `approve <ID> merge`. It records your yes, clears the hold and carries on to land the card by itself. It
+  also works on high-risk cards. Approving a whole plan lands each of its covered cards the same way.
+- **Finishing no longer waits on a card that waits for you (T-410).** `finish` names such a card once, with
+  the exact `approve` line to use, leaves it out of the "waiting to land" count, and pushes everything else.
+- **The texts now teach the one-yes path (T-411).** The role guides, the protocol, the manual and the help
+  text no longer tell you to type `land` after your yes.
+
 ## 7.2.1 — 2026-12-01
 
 **Two macOS awk fixes.**
