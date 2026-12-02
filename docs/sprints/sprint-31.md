@@ -737,7 +737,7 @@ no-self-grant: the MAJOR + auto_major off case shows no `next` file afterwards. 
 - no-self-grant's 'polaris awake install: 1 needs-you line' read 0 once in the first check run, then green on rerun - looks flaky, unrelated to this change
 
 ## T-395 — Real hops are recorded per card and reported by hops --real
-points 5 · risk normal · landed e69de7e8 (2026-12-01) · claimed 2026-12-01
+points 5 · risk normal · landed e69de7e8 (2026-12-01) · claimed 2026-12-01 → done 2026-12-01
 files touched: kit/ops/hooks/dispatch.sh, kit/ops/index.py, kit/ops/lib/tune.sh, ops/tests/hook-budget.cmd, ops/tests/hook-budget.expected, ops/tests/hook-dispatch.cmd, ops/tests/hook-dispatch.expected, ops/tests/hops-real.cmd, ops/tests/hops-real.expected, ops/tests/tune-report.cmd, ops/tests/tune-report.expected
 
 ### Why
@@ -747,7 +747,7 @@ never-stall § 16.1. Nothing records what agents actually open or search, so eve
 - the hook's one fork is mkdir of .polaris/hops on first use (PATH emptied: nothing recorded, verdict unchanged); _HOPS_USAGE and the CLI help line do not name --real — hops-map/hops-moves goldens and kit/ops/polaris pin them, not on this card
 
 ## T-396 — pack lands the builder on the line - symbol locations, usual siblings and covering tests for each file
-points 5 · risk normal · landed 08b50bfb (2026-12-01) · claimed 2026-12-01
+points 5 · risk normal · landed 08b50bfb (2026-12-01) · claimed 2026-12-01 → done 2026-12-01
 files touched: kit/ops/lib/author.sh, kit/ops/lib/builder.sh, ops/tests/new-task.cmd, ops/tests/new-task.expected, ops/tests/pack-lines.cmd, ops/tests/pack-lines.expected
 
 ### Why
@@ -756,7 +756,7 @@ never-stall § 16.2. pack gives paths only (builder.sh ~:1175-1179) and public n
 - pack START HERE: symbol lines come from the file itself (find --api names, then the def line), because find --api carries no line by design and one find/show per symbol cost ~1s each; co-change skips commits of >15 files (brain_learned's cutoff); tests list capped at 6 + '+N more' (FILES THAT TOUCH YOURS has the full list). git log --format must not start with '/': Git Bash rewrites it to a Windows path.
 
 ## T-397 — Big and old repos - where-this-lives per folder, a per-folder code map, heal writes the root map, claim writes the folder guide
-points 5 · risk normal · landed 2254ddc0 (2026-12-01) · claimed 2026-12-01
+points 5 · risk normal · landed 2254ddc0 (2026-12-01) · claimed 2026-12-01 → done 2026-12-01
 files touched: kit/ops/lib/admin.sh, kit/ops/lib/knowledge.sh, kit/ops/lib/workspace.sh, ops/tests/big-repo.cmd, ops/tests/big-repo.expected
 
 ### Why
@@ -765,7 +765,7 @@ never-stall § 16.3. The brain code-map is cut at 300 lines alphabetically (know
 - pack's WHERE THIS LIVES (builder.sh, H2's) still reads code-map.md; every folder now has its entry there, so no folder falls off — a per-folder hops --facts call in pack is builder.sh's to add
 
 ## T-398 — Known-failures baseline - a wave is red only for failures its base does not already have
-points 5 · risk normal · landed 57bd9797 (2026-12-01) · claimed 2026-12-01
+points 5 · risk normal · landed 57bd9797 (2026-12-01) · claimed 2026-12-01 → done 2026-12-01
 files touched: kit/ops/KEYS.tsv, kit/ops/lib/integrate.sh, ops/tests/wave-baseline.cmd, ops/tests/wave-baseline.expected, ops/tests/wave-check.cmd
 
 ### Why
@@ -773,7 +773,7 @@ never-stall § 16.4. An already-red repo (atlas: 308 failing tests on main) fail
 - wave-check golden pins wave_baseline: off in conv() so its run counts stay byte-identical; the baseline behaviour is golden wave-baseline's (7 cases, ~2 min). wave_baseline is scope repo, so core.sh's machine allowlist needed no change.
 
 ## T-399 — POLARIS runs on macOS stock bash 3.2 - no quoted pattern substitution, and CI proves it
-points 2 · risk normal · landed dab33e0d (2026-12-01) · claimed 2026-12-01
+points 2 · risk normal · landed dab33e0d (2026-12-01) · claimed 2026-12-01 → done 2026-12-01
 files touched: kit/ops/lib/core.sh, ops/tests/bash32-select.cmd, ops/tests/bash32-select.expected
 
 ### Why
@@ -793,7 +793,7 @@ never-stall § 16.5. Found on the owner's Mac (atlas, 7.1.1): core.sh:688 `${tpl
 - ci-step 12|          diff ops/tests/bash32-select.expected "$RUNNER_TEMP/bash32-select.out" || { echo "::error::bash32-select differs under /bin/bash 3.2"; exit 1; }
 
 ## T-400 — No dead ends - finish closes orphaned job records, and a builder may merge or rebase in its own worktree
-points 3 · risk normal · landed 6a7d78ab (2026-12-01) · claimed 2026-12-01
+points 3 · risk normal · landed 6a7d78ab (2026-12-01) · claimed 2026-12-01 → done 2026-12-01
 files touched: kit/ops/hooks/checkout-guard.sh, kit/ops/lib/qa.sh, ops/tests/checkout-guard-denies.cmd, ops/tests/checkout-guard-denies.expected, ops/tests/finish-blocked.cmd, ops/tests/finish-blocked.expected, ops/tests/hook-dispatch.expected
 
 ### Why
@@ -804,7 +804,7 @@ never-stall § 16.6. On 2026-11-30/12-01: a job record "running" for 1,047 min b
 - grant: ops/tests/hook-dispatch.expected — new _cg_* functions move the guards' function count line (39 -> 42); T-395 has landed and released the file
 
 ## T-401 — Two file patterns clash only when they can name the same path - new-task.* and tune-report.* no longer hold each other
-points 1 · risk normal · landed fe6c68fc (2026-12-01) · claimed 2026-12-01
+points 1 · risk normal · landed fe6c68fc (2026-12-01) · claimed 2026-12-01 → done 2026-12-01
 files touched: kit/ops/lib/drift.sh, ops/tests/pat-overlap.cmd, ops/tests/pat-overlap.expected
 
 ### Why
@@ -819,7 +819,7 @@ overlaps: literal prefixes `src/api/` and `src/` nest). New golden pat-overlap: 
 If `drift-pure` is not an existing golden, drop it from verify and say so.
 
 ## T-402 — A card's own quick checks never queue behind another chat's heavy job - verify takes the heavy slot only for heavy lines
-points 2 · risk normal · landed 13868fe2 (2026-12-01) · claimed 2026-12-01
+points 2 · risk normal · landed 13868fe2 (2026-12-01) · claimed 2026-12-01 → done 2026-12-01
 files touched: kit/ops/lib/ownership.sh, ops/tests/verify-light.cmd, ops/tests/verify-light.expected
 
 ### Why
@@ -831,3 +831,18 @@ whose recorded duration (.polaris/check-times for `check --only` names, bg histo
 an unknown line longer than a plain syntax/grep/`check --only` of ≤ 3 goldens. Light lists run at once.
 `heavy_slots: 0` and explicit heavy lines behave as today. Golden verify-light: a light list runs while another
 holder keeps the slot (fake holder dir with a live pid) and says nothing about waiting; a heavy line still waits.
+
+## T-403 — Release 7.2.0 - version and changelog for fewer hops, a known-failures baseline and no dead ends
+points 1 · risk normal · landed 9f44dc17 (2026-12-01) · claimed 2026-12-01
+files touched: CHANGELOG.md, kit/ops/VERSION
+
+### Why
+Ship never-stall § 16 as 7.2.0 (MINOR: every 7.x project takes it). CHANGELOG `## 7.2.0 — 2026-12-01`, in the
+7.1.x style, measured claims only: real hops recorded per card and `hops --real` (T-395); pack lands builders on
+the line (T-396); big and old repos — per-folder code map, heal writes the root map, claim writes the folder guide
+(T-397); a wave is red only for failures its base does not already have, `wave_baseline` (T-398); stock macOS
+bash 3.2 works (T-399); two file patterns clash only when they can name the same path (T-401); a card's quick
+checks never queue behind another chat's heavy job (T-402); finish closes orphaned job records and a builder may
+merge or rebase in its own worktree (T-400). Name the measurement that drove it: on the owner's Mac a 30-minute
+handoff was 1-2 minutes of work; a seal on a repo with 308 known failures cost an extra hour of proof. State that the
+macOS CI step under /bin/bash 3.2 is written but waits for the owner's word on .github/.

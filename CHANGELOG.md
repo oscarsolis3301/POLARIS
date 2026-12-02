@@ -4,6 +4,47 @@ Versions here are the **kit version** (`kit/ops/VERSION`), not the board protoco
 A bump in `version:` is what notifies every installed kit on its next daily check — routine
 commits to `main` deliberately do not.
 
+## 7.2.0 — 2026-12-01
+
+**Fewer hops, a known-failures baseline, and no dead ends on big or old repos.**
+
+**MINOR.** Every 7.x project takes it automatically at its next session start. Contract
+`ops/contracts/never-stall.md` § 16.
+
+**What drove it:** on the owner's Mac a 30-minute handoff was 1-2 minutes of work and the rest was queueing
+for the machine-wide heavy slot; a seal on a repo with 308 known failures cost an extra hour of proof.
+
+**Your steps:** none.
+
+**What is new:**
+
+- **Real hops are recorded (T-395).** Every Read, Grep, Glob, Edit, Write and MultiEdit made inside a task
+  worktree adds one line to `.polaris/hops/<ID>.tsv`. `hops --real` prints, per card, files opened, files
+  edited, searches and reads before the first edit, plus a median over the last 10 cards. `tune` names
+  `hops` when that median is over 15.
+- **`pack` lands the builder on the line (T-396).** For each owned and context file it lists the top 5
+  symbol locations (`path:line name`), the files that usually change with it (last 180 days, at least 3
+  times) and the tests that name it. `new` warns when a usual sibling is not on the card.
+- **Big and old repos (T-397).** The code map has an entry for every folder instead of stopping at 300
+  lines, `heal` writes the root map when it is missing, and `claim` writes the folder guide for a folder
+  of 5+ files that has none.
+- **A known-failures baseline (T-398).** When a wave check fails, the seal runs that command once on the
+  base (cached per base sha) and goes red only for failures the base does not already have. Key
+  `wave_baseline: on|off`, default on.
+- **Stock macOS bash 3.2 works (T-399).** A quoted pattern substitution in `core.sh` made every
+  `test_select` template get quoted globs on `/bin/bash` 3.2, so `doctor --fast` showed 4 SURFACES-SELECT
+  failures. It is now a plain loop, pinned by the `bash32-select` golden. The macOS CI step under
+  `/bin/bash` 3.2 is written but waits for the owner's word on `.github/`.
+- **Two file patterns clash only when they can name the same path (T-401).** `new-task.*` and
+  `tune-report.*` no longer hold two unrelated cards apart; `src/api/*` vs `src/*/handler.js` still
+  clash.
+- **A card's quick checks never queue behind another chat's heavy job (T-402).** `verify` takes the heavy
+  slot only when its list holds a heavy line (the `test_fast:` command, a line recorded over 60 s, or a
+  long unknown one). Light lists run at once.
+- **No dead ends (T-400).** `finish` closes a job record whose process is gone and whose log is older than
+  its budget (a record "running" for 1,047 min blocked finish for a day). A builder may `git merge` or
+  `git rebase` inside its own `.polaris/wt/<ID>` worktree on `feat/<ID>`.
+
 ## 7.1.1 — 2026-12-01
 
 **Agents run it themselves — the owner gets a command only after it was refused.**
