@@ -1026,7 +1026,7 @@ exist under those names, drop them from your check run and say so.
 - amend: verify[2] "bash kit/ops/polaris check --only self-replace,step-run,cli-help,help-quick" → "bash kit/ops/polaris check --only self-replace,step-run,cli-help,cli-help-parity" — conductor: help-quick golden does not exist (the card said to drop it if missing); cli-help-parity added
 
 ## T-415 — Release steps keep their order and find the CI run - a failed step is retried first, and the proof await falls back to the commit's own CI run
-points 3 · risk normal · landed acf6cbbc (2026-12-02) · claimed 2026-12-02
+points 3 · risk normal · landed acf6cbbc (2026-12-02) · claimed 2026-12-02 → done 2026-12-02
 files touched: kit/ops/lib/steps.sh, ops/tests/proof-ci.cmd, ops/tests/proof-ci.expected, ops/tests/step-run.cmd, ops/tests/step-run.expected, tools/proof.sh
 
 ### Why
@@ -1045,7 +1045,7 @@ step-run golden: add a case — row 1 failed, rows 2-3 approved → `step run` r
 again, 2 and 3 do not run.
 
 ## T-416 — The owner answers a refused action - approve --denied records their words and finish stops naming it
-points 5 · risk normal · landed 4d968af0 (2026-12-02) · claimed 2026-12-02
+points 5 · risk normal · landed 4d968af0 (2026-12-02) · claimed 2026-12-02 → done 2026-12-02
 files touched: kit/ops/lib/builder.sh, kit/ops/lib/qa.sh, kit/ops/polaris, ops/tests/denied-ack.cmd, ops/tests/denied-ack.expected, ops/tests/finish-parked.expected
 
 ### Why
@@ -1065,3 +1065,14 @@ refuses. Re-pin finish-parked / pulse-run / builder-cmds only where a line truly
 - pulse.sh unchanged: its only needs-you read of denied rows is _pulse_gated -> _fin_gated, so the qa.sh skip covers pulse; pulse-run and builder-cmds stay green unpinned
 - numbering: n = the row's line number in denied.tsv (stable after an ack); the ack key is the denied ts per contract, so two denials in one second answer together
 - cli-help pins the installed ops/polaris help, so its approve --denied lines change only at the dogfood refresh
+
+## T-417 — Version 7.3.1 and its changelog - a release that finishes itself
+points 1 · risk normal · landed 96691d56 (2026-12-02) · claimed 2026-12-02
+files touched: CHANGELOG.md, kit/ops/VERSION
+
+### Why
+never-stall § 18. kit/ops/VERSION → 7.3.1; CHANGELOG.md `## 7.3.1 — <today>` above 7.3.0, shaped like 7.2.1's
+(PATCH, every project takes it automatically, contract § 18, what drove it: 7.3.0's own release — the CLI
+read garbage after the dogfood step replaced it, the CI-wait step missed a green CI run, a retry ran the tag
+past a failed step, and one refused action parked finish with no way to answer it; "Your steps: none."; one
+plain-words bullet each for T-414, T-415, T-416, read from their commits and Notes).
