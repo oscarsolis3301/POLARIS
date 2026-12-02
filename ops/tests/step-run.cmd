@@ -2,8 +2,9 @@
 # `step add` records a prod / publish / content step on a plan's board file (state recorded);
 # `approve --plan` approves every row present at that moment in its one board commit; `step run` runs the
 # approved rows in order as watched jobs step-<slug>-<n>, records done / failed: <rc>, and stops at the
-# first failure. Cases: auto-mode arming alone runs nothing · prod + publish + content approved → all run
-# in order and are recorded · a row added after the approval waits · a failing command stops the rest.
+# first failure; a failed row is retried before any later row (§ 18.2). Cases: auto-mode arming alone runs nothing · prod + publish + content approved → all run
+# in order and are recorded · a row added after the approval waits · a failing command stops the rest ·
+# a failed row is retried first and nothing runs past it.
 # HERMETIC: one mktemp -d repo; HOME, USERPROFILE, CLAUDE_CONFIG_DIR, POLARIS_AWAKE_HOME and
 # POLARIS_HEAVY_DIR inside it, POLARIS_PREFS= (machine layer off); no sha, time, pid or path printed.
 KIT="$(pwd)/kit/ops/polaris"
@@ -74,3 +75,20 @@ P approve --plan fail -m "yes"
 P step run fail; echo "   rc=$RC"
 grep -c never order.txt
 L fail
+
+echo '== a failed row is retried first: nothing runs past a standing failure (never-stall § 18.2)'
+P step add retry --kind prod -m "a check that fails until ok.txt exists" -- 'test -f ok.txt && echo one >> retry.txt'
+P step add retry --kind publish -m "second" -- 'echo two >> retry.txt'
+P step add retry --kind content -m "third" -- 'echo three >> retry.txt'
+P approve --plan retry -m "yes"
+P step run retry; echo "   rc=$RC"
+L retry
+echo '-- run again, still failing: row 1 is retried, rows 2 and 3 do not run'
+P step run retry; echo "   rc=$RC"
+[ -f retry.txt ] && echo "   ran: $(tr '\n' ' ' < retry.txt)" || echo "   nothing ran past it"
+L retry
+echo '-- the cause fixed: row 1 retried, then 2 and 3, in order'
+: > ok.txt
+P step run retry; echo "   rc=$RC"
+echo "   ran: $(tr '\n' ' ' < retry.txt)"
+L retry

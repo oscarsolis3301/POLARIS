@@ -79,15 +79,17 @@ _steps_list() { # step list [<slug>] — every row, one line each: <slug> <n> <k
 
 _steps_run() { # step run <slug> — every `approved` row in file order: content with no command → done at
   # once; any other row runs as the watched job step-<slug>-<n> (bg run + bg wait --done: budget and
-  # no-progress watchdog), then done or failed: <rc>. Stops at the first failure (rc 1). A `recorded`
-  # row is never run — it waits for approve --plan — and is named on one line.
+  # no-progress watchdog), then done or failed: <rc>. Stops at the first failure (rc 1). A `failed` row
+  # is taken like an `approved` one, in file order — retried (same job name) before any later row, so
+  # nothing ever runs past a standing failure (never-stall § 18.2). A `recorded` row is never run — it
+  # waits for approve --plan — and is named on one line.
   local slug="${1:-}" f n kind what cmd st job r ran=0 wait=0 todo
   [ -n "$slug" ] || die "usage: polaris step run <slug>"
   f="$(_steps_file "$slug")"
   [ -f "$f" ] || { printf 'no release steps recorded for plan %s\n' "$slug"; return 0; }
   cd "$PRIMARY" || die "step run: cannot enter $PRIMARY"
   while :; do
-    todo="$(awk -F '\t' '$5 ~ /^approved/ { print; exit }' "$f")"
+    todo="$(awk -F '\t' '$5 ~ /^(approved|failed)/ { print; exit }' "$f")"
     [ -n "$todo" ] || break
     IFS="$POLARIS_TAB" read -r n kind what cmd st <<EOF
 $todo

@@ -9,6 +9,8 @@
 # in its queue; no step ran) is "cancelled — no answer", never RED, and the wait moves to the newest
 # PUSH run of the same commit (`run list --event push`, the stub's `push` file); none, or only the run
 # that was cancelled, is rc 3.
+# Case 11 (never-stall.md § 18.2): no record for HEAD → --await / --report fall back to the commit's own
+# CI run (`run list --commit`, the stub's `list` file), printed as found; the record is not rewritten.
 TOOL="$(pwd)/tools/proof.sh"
 FIX="$(mktemp -d)"
 trap 'rm -rf "$FIX"' EXIT
@@ -129,3 +131,14 @@ fresh; echo 'completed cancelled' > "$STUB/job-macos-latest"
 P --await macos-latest
 fresh; echo 600 > "$STUB/push"; echo 'completed cancelled' > "$STUB/job-macos-latest"
 P --await macos-latest
+
+echo '== 11. no record for HEAD (it names an older commit): --await and --report find the commit'"'"'s own CI run =='
+echo "0000000000000000000000000000000000000000 690" > .polaris/ci-proof
+fresh; echo 700 > "$STUB/list"; printf 'in_progress \ncompleted success\n' > "$STUB/job-macos-latest"
+P --await macos-latest
+grep -c '^run view 700 ' "$STUB/calls" | sed 's/^/polls of run 700: /'
+fresh; echo 700 > "$STUB/list"; printf '%s\n' 'macos-latest: completed success' > "$STUB/report"
+P --report
+echo "ci-proof: $(M < .polaris/ci-proof)"
+echo '-- no record and no run: the no-recorded-run line, as before --'
+fresh; P --await macos-latest

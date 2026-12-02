@@ -97,3 +97,15 @@ rc=3
 proof: macos-latest — cancelled — no answer
 proof: macos-latest — no push run of <s7> yet
 rc=3
+== 11. no record for HEAD (it names an older commit): --await and --report find the commit's own CI run ==
+proof: <s7> — CI run 700 (found)
+proof: macos-latest — green
+rc=0
+polls of run 700: 2
+proof: <s7> — CI run 700 (found)
+macos-latest: completed success
+rc=0
+ci-proof: 0000000000000000000000000000000000000000 690
+-- no record and no run: the no-recorded-run line, as before --
+⛔ proof: no recorded run for <s7> — run tools/proof.sh first
+rc=1
