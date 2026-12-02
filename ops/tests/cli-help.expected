@@ -38,7 +38,8 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  visual: path needs TWO captures newer than the branch base and one
                                  --saw line, which becomes the caption filed beside the pictures;
                                  --no-before says nothing existed to photograph yet and drops it to one.
-                                 --hold stops at review/ — nothing lands until the yes, then land <ID>
+                                 --hold stops at review/ until the owner's yes: the chat they say it
+                                 in runs approve <ID> merge -m "<their words>" and the card lands itself
   release <ID> [--to ready|blocked|backlog] [-m note]   abort: give the task back cleanly;
                                  --to blocked|backlog also parks a task sitting UNCLAIMED in ready/;
                                  a feat/<ID> branch that holds no commits is removed, not kept

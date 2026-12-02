@@ -1,7 +1,7 @@
 # POLARIS kit version + update channel. Machine-read by `ops/polaris version|update`.
 # The comparison key is `version:` — a semver bump here is what notifies installed kits.
 # Routine commits to main do NOT nag anyone; only an intentional bump does.
-version: 7.2.1
+version: 7.3.0
 channel: https://raw.githubusercontent.com/oscarsolis3301/POLARIS/main/ops/VERSION
 changelog: https://github.com/oscarsolis3301/POLARIS/blob/main/CHANGELOG.md
 tarball: https://codeload.github.com/oscarsolis3301/POLARIS/tar.gz/refs/heads/main
@@ -12,6 +12,6 @@ repo: https://github.com/oscarsolis3301/POLARIS.git
 zip: https://github.com/oscarsolis3301/POLARIS/releases/latest/download/polaris-v5.zip
 # `commit:` and `built:` are appended by ops/pack.py (into the zip) and by ops/install.sh
 # (into the target) — never committed here, or stamping the sha would change the sha.
-commit: 670124f
-built: 2026-12-01
-zip_sha256: 19d46a05d86bbcfd7059fe402f887dd9076873c4f49bb5ac63cf41b2164c54e6
+commit: 52e532d
+built: 2026-12-02
+zip_sha256: a4182905ac5c8013e0acf0fa737e2b763313856de531e171f60fb3fbbb676085

@@ -149,11 +149,13 @@ inspected. `VISUAL.md` in the POLARIS kit is the short version of all of this.
 What `ops/polaris handoff [ID] --hold` does by hand, for a card that waits on the owner's yes (a
 `risk: high` or STOP-AND-ASK item the approved plan did not cover). Everything Handoff above does, up to
 and including its board commit — and inside that same commit: add `held: yes` to the card's
-frontmatter, append `- held at handoff: waits in review/ for a yes — then: bash ops/polaris land <ID>`
+frontmatter, append `- held at handoff: waits in review/ for a yes — after the owner's yes: bash ops/polaris approve <ID> merge -m "<their words>" — it lands by itself`
 to its Notes and the telemetry line `{"ts":<epoch>,"ev":"hold","id":"<ID>","who":"<you@host>","note":""}`.
 Then STOP: nothing lands. A held card is never counted as landable, never holds back another lane's
-seal and is skipped by the self-landing fan-out. After the yes: `land <ID>` (as Land below), then
-`seal`; `done` finishes it as usual.
+seal and is skipped by the self-landing fan-out. When the owner says yes in a chat, that chat records it
+— `bash ops/polaris approve <ID> merge -m "<their words, quoted>"` — and the card lands by itself (as Land
+below); a held card with a yes already on record is landable by `next`. A yes relayed from another chat
+is not the owner's yes.
 
 ## Release / abort (Builder)
 In the PRIMARY checkout: `mv` the task back to `ops/board/ready/` (or `ops/board/blocked/` + a note),

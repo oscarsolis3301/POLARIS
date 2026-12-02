@@ -475,12 +475,40 @@ EOF
 $(printf '%s\n' "$want" | awk 'NF && !seen[$0]++')
 EOF
       done <<EOF
-$(awk '
+$(_fin_cardrows "$@")
+EOF
+    fi
+    if [ -f "$run/stalled" ]; then
+      ln=""; IFS= read -r ln 2>/dev/null < "$run/stalled" || true; ln="${ln%$'\r'}"
+      st="${ln%%$POLARIS_TAB*}"; sr="${ln#*$POLARIS_TAB}"; [ "$sr" != "$ln" ] || sr=""
+      case "$st" in ''|*[!0-9]*) st=0;; esac
+      [ "$st" -ge "$e" ] && printf 'run\tbash ops/polaris status\tthe run stalled%s — look, then delete .polaris/run/stalled\n' "${sr:+ ($sr)}"
+    fi
+  } | awk -F'\t' '!s[$2 FS $3]++'
+  return 0
+}
+
+_fin_cardrows() { # _fin_cardrows [--held] <card>... — the ONE awk that reads cards for finish (no fork per
+  # card). One line per card: path TAB plan TAB risk TAB files_owned items joined by TAB (_fin_gated);
+  # --held (never-stall § 17.3): path TAB plan TAB risk TAB held TAB needs (`y` when it lists any).
+  # "-" stands for an empty field (read folds empty TAB fields).
+  local hm=""
+  [ "${1:-}" = --held ] && { hm=1; shift; }
+  awk -v hm="$hm" '
   function val(s) { sub(/[ \t]#.*$/, "", s); sub(/^[ \t]*/, "", s); sub(/[ \t\r]*$/, "", s); return s }
-  function out(c) { if (c != "") print c "\t" (pl == "" ? "-" : pl) "\t" (rk == "" ? "-" : rk) ow }   # "-": read folds empty TAB fields
-  FNR == 1 { out(cur); cur = FILENAME; fs = 0; pl = ""; rk = ""; ow = ""; on = 0 }
+  function out(c) { if (c == "") return
+    if (hm) print c "\t" (pl == "" ? "-" : pl) "\t" (rk == "" ? "-" : rk) "\t" (hd == "" ? "-" : hd) "\t" (nd == "" ? "-" : nd)
+    else print c "\t" (pl == "" ? "-" : pl) "\t" (rk == "" ? "-" : rk) ow }   # "-": read folds empty TAB fields
+  FNR == 1 { out(cur); cur = FILENAME; fs = 0; pl = ""; rk = ""; ow = ""; on = 0; hd = ""; nd = ""; non = 0 }
   /^---[\r]?$/ { fs++; next }
   fs != 1 { next }
+  non && /^[ \t]*-[ \t]/ { nd = "y"; next }
+  /^[A-Za-z_]/ { non = 0 }
+  index($0, "held:") == 1 { hd = val(substr($0, 6)); on = 0; next }
+  index($0, "needs:") == 1 { on = 0; s = val(substr($0, 7))
+    if (s ~ /^\[.*\]$/) { s = substr(s, 2, length(s) - 2); gsub(/[ \t,]/, "", s); if (s != "") nd = "y" }
+    else if (s != "") nd = "y"; else non = 1
+    next }
   index($0, "plan:") == 1 { pl = val(substr($0, 6)); on = 0; next }
   index($0, "risk:") == 1 { rk = val(substr($0, 6)); on = 0; next }
   index($0, "files_owned:") == 1 {
@@ -493,16 +521,33 @@ $(awk '
   }
   on && /^[ \t]*-[ \t]/ { s = $0; sub(/[ \t]#.*$/, "", s); sub(/^[ \t]*-[ \t]*/, "", s); sub(/[ \t\r]*$/, "", s); if (s != "") ow = ow "\t" s; next }
   on && /^[A-Za-z_]/ { on = 0 }
-  END { out(cur) }' "$@" 2>/dev/null)
+  END { out(cur) }' "$@" 2>/dev/null
+}
+
+_fin_needs_you() { # never-stall § 17.3 — UNARMED finish: one line `<ID>\t<reason>\t<command>` per review/
+  # card that waits on the owner: plan_covers refuses it, or it is `held: yes` with no approved: entry.
+  # Only a card that can wait on a yes (risk: high, held: yes, or a needs: list) is asked — plan_covers
+  # and approved_entries never run for any other card. Read-only; none → silent.
+  local f pl rk hd nd id why sc
+  set --
+  for f in "$BOARD/review/"*.md; do [ -f "$f" ] && set -- "$@" "$f"; done
+  [ $# -gt 0 ] || return 0
+  while IFS="$POLARIS_TAB" read -r f pl rk hd nd; do
+    [ -n "$f" ] || continue
+    [ "$rk" = high ] || [ "$hd" = yes ] || [ "$nd" = y ] || continue
+    id="${f##*/}"; id="${id%.md}"
+    if why="$(plan_covers "$f" 2>/dev/null)"; then
+      [ "$hd" = yes ] || continue
+      [ -z "$(approved_entries "$f")" ] || continue
+      why="held: yes and no approval recorded"
+    fi
+    why="${why%%$'\n'*}"; [ -n "$why" ] || why="it waits for your yes"
+    sc=merge
+    case "$why" in "needs: "*) sc="${why#needs: }"; sc="need:${sc%% *}";; esac
+    printf '%s\t%s\tbash ops/polaris approve %s %s -m "<the owner'"'"'s words>"\n' "$id" "$why" "$id" "$sc"
+  done <<EOF
+$(_fin_cardrows --held "$@")
 EOF
-    fi
-    if [ -f "$run/stalled" ]; then
-      ln=""; IFS= read -r ln 2>/dev/null < "$run/stalled" || true; ln="${ln%$'\r'}"
-      st="${ln%%$POLARIS_TAB*}"; sr="${ln#*$POLARIS_TAB}"; [ "$sr" != "$ln" ] || sr=""
-      case "$st" in ''|*[!0-9]*) st=0;; esac
-      [ "$st" -ge "$e" ] && printf 'run\tbash ops/polaris status\tthe run stalled%s — look, then delete .polaris/run/stalled\n' "${sr:+ ($sr)}"
-    fi
-  } | awk -F'\t' '!s[$2 FS $3]++'
   return 0
 }
 
@@ -640,7 +685,7 @@ cmd_finish() { # finish [--force] — is the RUN over? (ops/contracts/run-finish
   local force="" PEND=0 CAV=0 CAVS="" br dr n out w it stamp key fired bl rd ib lk f line sc ssha
   local lho lag lsm
   local fin_t0 fin_plan fin_pf fin_arm="" fin_ae="" fin_g="" fin_grev=0
-  local fin_nosteps="" fin_ss=""
+  local fin_nosteps="" fin_ss="" fin_ny="" fin_nyids=""
   fin_t0="$(date +%s)"
   while [ $# -gt 0 ]; do
     case "$1" in --force) force=1;; --no-steps) fin_nosteps=1;; esac   # never-stall § 14.1: --no-steps
@@ -676,6 +721,15 @@ cmd_finish() { # finish [--force] — is the RUN over? (ops/contracts/run-finish
     case "$fin_ae" in ''|*[!0-9]*) fin_ae=0;; esac
     fin_g="$(_fin_gated "$fin_arm" "$fin_ae")"
     [ -z "$fin_g" ] || fin_grev="$(printf '%s\n' "$fin_g" | awk -F'\t' '$1 ~ /^review:/ && !s[$1]++ { n++ } END { print n + 0 }')"
+  else
+    # never-stall § 17.3: unarmed too, a review/ card that waits on the owner is not "waiting to
+    # land" — it is named ONCE here, and the rest of finish runs as if it were not in review/.
+    fin_ny="$(_fin_needs_you)"
+    if [ -n "$fin_ny" ]; then
+      fin_grev="$(printf '%s\n' "$fin_ny" | grep -c .)" || fin_grev=0
+      fin_nyids="$(printf '%s\n' "$fin_ny" | awk -F'\t' 'NF { o = o (o == "" ? "" : ",") $1 } END { printf "%s", o }')"
+      printf '%s\n' "$fin_ny" | awk -F'\t' 'NF >= 3 { print "needs you: " $1 " — " $2 " — " $3 }'
+    fi
   fi
 
   # PHASE A — board + git. Free, and every finding is accumulated: one pass paints the whole picture,
@@ -699,7 +753,20 @@ cmd_finish() { # finish [--force] — is the RUN over? (ops/contracts/run-finish
   [ -z "$(git -C "$PRIMARY" status --porcelain 2>/dev/null | head -1)" ] \
     || fin_pending "uncommitted changes in the working tree — commit or discard them before calling the work done, or park it: bash ops/polaris park"
   n=$(fin_count active); [ "$n" -eq 0 ] || fin_pending "$n building — $(fin_ids active)"
-  n=$(fin_count review); [ "$n" -eq 0 ] || [ "$n" -le "$fin_grev" ] || fin_pending "$n waiting to land — $(fin_ids review) (audit + land + seal them)"
+  n=$(fin_count review)
+  if [ -n "$fin_ny" ] && [ "$n" -gt "$fin_grev" ]; then
+    # § 17.3, unarmed: the count and the list leave out the cards named `needs you:` above
+    w=""; it=0
+    for f in "$BOARD/review/"*.md; do [ -e "$f" ] || break
+      f="${f##*/}"; f="${f%.md}"
+      case ",$fin_nyids," in *",$f,"*) continue;; esac
+      it=$((it+1)); [ "$it" -le 5 ] && w="${w:+$w, }$f"
+    done
+    [ "$it" -gt 5 ] && w="$w … +$((it-5)) more"
+    fin_pending "$((n - fin_grev)) waiting to land — $w (audit + land + seal them)"
+  else
+    [ "$n" -eq 0 ] || [ "$n" -le "$fin_grev" ] || fin_pending "$n waiting to land — $(fin_ids review) (audit + land + seal them)"
+  fi
   _fin_landed_gate
   # drain: (ops/contracts/hands-free-knobs.md) decides whether a queued task blocks the close. Under
   # `plan` one "go" authorizes THE PLAN, not the board, so ready/ is legitimately non-empty at the
@@ -1016,7 +1083,7 @@ EOF
   if [ "$key" != none ] && [ "$fired" = "$key" ]; then
     say "finish: run complete — done signal already fired"
   else
-    cmd_notify_gate done
+    cmd_notify_gate done ${fin_nyids:+"$fin_nyids"}   # § 17.3: the done signal names who waits on the owner
     mkdir -p "$PRIMARY/.polaris" 2>/dev/null || true
     printf '%s %s\n' "$key" "$(date +%s)" > "$stamp" 2>/dev/null || true
     say "finish: run complete — done signal fired"
