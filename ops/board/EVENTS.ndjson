@@ -2059,3 +2059,4 @@
 {"ts":1796227792,"ev":"grant","id":"T-408","who":"oscar@Dino","note":"ops/tests/plan-approval.cmd"}
 {"ts":1796227795,"ev":"grant","id":"T-408","who":"oscar@Dino","note":"ops/tests/plan-approval.expected"}
 {"ts":1796227799,"ev":"grant","id":"T-408","who":"oscar@Dino","note":"ops/tests/away-yes.cmd"}
+{"ts":1796227803,"ev":"grant","id":"T-408","who":"oscar@Dino","note":"ops/tests/away-yes.expected"}
