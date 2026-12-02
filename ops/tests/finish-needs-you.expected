@@ -1,0 +1,27 @@
+== 1. unarmed: a risk: high card with no yes, one commit ahead — rc 0, pushed, named once ==
+rc=0
+needs you: T-1 — risk: high and the plan did not approve merge — bash ops/polaris approve T-1 merge -m "<the owner's words>"
+✅ board clear — <n> done · 0 blocked · 0 queued · nothing building · nothing waiting to land
+✅ pushed: 1 commit(s) and 0 tag(s) to origin in one push
+✅ finish: run complete — done signal fired
+origin behind: 0
+done signal: run-done T-1
+== 2. plus a normal-risk card in review/ — it still waits to land ==
+rc=1
+needs you: T-1 — risk: high and the plan did not approve merge — bash ops/polaris approve T-1 merge -m "<the owner's words>"
+⛔ pending: 1 waiting to land — T-2 (audit + land + seal them)
+⛔ finish: not done — 1 thing pending; fix it and run finish again
+origin behind: 1
+== 3. a held card with no approval and a needs: card — both named, rc 0 ==
+rc=0
+needs you: T-1 — risk: high and the plan did not approve merge — bash ops/polaris approve T-1 merge -m "<the owner's words>"
+needs you: T-3 — held: yes and no approval recorded — bash ops/polaris approve T-3 merge -m "<the owner's words>"
+needs you: T-4 — needs: stripe and the plan did not approve need:stripe — bash ops/polaris approve T-4 need:stripe -m "<the owner's words>"
+✅ board clear — <n> done · 0 blocked · 0 queued · nothing building · nothing waiting to land
+✅ pushed: 1 commit(s) and 0 tag(s) to origin in one push
+✅ finish: run complete — done signal fired
+origin behind: 0
+== 4. armed, the same gated cards — the armed ending, no needs-you line ==
+rc=1
+⛔ finish: parked - 1 waiting on you
+⛔ waiting on you: bash ops/polaris approve --plan walk -m "why" - T-1 is risk: high — it lands only with your yes
