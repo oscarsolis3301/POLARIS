@@ -68,7 +68,7 @@ echo "== idempotent re-run"
 b="$(snap)"
 bash "$KIT" approve --plan p -m "again" 2>&1 | grep 'approved plan' | sed 's/^[^a]*approved plan/approved plan/'
 [ "$b" = "$(snap)" ] && echo "board identical" || echo "board CHANGED"
-echo "== a hand approval is not a plan entry"
+echo "== a hand approval covers like a plan entry (never-stall 17.1)"
 sed -i 's/^approved: \[\]/approved: [src\/T-4.txt — hand, 2026-01-01: by hand]/' ops/board/ready/T-4.md
 cov hand T-4
 echo "== autonomy: standard keeps the per-merge stop"

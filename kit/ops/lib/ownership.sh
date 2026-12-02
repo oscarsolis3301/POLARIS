@@ -358,7 +358,7 @@ plan_covers() { # plan_covers <taskfile> — rc 0: may land without a human's mi
   ap="$(approved_entries "$tf")"
   while IFS= read -r ent; do
     [ -n "$ent" ] || continue
-    case "${ent#*|}" in -) echo "a hand-recorded approval is on the task"; return 1;; esac
+    # never-stall § 17.1: a hand-recorded entry (slug `-`) covers like a plan's — the owner's yes
     plans="$plans ${ent%%|*} "
   done <<EOF
 $ap

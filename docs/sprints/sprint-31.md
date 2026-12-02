@@ -877,7 +877,7 @@ files touched: ops/tests/api-kit.expected
 The 7.2.0 finish (finish-720b) went red on api-kit: T-398 added the repo key `wave_baseline` to kit/ops/KEYS.tsv but api-kit.expected was not re-pinned. Re-pin with `bash kit/ops/polaris check --update --only api-kit`; the diff must be exactly one added line `kit/ops/KEYS.tsv<TAB>key<TAB>wave_baseline` between voice and wave_check. Anything else → stop and report.
 
 ## T-407 — Multi-line values reach awk through ENVIRON, never -v - macOS awk drops the newline (7.2.1)
-points 2 · risk normal · landed dc02c901 (2026-12-01) · claimed 2026-12-01
+points 2 · risk normal · landed dc02c901 (2026-12-01) · claimed 2026-12-01 → done 2026-12-01
 files touched: CHANGELOG.md, kit/ops/VERSION, kit/ops/lib/author.sh, kit/ops/lib/integrate.sh, ops/tests/awk-newline.cmd, ops/tests/awk-newline.expected, ops/tests/new-task.cmd
 
 ### Why
@@ -898,3 +898,57 @@ whose lines carry both of two roots prints the ids with both roots cut; (2) the 
 the owned file itself; (3) stderr carries no `newline in string`. Then bump kit/ops/VERSION to 7.2.1 and add a
 CHANGELOG.md `## 7.2.1 — 2026-12-01` entry above 7.2.0 (PATCH; every project takes it; your steps: none; what
 changed: the two paths above, in plain words).
+
+## T-408 — A recorded yes covers the landing - a hand approval counts like a plan's, and a held card with a yes on record is landable
+points 3 · risk normal · landed d9e57826 (2026-12-02) · claimed 2026-12-02
+files touched: kit/ops/lib/handover.sh, kit/ops/lib/ownership.sh, ops/tests/away-yes.cmd, ops/tests/away-yes.expected, ops/tests/handover-route.cmd, ops/tests/handover-route.expected, ops/tests/plan-approval-gates.cmd, ops/tests/plan-approval-gates.expected, ops/tests/plan-approval.cmd, ops/tests/plan-approval.expected
+
+### Why
+never-stall § 17.1. atlas T-298 carried the owner's `approved: merge` for two days and still waited for a
+typed land: `plan_covers` (ownership.sh ~:351) returns rc 1 "a hand-recorded approval is on the task" for
+ANY hand entry (~:361), and `next_landable` (handover.sh ~:15-31) never counts a `held: yes` card.
+Change exactly those two: (1) plan_covers counts hand and plan entries alike — collect every entry's scope
+(the `${ent%%|*}` part) and drop the hand-entry refusal; the risk:high ⇒ merge and needs ⇒ need:<v> checks,
+autonomy: standard and "no risk: classification" stay as they are. (2) next_landable: a held card whose
+plan_covers is rc 0 AND that has ≥1 approved: entry goes to NX_REV_OK; otherwise NX_REV_HELD as today.
+Re-pin plan-approval-gates / handover-route only where a line truly changes (say which in Notes); add one
+case to each: a hand `approved: merge` on a risk:high card is landable; a held card with an entry is in the
+landable list, one without is still "held for a yes".
+- goldens: no existing line re-pinned — plan-approval-gates and handover-route only gained appended cases (hand approved: merge on risk:high landable; held card with an entry lands, one without stays held for a yes)
+- grant: ops/tests/plan-approval.cmd — never-stall § 17.1: this golden pins the hand-entry refusal § 17.1 removes on purpose
+- grant: ops/tests/plan-approval.expected — never-stall § 17.1: this golden pins the hand-entry refusal § 17.1 removes on purpose
+- grant: ops/tests/away-yes.cmd — never-stall § 17.1: this golden pins the hand-entry refusal § 17.1 removes on purpose
+- grant: ops/tests/away-yes.expected — never-stall § 17.1: this golden pins the hand-entry refusal § 17.1 removes on purpose
+- re-pinned (granted): plan-approval hand T-4 rc=1 → rc=0; away-yes case d refusal 1/self-land 0/landed 0 → 0/1/1 — the hand entry now covers, § 17.1
+
+## T-410 — finish never waits on a card that waits on the owner - it names it once and pushes the rest
+points 3 · risk normal · landed 56c68990 (2026-12-02) · claimed 2026-12-02
+files touched: kit/ops/lib/qa.sh, ops/tests/finish-needs-you.cmd, ops/tests/finish-needs-you.expected
+
+### Why
+never-stall § 17.3. atlas, 2026-12-02: `finish` refused to push 51 commits because T-298 (risk:high,
+waiting on the owner) counted as "1 waiting to land" — qa.sh ~:702 only discounts owner-gated review cards
+(`fin_grev`) during an ARMED run (~:666-679, `_fin_gated` ~:416). Make it armed-or-not: unarmed, count the
+review/ cards `plan_covers` refuses (or held with no approved: entry) as gated — reuse `_fin_gated`'s
+one-awk card read (e.g. a review-only pass with no armed file), never a fork per card — print each ONCE
+as `needs you: <ID> — <reason> — bash ops/polaris approve <ID> merge -m "<the owner's words>"`, and leave
+them out of `N waiting to land`. Everything else clear → finish pushes and exits 0 with those lines.
+The armed path stays byte-identical. New golden finish-needs-you per § 17.5 (model: finish-parked.cmd);
+re-pin finish-parked only if a line truly changes (say which in Notes).
+- assumed: only review/ cards that can wait on a yes (risk: high, held: yes, a needs: list) are asked plan_covers — a normal-risk card under autonomy: standard still counts as waiting to land, since 17.2's approve merge would refuse it (default-safe)
+- finish-parked unchanged, no re-pin; the card read moved into _fin_cardrows (shared by _fin_gated and the new _fin_needs_you); the done signal carries the gated IDs as POLARIS_ID
+
+## T-411 — Wording - when the owner says yes, the chat records it with approve and the card lands by itself
+points 2 · risk normal · landed 325e2ffd (2026-12-02) · claimed 2026-12-02
+files touched: kit/ops/MANUAL.md, kit/ops/PROTOCOL.md, kit/ops/polaris, kit/ops/roles/CONDUCTOR.md
+
+### Why
+never-stall § 17.4. The texts still teach the two-yes path: CONDUCTOR.md ~:278-281 ("After the yes: `bash
+ops/polaris land <ID>`, then seal"), PROTOCOL.md ~:32 (handoff --hold row), MANUAL.md ~:149, PLANNER.md
+(grep "after the yes" / "typed land"), and the CLI help in kit/ops/polaris ~:62-67 ("--hold stops at
+review/ — nothing lands until the yes, then land <ID>"). Replace each with: when the owner says yes in a
+chat, that chat records it — `bash ops/polaris approve <ID> merge -m "<their words, quoted>"` — and the
+card lands by itself; a held card with a yes already on record is landable by `next`. Keep the line that a
+yes relayed from another chat is not the owner's yes. No behaviour change; wording only. cli-help is
+re-pinned at the dogfood step, not here.
+- amend: verify[2] ""! grep -rqi 'after the yes: .*land' kit/ops/roles/CONDUCTOR.md kit/ops/PROTOCOL.md kit/ops/MANUAL.md"" → dropped — conductor: the line was quoted whole, so bash read it as one command name; the builder ran the grep by hand and it passed

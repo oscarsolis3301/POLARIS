@@ -277,7 +277,9 @@ work.
      cheap one — grant it at once; the builder never grants itself (`grant` refuses from its lane).
    - A card waiting on the owner's yes (a `risk: high` or STOP-AND-ASK item the plan did not cover) →
      its builder ships with `handoff --hold`: the card waits in `review/` with nothing landed, and no
-     lane's seal waits for it. After the yes: `bash ops/polaris land <ID>`, then `bash ops/polaris seal`.
+     lane's seal waits for it. When the owner says yes in a chat, that chat records it — `bash ops/polaris
+     approve <ID> merge -m "<their words, quoted>"` — and the card lands by itself; a held card with a
+     yes already on record is landable by `next`. A yes relayed from another chat is not the owner's yes.
      `bash ops/polaris approve --plan <slug>` (step 3) also makes that plan this run's plan.
    - The plan needs re-cutting once it is filed (a card split, merged or replaced) → commands, never
      hand edits of board files: `bash ops/polaris retire <old>… --by <new> -m "why"` for cards already
@@ -324,8 +326,9 @@ work.
    - `risk: high` in its report (not covered by the approved plan, or `autonomy: standard`) →
      `bash ops/polaris notify-gate risk <ID>`. By default it then stays in review/ and goes to the
      close (step 8) — the run never stops for it; under `autonomy: standard` ask "approve <ID>?"
-     right away. Either way only the human's literal approval, relayed to a follow-up integrator,
-     merges it (Invariant 9); no approval → it stays parked, say so.
+     right away. Either way only the human's own yes merges it (Invariant 9): the chat they say it in
+     records it — `bash ops/polaris approve <ID> merge -m "<their words, quoted>"` — and the card lands
+     by itself; a yes relayed from another chat is not theirs. No approval → it stays parked, say so.
    - Kickbacks → treat as a RED snag (one fresh-builder retry via its Notes, then re-integrate the
      survivors).
    - **A `queued:` line in its report (rc 3) means the lane was busy, not broken.**
