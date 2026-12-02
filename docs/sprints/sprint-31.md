@@ -870,8 +870,31 @@ Re-pin self-land-finish.expected with `bash kit/ops/polaris check --update --onl
 is exactly those two added lines; any other change → stop and report.
 
 ## T-406 — api-kit lists the wave_baseline key T-398 added
-points 1 · risk normal · landed 63c5cc73 (2026-12-01) · claimed 2026-12-01
+points 1 · risk normal · landed 63c5cc73 (2026-12-01) · claimed 2026-12-01 → done 2026-12-01
 files touched: ops/tests/api-kit.expected
 
 ### Why
 The 7.2.0 finish (finish-720b) went red on api-kit: T-398 added the repo key `wave_baseline` to kit/ops/KEYS.tsv but api-kit.expected was not re-pinned. Re-pin with `bash kit/ops/polaris check --update --only api-kit`; the diff must be exactly one added line `kit/ops/KEYS.tsv<TAB>key<TAB>wave_baseline` between voice and wave_check. Anything else → stop and report.
+
+## T-407 — Multi-line values reach awk through ENVIRON, never -v - macOS awk drops the newline (7.2.1)
+points 2 · risk normal · landed dc02c901 (2026-12-01) · claimed 2026-12-01
+files touched: CHANGELOG.md, kit/ops/VERSION, kit/ops/lib/author.sh, kit/ops/lib/integrate.sh, ops/tests/awk-newline.cmd, ops/tests/awk-newline.expected, ops/tests/new-task.cmd
+
+### Why
+never-stall § 16.7. On the owner's Mac (BSD awk), `new` printed `awk: newline in string`, and the newline was
+dropped: a `-v` value that spans lines reaches the program as one run-together string. Two places:
+- kit/ops/lib/author.sh ~:225 `_card_reach`: `awk -v owned="$own" -v globs="$globs"` — both multi-line. Pass
+  them as env vars on the awk command (e.g. `POLARIS_OWN="$own" POLARIS_GLOBS="$globs" LC_ALL=C awk …`) and
+  read `ENVIRON["POLARIS_OWN"]` / `ENVIRON["POLARIS_GLOBS"]` in BEGIN, exactly where `owned`/`globs` were read.
+  `one` is a single path; leave it.
+- kit/ops/lib/integrate.sh ~:1221 `_wc_ids`: `awk -v roots="$(printf '%s\n' "$@")"` — the seal calls it with
+  two roots (:1293). Same fix (`POLARIS_ROOTS`).
+`_card_siblings` (author.sh ~:128) already uses ENVIRON — the model. No other output changes anywhere.
+New golden awk-newline (model: bash32-select — hermetic, sources the lib modules): put a stand-in `awk` first
+on PATH that prints `awk: newline in string` to stderr and exits 2 when any `-v` value (`-v x=…` or `-vx=…`)
+holds a newline, else execs the real awk (resolved before PATH changes). Under it: (1) `_wc_ids` on a file
+whose lines carry both of two roots prints the ids with both roots cut; (2) the `new` advisory path
+(`_card_reach`, or `new` in a throwaway repo as new-task does) lists a toucher of an owned file and does NOT list
+the owned file itself; (3) stderr carries no `newline in string`. Then bump kit/ops/VERSION to 7.2.1 and add a
+CHANGELOG.md `## 7.2.1 — 2026-12-01` entry above 7.2.0 (PATCH; every project takes it; your steps: none; what
+changed: the two paths above, in plain words).

@@ -34,6 +34,8 @@
 #      alpha.py (the index, kit/ops/index.py copied into the fixture), and 26 test files that all say
 #      omega fold into one line. The card's files_owned gains nothing from it. Every earlier case
 #      printed no block (their stderr above is empty, or holds only § 1.1 lines). (2>&1)
+#      Since 7.2.1 the owned list and the globs reach that awk through ENVIRON, never -v (never-stall
+#      § 16.7, T-407); golden awk-newline pins it under a stand-in for macOS awk, which drops a -v newline.
 #   9. drafts sort themselves (smooth.md § 2.3): named waiting-draft first, they file in depends_on order —
 #      the ID lines and the commit subject follow it. A cycle among drafts sits in 4 with the refusals.
 #  10. new --retire (smooth.md § 2.3): T-071 is retired for the draft T-090 that owns the same file, so

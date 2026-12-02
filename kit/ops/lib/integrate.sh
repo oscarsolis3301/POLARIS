@@ -1218,8 +1218,9 @@ _wc_ids() { # _wc_ids <output-file> <root>… — never-stall § 16.4: the failu
   # names from `⛔ <name> —` lines; else the lines saying fail / error / not ok; else every non-empty line.
   # Each `<root>/` is cut out first, so the wave's checkout and the scratch worktree read alike. rc 0 always.
   local f="$1"; shift
-  tr -d '\r' < "$f" 2>/dev/null | awk -v roots="$(printf '%s\n' "$@")" '
-    BEGIN { nr = split(roots, R, "\n") }
+  # the roots ride ENVIRON, never -v: BSD awk (macOS) drops a -v newline (never-stall § 16.7)
+  tr -d '\r' < "$f" 2>/dev/null | POLARIS_ROOTS="$(printf '%s\n' "$@")" awk '
+    BEGIN { nr = split(ENVIRON["POLARIS_ROOTS"], R, "\n") }
     { s = $0
       for (r = 1; r <= nr; r++) {
         if (R[r] == "") continue

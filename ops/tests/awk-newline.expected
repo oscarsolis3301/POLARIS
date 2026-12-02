@@ -1,0 +1,9 @@
+== 1. the stand-in refuses a -v newline, as BSD awk does
+awk: newline in string x=a...
+rc 2
+== 2. _wc_ids cuts both roots
+tests/test_a.py::t
+tests/test_b.py::t
+== 3. _card_reach: a test naming an owned file, not on the card, is listed; the owned one is not
+test|tests/test_beta.py|beta
+== done
