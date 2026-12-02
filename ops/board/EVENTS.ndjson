@@ -2122,3 +2122,4 @@
 {"ts":1796246672,"ev":"done","id":"T-417","who":"oscar@Dino","note":"","pts":1}
 {"ts":1796249120,"ev":"step-run","id":"v731","who":"oscar@Dino","note":"1 failed 3"}
 {"ts":1796249389,"ev":"step-run","id":"v731","who":"oscar@Dino","note":"2 done"}
+{"ts":1796249425,"ev":"step-run","id":"v731","who":"oscar@Dino","note":"3 done"}
