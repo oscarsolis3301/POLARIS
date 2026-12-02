@@ -736,6 +736,73 @@ when the cached kit is a MAJOR and auto_major is not `on`, store it (kit/<ver> w
 no-self-grant: the MAJOR + auto_major off case shows no `next` file afterwards. Other lines unchanged.
 - no-self-grant's 'polaris awake install: 1 needs-you line' read 0 once in the first check run, then green on rerun - looks flaky, unrelated to this change
 
+## T-395 — Real hops are recorded per card and reported by hops --real
+points 5 · risk normal · landed e69de7e8 (2026-12-01) · claimed 2026-12-01
+files touched: kit/ops/hooks/dispatch.sh, kit/ops/index.py, kit/ops/lib/tune.sh, ops/tests/hook-budget.cmd, ops/tests/hook-budget.expected, ops/tests/hook-dispatch.cmd, ops/tests/hook-dispatch.expected, ops/tests/hops-real.cmd, ops/tests/hops-real.expected, ops/tests/tune-report.cmd, ops/tests/tune-report.expected
+
+### Why
+never-stall § 16.1. Nothing records what agents actually open or search, so every hop improvement so far was a guess; on 2026-12-01 a 5,679-file repo took most of a day per card. Record one line per Read/Grep/Glob/Edit/Write/MultiEdit made inside a task worktree (dispatch.sh fast path already parses tool_name ~:311-322; builtins only, no fork — hook-budget must stay green), and add `hops --real` to index.py's hops command. tune names `hops` when the median reads-before-first-edit is over 15. You own the census goldens for this release: other 7.2.0 cards add no public functions.
+- assumed: 'reads before first edit' counts Read calls plus Bash reads (cat/head/tail/sed -n/git show) before the first Edit/Write/MultiEdit; searches = Grep+Glob+Bash grep/rg/ls/find/git grep (default-safe)
+- assumed: tune's hops finding is a report line only — it does not set the tune-up due flag, else old cards would keep TIDY due after the pass (default-safe)
+- the hook's one fork is mkdir of .polaris/hops on first use (PATH emptied: nothing recorded, verdict unchanged); _HOPS_USAGE and the CLI help line do not name --real — hops-map/hops-moves goldens and kit/ops/polaris pin them, not on this card
+
+## T-396 — pack lands the builder on the line - symbol locations, usual siblings and covering tests for each file
+points 5 · risk normal · landed 08b50bfb (2026-12-01) · claimed 2026-12-01
+files touched: kit/ops/lib/author.sh, kit/ops/lib/builder.sh, ops/tests/new-task.cmd, ops/tests/new-task.expected, ops/tests/pack-lines.cmd, ops/tests/pack-lines.expected
+
+### Why
+never-stall § 16.2. pack gives paths only (builder.sh ~:1175-1179) and public names without lines, so every owned file costs a find/show or Read before the first edit; the Planner picks files_owned by hand and 65 of 348 cards needed a mid-build grant. Use the CLI's existing `find`/`show` and `hops --facts` outputs (call them; do not edit index.py — H1 owns it). Add NO new public function names the census goldens list; if unavoidable, NEEDS PATH.
+- amend: deps -T-395 — false dependency from the pattern-overlap bug fixed by T-401; the cards share no file
+- pack START HERE: symbol lines come from the file itself (find --api names, then the def line), because find --api carries no line by design and one find/show per symbol cost ~1s each; co-change skips commits of >15 files (brain_learned's cutoff); tests list capped at 6 + '+N more' (FILES THAT TOUCH YOURS has the full list). git log --format must not start with '/': Git Bash rewrites it to a Windows path.
+
+## T-397 — Big and old repos - where-this-lives per folder, a per-folder code map, heal writes the root map, claim writes the folder guide
+points 5 · risk normal · landed 2254ddc0 (2026-12-01) · claimed 2026-12-01
+files touched: kit/ops/lib/admin.sh, kit/ops/lib/knowledge.sh, kit/ops/lib/workspace.sh, ops/tests/big-repo.cmd, ops/tests/big-repo.expected
+
+### Why
+never-stall § 16.3. The brain code-map is cut at 300 lines alphabetically (knowledge.sh ~:758), so a big repo's later folders have no entry and pack prints a remedy that cannot work; heal never writes the root map (admin.sh ~:1464-1511); folder guides come 8 per tidy pass. New golden big-repo: an 80-folder fixture where every folder gets its entry, heal writes the root map, and claim writes the guide for a 5+-file folder. Use `hops --facts`/`--owned` via the CLI (index.py is H1's). No new public function names.
+- assumed: claim's guide lands with the card — granted onto files_owned (one board commit) and committed on feat/<ID>; skipped on POLARIS's own source, ops/, dot-folders, RULES/SURFACES-mapped or other-card paths (default-safe)
+- pack's WHERE THIS LIVES (builder.sh, H2's) still reads code-map.md; every folder now has its entry there, so no folder falls off — a per-folder hops --facts call in pack is builder.sh's to add
+
+## T-398 — Known-failures baseline - a wave is red only for failures its base does not already have
+points 5 · risk normal · landed 57bd9797 (2026-12-01) · claimed 2026-12-01
+files touched: kit/ops/KEYS.tsv, kit/ops/lib/integrate.sh, ops/tests/wave-baseline.cmd, ops/tests/wave-baseline.expected, ops/tests/wave-check.cmd
+
+### Why
+never-stall § 16.4. An already-red repo (atlas: 308 failing tests on main) fails every seal and pays an extra hour proving the failures are old. In `_seal_wave_check` (integrate.sh ~:1216), when a command fails, run it once on the base in a scratch worktree (cached per base sha), compare failure ids (pytest node ids from `FAILED <id>` lines; golden names from `⛔ <name> —`; else the failing lines), and go red only on new ones. New key `wave_baseline: on|off` (default on; KEYS.tsv row; core.sh allowlist is NOT yours — if the key must be in core.sh's list, NEEDS PATH kit/ops/lib/core.sh after B2 lands). Golden wave-baseline per the contract.
+- wave-check golden pins wave_baseline: off in conv() so its run counts stay byte-identical; the baseline behaviour is golden wave-baseline's (7 cases, ~2 min). wave_baseline is scope repo, so core.sh's machine allowlist needed no change.
+
+## T-399 — POLARIS runs on macOS stock bash 3.2 - no quoted pattern substitution, and CI proves it
+points 2 · risk normal · landed dab33e0d (2026-12-01) · claimed 2026-12-01
+files touched: kit/ops/lib/core.sh, ops/tests/bash32-select.cmd, ops/tests/bash32-select.expected
+
+### Why
+never-stall § 16.5. Found on the owner's Mac (atlas, 7.1.1): core.sh:688 `${tpl//"{tests}"/"$globs"}` keeps the inner quotes literally on /bin/bash 3.2, so any test_select template gets quoted globs; `doctor --fast` shows 4 FAST SURFACES-SELECT FAIL there. Replace with a portable loop (no quoted operands in ${//}); grep kit/ for the same pattern elsewhere and fix each. Add a macOS CI step running `/bin/bash kit/ops/polaris doctor --fast` (the owner's approved plan names .github/workflows here). New golden bash32-select pins surface_select_cmd output with a {tests} template under the bash running the suite.
+- kit/ grep: core.sh:688 was the only quoted-REPLACEMENT ${//}; bgwatch.sh:269/278/364 quote only the pattern (portable). Out of scope, not owned: checkout-guard.sh:463 ${CG_WHY//\"/\'} yields \' on bash<=4.2 (BASH_COMPAT=42 proves it), an invalid JSON escape; needs its own card.
+- ci-step 01|CI step for the owner-approved card (insert in .github/workflows/ci.yml job `kit`, right after the step "macOS — the same drill under /bin/bash 3.2"), verbatim, 6-space indent:
+- ci-step 02|      - name: macOS — the quick self-test and the bash32-select golden under /bin/bash 3.2
+- ci-step 03|        # never-stall § 16.5: on 3.2 a quoted ${var//pat/"rep"} replacement kept its quotes, so every
+- ci-step 04|        # test_select template got quoted globs and `doctor --fast` showed SURFACES-SELECT FAIL on the
+- ci-step 05|        # owner's Mac. Run the source kit's fast tier and the pinned golden with stock bash, by path.
+- ci-step 06|        if: matrix.os == 'macos-latest'
+- ci-step 07|        run: |
+- ci-step 08|          set -e
+- ci-step 09|          case "$(/bin/bash -c 'echo $BASH_VERSION')" in 3.2*) ;; *) echo "::error::/bin/bash is not 3.2"; exit 1;; esac
+- ci-step 10|          /bin/bash kit/ops/polaris doctor --fast
+- ci-step 11|          /bin/bash ops/tests/bash32-select.cmd > "$RUNNER_TEMP/bash32-select.out"
+- ci-step 12|          diff ops/tests/bash32-select.expected "$RUNNER_TEMP/bash32-select.out" || { echo "::error::bash32-select differs under /bin/bash 3.2"; exit 1; }
+
+## T-400 — No dead ends - finish closes orphaned job records, and a builder may merge or rebase in its own worktree
+points 3 · risk normal · landed 6a7d78ab (2026-12-01) · claimed 2026-12-01
+files touched: kit/ops/hooks/checkout-guard.sh, kit/ops/lib/qa.sh, ops/tests/checkout-guard-denies.cmd, ops/tests/checkout-guard-denies.expected, ops/tests/finish-blocked.cmd, ops/tests/finish-blocked.expected, ops/tests/hook-dispatch.expected
+
+### Why
+never-stall § 16.6. On 2026-11-30/12-01: a job record "running" for 1,047 min blocked finish for a day; builders could not update a stale branch (the guard read the session's start folder as the primary) and the conductor lost ~10 min each time re-cutting cards. finish closes a record whose pid is gone and whose log is older than its budget; checkout-guard allows git merge/rebase whose working dir is inside .polaris/wt/<ID> on branch feat/<ID>. hook-dispatch replays must stay identical except the new cases.
+- amend: deps -T-395 — false dependency from the pattern-overlap bug fixed by T-401; the cards share no file
+- amend: deps -T-396 — false dependency from the pattern-overlap bug fixed by T-401; the cards share no file
+- NEEDS PATH ops/tests/hook-dispatch.expected: census line 'functions defined by the four guards' 39 -> 42 (new _cg_wtok/_cg_wtpath/_cg_wtis in checkout-guard.sh); every other hook-dispatch line identical
+- grant: ops/tests/hook-dispatch.expected — new _cg_* functions move the guards' function count line (39 -> 42); T-395 has landed and released the file
+
 ## T-401 — Two file patterns clash only when they can name the same path - new-task.* and tune-report.* no longer hold each other
 points 1 · risk normal · landed fe6c68fc (2026-12-01) · claimed 2026-12-01
 files touched: kit/ops/lib/drift.sh, ops/tests/pat-overlap.cmd, ops/tests/pat-overlap.expected
@@ -750,3 +817,17 @@ prefixes, not their directories. Keep every existing true positive (src/api/* vs
 overlaps: literal prefixes `src/api/` and `src/` nest). New golden pat-overlap: new-task.* vs tune-report.*
 → no; src/api/* vs src/*/handler.js → yes; a/b* vs a/bc* → yes; identical → yes; exact vs glob unchanged.
 If `drift-pure` is not an existing golden, drop it from verify and say so.
+
+## T-402 — A card's own quick checks never queue behind another chat's heavy job - verify takes the heavy slot only for heavy lines
+points 2 · risk normal · landed 13868fe2 (2026-12-01) · claimed 2026-12-01
+files touched: kit/ops/lib/ownership.sh, ops/tests/verify-light.cmd, ops/tests/verify-light.expected
+
+### Why
+Measured on the owner's Mac (atlas, 2026-12-01): a ~30 min handoff was ~1-2 min of work and ~30 min queued for
+the machine-wide heavy slot, because `run_verify_cmds` (ownership.sh ~:72) takes the slot around EVERY verify
+list — even `bash -n`, a grep or a `check --only` of two goldens — and another chat's 49-60 min seal held it
+(ship-T-341, ship-T-339). Take the slot only when the list holds a heavy line: the `test_fast:` command, a line
+whose recorded duration (.polaris/check-times for `check --only` names, bg history for others) is over 60 s, or
+an unknown line longer than a plain syntax/grep/`check --only` of ≤ 3 goldens. Light lists run at once.
+`heavy_slots: 0` and explicit heavy lines behave as today. Golden verify-light: a light list runs while another
+holder keeps the slot (fake holder dir with a live pid) and says nothing about waiting; a heavy line still waits.
