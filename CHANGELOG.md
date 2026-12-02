@@ -4,6 +4,30 @@ Versions here are the **kit version** (`kit/ops/VERSION`), not the board protoco
 A bump in `version:` is what notifies every installed kit on its next daily check — routine
 commits to `main` deliberately do not.
 
+## 7.3.1 — 2026-12-02
+
+**Releases finish themselves, even when a step goes wrong.**
+
+**PATCH.** Every project takes it automatically at its next session start. Contract
+`ops/contracts/never-stall.md` § 18.
+
+**What drove it:** 7.3.0's own release. The tool read garbage after a step replaced it mid-run, the wait for
+CI missed a CI run that was green, a retry ran the release past a step that had failed, and one refused
+action left the run parked with no way for the owner to answer it.
+
+**Your steps:** none.
+
+**What is fixed (T-414, T-415, T-416):**
+
+- **The tool survives being replaced while it runs (T-414).** It now reads its whole file before doing
+  anything, so a step that swaps in a newer copy no longer ends the run with a "command not found" error
+  after every step had worked.
+- **Release steps keep their order and find the CI run (T-415).** A failed step is retried first, and no
+  later step (such as the tag) runs past it. The wait for CI also falls back to the CI run for that exact
+  commit when nothing was recorded for it.
+- **The owner can answer a refused action (T-416).** `approve --denied <n|all> -m "<your words>"` records
+  the answer, and the closing run stops naming that action as something it is waiting on.
+
 ## 7.3.0 — 2026-12-02
 
 **One yes lands the card.**
