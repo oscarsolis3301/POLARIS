@@ -1,0 +1,1 @@
+1	publish	wait for CI on Linux, Windows and macOS for the pushed main	bash tools/proof.sh --await macos-latest	recorded

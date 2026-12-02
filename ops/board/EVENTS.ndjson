@@ -2093,3 +2093,4 @@
 {"ts":1796245648,"ev":"new","id":"T-415","who":"oscar@Dino","note":"ready","pts":3}
 {"ts":1796245649,"ev":"new","id":"T-416","who":"oscar@Dino","note":"backlog","pts":5}
 {"ts":1796245674,"ev":"new","id":"T-417","who":"oscar@Dino","note":"backlog","pts":1}
+{"ts":1796245679,"ev":"step-add","id":"v731","who":"oscar@Dino","note":"1 publish"}
