@@ -41,6 +41,7 @@ T-362 retired into T-364 and T-365 when card T joined.
 | 2026-12-01 | 27 | 2 |
 | 2026-12-01 | 1 | 0 |
 | 2026-12-01 | 1 | 0 |
+| 2026-12-01 | 1 | 0 |
 
 # SPRINT 30 — One kit for the whole machine (6.22.0 + 7.0.0)          capacity: 110   dates: 2026-11-24–
 
