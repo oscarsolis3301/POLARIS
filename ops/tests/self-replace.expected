@@ -1,0 +1,6 @@
+== step run replaces the file it is running from
+   rc=0
+release step 1 (publish) done: replace the kit's own CLI
+0
+0
+   the file was replaced
