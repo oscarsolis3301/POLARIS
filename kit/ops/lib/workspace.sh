@@ -152,7 +152,8 @@ EOF
         [ -n "$g" ] || continue
         grant_append_owned "$g" "$tf" || exit 1
         printf -- '- grant: %s — folder guide written at claim (never-stall § 16.3)\n' "$g" >> "$tf"
-        evt grant "$id" "$g"
+        # the guide is part of the claim: its EVENTS line, never the session's last-event (claim stays last)
+        CLAUDE_CODE_SESSION_ID= evt grant "$id" "$g"
       done <<EOF
 $grant
 EOF
