@@ -557,3 +557,13 @@ quoted operands is replaced by a portable loop. CI gains a macOS step that runs 
 and `orphaned: closed by finish` to the log) instead of blocking. The checkout guard allows `git merge` and
 `git rebase` (not `--onto` another branch's ref switch) when the command's working directory is inside
 `.polaris/wt/<ID>` and that worktree's branch is `feat/<ID>`.
+
+### 16.7 Stock macOS awk (7.2.1 — author.sh, integrate.sh)
+Found on the owner's Mac, 2026-12-01: `new` printed `awk: newline in string`. BSD awk (macOS, the one true
+awk) refuses a literal newline in a `-v name=value` assignment — it prints that error and DROPS the newline,
+so a multi-line list arrives as one run-together string. Two kit paths did it: `_card_reach` (author.sh,
+`-v owned=` / `-v globs=`: the "files that touch these cards' files" advisory treated owned files as
+not owned) and `_wc_ids` (integrate.sh, `-v roots=`: the known-failures baseline's base run never had its
+two checkout roots cut). Rule: a value that can hold a newline reaches awk through `ENVIRON` (an env var
+set on the awk command), never `-v`. Golden `awk-newline` runs both paths with a stand-in `awk` first on
+PATH that refuses a newline in any `-v` value, as BSD awk does, so the check holds on every OS.
