@@ -1,0 +1,131 @@
+installed: yes
+  T-001 ready — nothing to wait for
+  T-002 ready — nothing to wait for
+  T-003 ready — nothing to wait for
+  T-004 backlog — needs a human's yes for src/vault/ first
+  T-005 ready — nothing to wait for
+  T-006 ready — nothing to wait for
+  T-007 ready — nothing to wait for
+  T-008 ready — nothing to wait for
+== 1. a held risk: high card: one approve lands it — no land typed
+handoff rc=0
+  held: T-001 waits in review/ — nothing landed; after the owner's yes: bash ops/polaris approve T-001 merge -m "<their words>" — it lands by itself
+  self-land: 0
+  landed: 0
+  sealed: 0
+  refusal: 0
+  queued: 0
+  column: review · held: 1 · on main: 0
+  note: - held at handoff: waits in review/ for a yes — after the owner's yes: bash ops/polaris approve T-001 merge -m "<their words>" — it lands by itself
+  ✅ approved: merge → T-001 approved: (a recorded human decision — per-task, per-scope, expires with the task)
+  approve rc=0
+  self-land: 1
+  landed: 1
+  sealed: 1
+  refusal: 0
+  queued: 0
+  column: done · held: 0 · on main: 1
+  note: - held at handoff: waits in review/ for a yes — after the owner's yes: bash ops/polaris approve T-001 merge -m "<their words>" — it lands by itself
+  note: - yes recorded (merge) — landing now
+events: 1
+== 2. the lane busy: queued, the yes is kept, the routed land lands it
+handoff rc=0
+  self-land: 0
+  landed: 0
+  sealed: 0
+  refusal: 1
+  queued: 0
+  column: review · held: 0 · on main: 0
+  ✅ approved: merge → T-002 approved: (a recorded human decision — per-task, per-scope, expires with the task)
+  queued: integration lane busy — other@host holds it (Nm) — re-run when the lane frees; a conductor polls at wave boundaries
+  approve rc=0
+  column: review · merge lines (entry + note): 2 · notes: 1
+next: integrate|   review/: T-002|
+  self-land: 0
+  landed: 1
+  sealed: 1
+  refusal: 0
+  queued: 0
+  column: done · held: 0 · on main: 1
+  note: - yes recorded (merge) — landing now
+== 3. risk: high with no yes stays in review/
+handoff rc=0
+  self-land: 0
+  landed: 0
+  sealed: 0
+  refusal: 1
+  queued: 0
+  column: review · held: 0 · on main: 0
+== 4. a normal-risk card whose ask scope the owner approved by hand self-lands at handoff
+  ✅ approved: src/vault/ → T-004 approved: (a recorded human decision — per-task, per-scope, expires with the task)
+  approve rc=0
+  promoted: ready
+handoff rc=0
+  self-land: 1
+  landed: 1
+  sealed: 1
+  refusal: 0
+  queued: 0
+  column: done · held: 0 · on main: 1
+== 5. refusals write nothing
+feat-branch: rc=1 ⛔ approve refused on feat/T-099 | board identical
+no-m: rc=1 ⛔ approve needs -m "why" | board identical
+normal-unheld: rc=1 ⛔ approve refused: nothing gates 'merge' | board identical
+need-unlisted: rc=1 ⛔ approve refused: nothing gates 'need:schema' | board identical
+== 6. need:<v> is gated by the card's needs: — f (needs: schema) lands on its yes
+handoff rc=0
+  self-land: 0
+  landed: 0
+  sealed: 0
+  refusal: 1
+  queued: 0
+  column: review · held: 0 · on main: 0
+  ✅ approved: need:schema → T-006 approved: (a recorded human decision — per-task, per-scope, expires with the task)
+  approve rc=0
+  self-land: 1
+  landed: 1
+  sealed: 1
+  refusal: 0
+  queued: 0
+  column: done · held: 0 · on main: 1
+  note: - yes recorded (need:schema) — landing now
+== 7. landing: integrator: one line, nothing landed
+handoff rc=0
+  held: T-007 waits in review/ — nothing landed; after the owner's yes: bash ops/polaris approve T-007 merge -m "<their words>" — it lands by itself
+  self-land: 0
+  landed: 0
+  sealed: 0
+  refusal: 0
+  queued: 0
+  column: review · held: 1 · on main: 0
+  note: - held at handoff: waits in review/ for a yes — after the owner's yes: bash ops/polaris approve T-007 merge -m "<their words>" — it lands by itself
+  ✅ approved: merge → T-007 approved: (a recorded human decision — per-task, per-scope, expires with the task)
+  approved — T-007 is landable; the integrator lands it
+  approve rc=0
+  self-land: 0
+  landed: 0
+  sealed: 0
+  refusal: 0
+  queued: 0
+  column: review · held: 0 · on main: 0
+  note: - held at handoff: waits in review/ for a yes — after the owner's yes: bash ops/polaris approve T-007 merge -m "<their words>" — it lands by itself
+  note: - yes recorded (merge) — landing now
+== 8. approve --plan lands the review/ cards it now covers
+handoff rc=0
+  self-land: 0
+  landed: 0
+  sealed: 0
+  refusal: 1
+  queued: 0
+  column: review · held: 0 · on main: 0
+approve rc=0
+  ✅ approved plan h: 1 scope(s) on 1 task(s)
+  self-land: 1
+  landed: 1
+  sealed: 1
+  refusal: 0
+  queued: 0
+  column: done · held: 0 · on main: 1
+  note: - yes recorded (plan h) — landing now
+== 9. the held card with no yes is still in review/ (T-003)
+  column: review

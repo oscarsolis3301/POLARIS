@@ -381,7 +381,7 @@ cmd_handoff() { # handoff [ID] [--saw "<text>"] [--no-before "<why>"] [--hold]
   evt handoff "$id"
   if [ -n "$hold" ]; then
     fm_stamp held yes "$BOARD/review/$id.md"
-    printf -- '- held at handoff: waits in review/ for a yes — then: bash ops/polaris land %s\n' "$id" >> "$BOARD/review/$id.md"
+    printf -- '- held at handoff: waits in review/ for a yes — after the owner'"'"'s yes: bash ops/polaris approve %s merge -m "<their words>" — it lands by itself\n' "$id" >> "$BOARD/review/$id.md"
     evt hold "$id"
   fi
   # away.md § 4: the owner approved the plan and left — the plan's yes is the yes. Recorded here,
@@ -409,7 +409,7 @@ cmd_handoff() { # handoff [ID] [--saw "<text>"] [--no-before "<why>"] [--hold]
   [ -z "$awayl" ] || printf '%s\n' "$awayl"
   [ "$pushed" -eq 0 ] && note "⚠ push failed ×3 — feat/$id is local-only; the board moved anyway and land merges the local branch"
   if [ -n "$hold" ]; then
-    printf 'held: %s waits in review/ — nothing landed. After the yes: bash ops/polaris land %s, then bash ops/polaris seal\n' "$id" "$id"
+    printf 'held: %s waits in review/ — nothing landed; after the owner'"'"'s yes: bash ops/polaris approve %s merge -m "<their words>" — it lands by itself\n' "$id" "$id"
     return 0
   fi
   case "$notice" in
@@ -687,11 +687,13 @@ $(_sl_scan ready active review)
 EOF
   fi
   [ "${nrdy:-0}" -eq 0 ] && [ "${nact:-0}" -eq 0 ] || return 1
-  # smooth.md § 5.3: a `held: yes` card waits for a typed land — it is never on its way to this wave.
+  # smooth.md § 5.3: a `held: yes` card is never on its way to this wave while it is not landable —
+  # never-stall § 17.1: held AND (plan_covers rc 1 OR no approved: entry). A yes on record lands it.
   local held; held="$nl$(grep -lE '^held:[[:space:]]*yes' "$BOARD/review/"*.md 2>/dev/null || true)$nl"
   for f in "$BOARD/review/"*.md; do
     [ -f "$f" ] || continue
-    case "$held" in *"$nl$f$nl"*) continue;; esac
+    case "$held" in *"$nl$f$nl"*)
+      { [ -n "$(approved_entries "$f")" ] && plan_covers "$f" >/dev/null 2>&1; } || continue;; esac
     tid="$(fm_get id "$f" 2>/dev/null || true)"
     [ -n "$tid" ] && [ "$tid" != "$id" ] || continue
     case "$nl$skip" in *"$nl$tid$nl"*) continue;; esac
@@ -919,20 +921,57 @@ cmd_approve() { # approve <ID> <scope> -m "why" — the sibling of grant (ops/co
   # any board column, deliberately wider than grant's active/-only: the ask belongs at the PLAN
   # gate, so the approval usually lands while the task still sits in backlog/ or ready/.
   local tf; tf="$(task_file "$id")" || die "$id is not on the board — check: ops/polaris board-fm"
-  ask_rule_matches "$scope" || surface_rows_for "$scope" | grep -q . \
+  # never-stall § 17.2: the card itself gates `merge` (risk: high, or held: yes) and `need:<v>` (its
+  # needs: lists <v>) — the owner's yes to land it. Every other scope keeps the ask-rule / row check.
+  local own=""
+  case "$scope" in
+    merge)  { [ "$(fm_get risk "$tf" 2>/dev/null || true)" = "high" ] \
+              || [ "$(fm_get held "$tf" 2>/dev/null || true)" = "yes" ]; } && own=1;;
+    need:*) fm_list needs "$tf" 2>/dev/null | tr -d '\r' | grep -qxF -- "${scope#need:}" && own=1;;
+  esac
+  [ -n "$own" ] || ask_rule_matches "$scope" || surface_rows_for "$scope" | grep -q . \
     || die "approve refused: nothing gates '$scope' — no ask-kind rule in ops/RULES.tsv and no ops/SURFACES.tsv row — approving something ungated is a no-op, nothing written"
   who
   local entry; entry="$scope — $WHO, $(date +%F): $msg"
   mutex_on
+  [ -z "$own" ] || _approved_ensure "$tf" || true
   fm_append_item approved "$entry" "$tf" \
     || die "approve refused: $tf has no approved: front-matter field — add the empty field from bash ops/polaris doc templates/TASK first; nothing written"
   printf -- '- approve: %s — %s\n' "$scope" "$msg" >> "$tf"
+  # § 17.2: in review/ and now covered → the same commit clears the hold; the land follows mutex_off.
+  local lands=""
+  case "$tf" in "$BOARD/review/"*) _approve_landing "$tf" "$scope" && lands=1;; esac
   evt approve "$id" "$scope"
   board_commit "chore(board): approve $id $scope"
   sync_board
   mutex_off; trap - EXIT
   say "approved: $scope → $id approved: (a recorded human decision — per-task, per-scope, expires with the task)"
+  if [ -n "$lands" ]; then _approve_land "$id"; return 0; fi
   note "verify/handoff will name this approval when it clears the rule or the stale-tests gate, so the Integrator sees the exception"
+}
+
+_approve_landing() { # _approve_landing <review taskfile> <label> — never-stall § 17.2, called INSIDE the
+  # board mutex: rc 0 when plan_covers passes after the new entry; then the card's `held:` line (if any)
+  # is dropped and Notes gain `- yes recorded (<label>) — landing now`, riding the caller's commit.
+  # rc 1 = not covered, nothing touched.
+  local tf="$1" tmp="$1.tmp.$$"
+  plan_covers "$tf" >/dev/null 2>&1 || return 1
+  if awk '/^---[\r]?$/ { fs++; if (fs==2) exit } fs==1 && index($0, "held:")==1 { f=1; exit } END { exit !f }' "$tf"; then
+    awk '/^---[\r]?$/ { fs++ } fs==1 && index($0, "held:")==1 { next } { print }' "$tf" > "$tmp" && mv "$tmp" "$tf"
+  fi
+  printf -- '- yes recorded (%s) — landing now\n' "$2" >> "$tf"
+  return 0
+}
+
+_approve_land() { # _approve_land <ID> — never-stall § 17.2, AFTER mutex_off: the self-land tail handoff
+  # uses (lease → land → seal → done). A busy lane prints its `queued:` line; the approval stays rc 0
+  # (it is recorded, and `next` routes the land). `landing: integrator` → one line, no land.
+  if [ "$(cfg landing self)" != "self" ]; then
+    printf 'approved — %s is landable; the integrator lands it\n' "$1"
+    return 0
+  fi
+  self_land "$1" "" || true
+  return 0
 }
 
 cmd_approve_plan() { # approve --plan <slug> -m "why" — ONE yes for every scope an approved plan named
@@ -963,7 +1002,8 @@ cmd_approve_plan() { # approve --plan <slug> -m "why" — ONE yes for every scop
   _presence_bind "$slug"   # away.md § 4: a slug approved in this session is bound to the approval on record
   who
   _APE_DAY="$(date +%F)"
-  local n=0 m=0 k=0
+  local n=0 m=0 k=0 lids="" lid nl='
+'
   mutex_on
   for col in active ready review blocked backlog done; do
     for f in "$BOARD/$col/"*.md; do
@@ -971,12 +1011,18 @@ cmd_approve_plan() { # approve --plan <slug> -m "why" — ONE yes for every scop
       [ "$(fm_get plan "$f" 2>/dev/null || true)" = "$slug" ] || continue
       _approve_plan_entries "$f" "$slug" "$msg"
       n=$((n+_APE_N)); [ "$_APE_N" -eq 0 ] || m=$((m+1))
+      # never-stall § 17.2: a review/ card this yes now covers (it gained an entry, or it was held)
+      # clears its hold in this same commit and lands after mutex_off, in ID order.
+      if [ "$col" = review ] && { [ "$_APE_N" -gt 0 ] || [ "$(fm_get held "$f" 2>/dev/null || true)" = "yes" ]; } \
+         && _approve_landing "$f" "plan $slug"; then
+        lids="$lids${f##*/}$nl"
+      fi
     done
   done
   # never-stall § 14.1: every release step row present NOW is approved in this same board commit;
   # a row added later stays `recorded`. Auto-mode arming never reaches here — only this human verb.
   _steps_approve "$slug" "$WHO" "$_APE_DAY"; k="$_STEPS_K"
-  if [ "$((n+k))" -gt 0 ]; then
+  if [ "$((n+k))" -gt 0 ] || [ -n "$lids" ]; then
     evt approve-plan "$slug"
     board_commit "chore(board): approve plan $slug"
     sync_board
@@ -990,6 +1036,14 @@ cmd_approve_plan() { # approve --plan <slug> -m "why" — ONE yes for every scop
     mkdir -p "$pd" && printf '%s\n' "$slug" > "$pd/plan" \
       && note "this run's plan is now $slug — drain: plan takes its cards"
   fi
+  # never-stall § 17.2: one self-land tail per newly covered review/ card, in ID order.
+  while IFS= read -r lid; do
+    [ -n "$lid" ] || continue
+    _approve_land "${lid%.md}"
+  done <<EOF
+$(printf '%s' "$lids" | sort)
+EOF
+  return 0
 }
 
 _approved_ensure() { # _approved_ensure <taskfile> — one-yes.md v1.1: a task with no `approved:` key in
