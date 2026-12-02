@@ -2,6 +2,9 @@
 # POLARIS v5 — board CLI. Pure bash + git. No other dependencies.
 # Every board mutation goes through this script. Manual fallback: ops/MANUAL.md
 # Bash >= 3.2 (macOS default) compatible: no mapfile, no assoc arrays.
+# never-stall § 18.1: the whole body is ONE compound command, parsed before any of it runs — a step that
+# replaces this file mid-run (the dogfood) can never feed bash the new file at the old offset.
+{
 set -eu
 POLARIS_V=5
 
@@ -660,3 +663,5 @@ case "${1:-}" in
   ''|help|-h|--help) usage;;
   *) usage; die "unknown command: $1";;
 esac
+exit
+}
