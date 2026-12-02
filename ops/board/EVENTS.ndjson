@@ -2099,3 +2099,4 @@
 {"ts":1796245689,"ev":"step-add","id":"v731","who":"oscar@Dino","note":"4 publish"}
 {"ts":1796245722,"ev":"approve-plan","id":"v731","who":"oscar@Dino","note":""}
 {"ts":1796245748,"ev":"claim","id":"T-414","who":"oscar@Dino","note":"","pts":3}
+{"ts":1796245753,"ev":"claim","id":"T-415","who":"oscar@Dino","note":"","pts":3}
