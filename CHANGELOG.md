@@ -4,6 +4,28 @@ Versions here are the **kit version** (`kit/ops/VERSION`), not the board protoco
 A bump in `version:` is what notifies every installed kit on its next daily check — routine
 commits to `main` deliberately do not.
 
+## 7.2.1 — 2026-12-01
+
+**Two macOS awk fixes.**
+
+**PATCH.** Every project takes it automatically at its next session start. Contract
+`ops/contracts/never-stall.md` § 16.7.
+
+**What drove it:** on the owner's Mac, `new` printed `awk: newline in string`. The awk that ships with
+macOS refuses a line break inside a value handed to it with `-v`, and drops it, so a list arrives as one
+run-together word.
+
+**Your steps:** none.
+
+**What is fixed (T-407):**
+
+- **`new`'s "files that touch these cards' files" list** no longer prints the error on macOS, and no longer
+  lists a card's own files as if they were missing from it.
+- **The known-failures baseline (7.2.0)** now strips both checkout folders from failure names on macOS, so
+  an old failure is recognised as old there too.
+- **New check `awk-newline`** runs both paths with a stand-in awk that refuses a line break the way macOS
+  awk does, so this is caught on every system, not only on a Mac.
+
 ## 7.2.0 — 2026-12-01
 
 **Fewer hops, a known-failures baseline, and no dead ends on big or old repos.**
