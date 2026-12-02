@@ -2025,3 +2025,5 @@
 {"ts":1796179364,"ev":"step-run","id":"v720","who":"oscar@Dino","note":"4 done"}
 {"ts":1796193445,"ev":"new","id":"T-407","who":"oscar@Dino","note":"ready","pts":2}
 {"ts":1796193452,"ev":"claim","id":"T-407","who":"oscar@Dino","note":"","pts":2}
+{"ts":1796193677,"ev":"handoff","id":"T-407","who":"oscar@Dino","note":""}
+{"ts":1796193678,"ev":"all-review","id":"T-407","who":"oscar@Dino","note":"last lane landed — board is all review"}
