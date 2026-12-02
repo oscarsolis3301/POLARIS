@@ -2064,3 +2064,4 @@
 {"ts":1796228106,"ev":"handoff","id":"T-408","who":"oscar@Dino","note":""}
 {"ts":1796228107,"ev":"all-review","id":"T-408","who":"oscar@Dino","note":"last lane landed — board is all review"}
 {"ts":1796228128,"ev":"promote","id":"T-409","who":"oscar@Dino","note":"deps done: T-408","pts":5}
+{"ts":1796228153,"ev":"claim","id":"T-409","who":"oscar@Dino","note":"","pts":5}
