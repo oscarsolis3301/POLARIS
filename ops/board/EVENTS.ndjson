@@ -2003,3 +2003,4 @@
 {"ts":1796170051,"ev":"claim","id":"T-403","who":"oscar@Dino","note":"","pts":1}
 {"ts":1796170092,"ev":"handoff","id":"T-403","who":"oscar@Dino","note":""}
 {"ts":1796170092,"ev":"all-review","id":"T-403","who":"oscar@Dino","note":"last lane landed — board is all review"}
+{"ts":1796170135,"ev":"done","id":"T-403","who":"oscar@Dino","note":"","pts":1}
