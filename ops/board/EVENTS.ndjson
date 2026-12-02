@@ -2114,3 +2114,4 @@
 {"ts":1796246511,"ev":"handoff","id":"T-416","who":"oscar@Dino","note":""}
 {"ts":1796246512,"ev":"all-review","id":"T-416","who":"oscar@Dino","note":"last lane landed — board is all review"}
 {"ts":1796246543,"ev":"promote","id":"T-417","who":"oscar@Dino","note":"deps done: T-414, T-415, T-416","pts":1}
+{"ts":1796246564,"ev":"claim","id":"T-417","who":"oscar@Dino","note":"","pts":1}
