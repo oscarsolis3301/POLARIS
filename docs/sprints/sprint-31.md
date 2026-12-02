@@ -922,7 +922,7 @@ landable list, one without is still "held for a yes".
 - re-pinned (granted): plan-approval hand T-4 rc=1 → rc=0; away-yes case d refusal 1/self-land 0/landed 0 → 0/1/1 — the hand entry now covers, § 17.1
 
 ## T-409 — approve lands it at once - approve <ID> merge records the owner's yes, clears the hold and continues into land, seal and done
-points 5 · risk normal · landed 47269418 (2026-12-02) · claimed 2026-12-02
+points 5 · risk normal · landed 47269418 (2026-12-02) · claimed 2026-12-02 → done 2026-12-02
 files touched: kit/ops/lib/builder.sh, ops/tests/builder-cmds.expected, ops/tests/yes-lands.cmd, ops/tests/yes-lands.expected
 
 ### Why
@@ -977,3 +977,15 @@ card lands by itself; a held card with a yes already on record is landable by `n
 yes relayed from another chat is not the owner's yes. No behaviour change; wording only. cli-help is
 re-pinned at the dogfood step, not here.
 - amend: verify[2] ""! grep -rqi 'after the yes: .*land' kit/ops/roles/CONDUCTOR.md kit/ops/PROTOCOL.md kit/ops/MANUAL.md"" → dropped — conductor: the line was quoted whole, so bash read it as one command name; the builder ran the grep by hand and it passed
+
+## T-412 — Version 7.3.0 and its changelog - one yes lands the card
+points 1 · risk normal · landed b5a211f0 (2026-12-02) · claimed 2026-12-02
+files touched: CHANGELOG.md, kit/ops/MANUAL.md, kit/ops/VERSION
+
+### Why
+never-stall § 17. Bump kit/ops/VERSION to 7.3.0 and add a CHANGELOG.md `## 7.3.0 — <today>` entry above
+7.2.1, in the shape of 7.2.0's: MINOR (every 7.x project takes it at its next session start), contract
+§ 17, what drove it (atlas T-298: an approved high-risk card waited two days, blocked 51 commits from being
+pushed, then asked for a second typed yes), "Your steps: none", and what is new — one bullet per card
+T-408..T-411 in plain words, read from each card's Notes and diff (git log --grep '[T-40x]').
+- grant: kit/ops/MANUAL.md — never-stall § 17.4: MANUAL:152 quotes the held note builder.sh:384 writes; T-409 changed that note
