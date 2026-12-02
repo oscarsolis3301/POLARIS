@@ -2120,3 +2120,4 @@
 {"ts":1796246598,"ev":"all-review","id":"T-417","who":"oscar@Dino","note":"last lane landed — board is all review"}
 {"ts":1796246603,"ev":"done","id":"T-416","who":"oscar@Dino","note":"","pts":5}
 {"ts":1796246672,"ev":"done","id":"T-417","who":"oscar@Dino","note":"","pts":1}
+{"ts":1796249120,"ev":"step-run","id":"v731","who":"oscar@Dino","note":"1 failed 3"}
