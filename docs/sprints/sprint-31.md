@@ -833,7 +833,7 @@ an unknown line longer than a plain syntax/grep/`check --only` of ≤ 3 goldens.
 holder keeps the slot (fake holder dir with a live pid) and says nothing about waiting; a heavy line still waits.
 
 ## T-403 — Release 7.2.0 - version and changelog for fewer hops, a known-failures baseline and no dead ends
-points 1 · risk normal · landed 9f44dc17 (2026-12-01) · claimed 2026-12-01
+points 1 · risk normal · landed 9f44dc17 (2026-12-01) · claimed 2026-12-01 → done 2026-12-01
 files touched: CHANGELOG.md, kit/ops/VERSION
 
 ### Why
@@ -846,3 +846,14 @@ checks never queue behind another chat's heavy job (T-402); finish closes orphan
 merge or rebase in its own worktree (T-400). Name the measurement that drove it: on the owner's Mac a 30-minute
 handoff was 1-2 minutes of work; a seal on a repo with 308 known failures cost an extra hour of proof. State that the
 macOS CI step under /bin/bash 3.2 is written but waits for the owner's word on .github/.
+
+## T-404 — verify-stamp expects the light-verify note T-402 added
+points 1 · risk normal · landed 3186bc3f (2026-12-01) · claimed 2026-12-01
+files touched: ops/tests/verify-stamp.expected
+
+### Why
+The 7.2.0 whole-suite run (qa-720) went red only on verify-stamp: T-402 (never-stall § 16, light verify) prints
+`   verify: light checks only — run at once, no heavy slot` before a light verify list, and verify-stamp's case 5
+runs a light list (`grep -q y src/a.txt`) twice, so two new lines appear. That line is intended behaviour.
+Re-pin verify-stamp.expected with `bash kit/ops/polaris check --update --only verify-stamp` and confirm the diff
+is exactly those two added lines; any other change → stop and report.
