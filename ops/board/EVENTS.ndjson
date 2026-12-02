@@ -2084,3 +2084,4 @@
 {"ts":1796233773,"ev":"note","id":"T-413","who":"oscar@Dino","note":""}
 {"ts":1796233781,"ev":"handoff","id":"T-413","who":"oscar@Dino","note":""}
 {"ts":1796233783,"ev":"all-review","id":"T-413","who":"oscar@Dino","note":"last lane landed — board is all review"}
+{"ts":1796233837,"ev":"done","id":"T-413","who":"oscar@Dino","note":"","pts":1}
