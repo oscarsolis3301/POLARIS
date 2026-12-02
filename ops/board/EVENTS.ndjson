@@ -2101,3 +2101,4 @@
 {"ts":1796245748,"ev":"claim","id":"T-414","who":"oscar@Dino","note":"","pts":3}
 {"ts":1796245753,"ev":"claim","id":"T-415","who":"oscar@Dino","note":"","pts":3}
 {"ts":1796245921,"ev":"note","id":"T-414","who":"oscar@Dino","note":""}
+{"ts":1796245945,"ev":"amend","id":"T-414","who":"oscar@Dino","note":"verify[2]"}
