@@ -21,3 +21,15 @@ finish: run complete
 rc=0
 finish: run complete
 0
+== orphaned records: closed when dead AND past the budget, pending otherwise ==
+rc=1
+finish: not done
+1
+background job young crashed?
+closed orphaned background job stale
+stale rc=125 · last log line: orphaned: closed by finish
+young: no rc, still pending
+rc=0
+finish: run complete
+0
+   caveat: 6 blocked — T-3 (→ blocked: exactly eighty characters — shown in full, never cut, and no ellipsis) · T-4 (no reason recorded) · T-5 (→ blocked: the owner picks a layout — flat · by feature · by layer — before a fi…) · T-6 (no reason recorded) · T-7 (→ blocked: one character over eighty — the cut keeps eighty and adds one ellipsi…) … +1 more (name what is parked, and why, in your close)

@@ -69,3 +69,16 @@ echo "worktree Read: $(word) · beat moved: $m"
 run mp "$T/empty" PreToolUse "$(pj op mp Read)"
 [ "$T/mp/.git/worktrees/T-1/polaris-beat" -nt "$T/ref" ] && m=yes || m=no
 echo "primary Read: $(word) · beat moved: $m"
+echo '== real hops (never-stall § 16.1): worktree lookups recorded, PATH emptied, verdict unchanged =='
+mkdir -p "$T/mp/.polaris/hops"
+pw() { # pw <tool> <tool_input fields> — a PreToolUse payload from inside the task worktree
+  printf '{"session_id":"op","hook_event_name":"PreToolUse","cwd":"%s","tool_name":"%s","tool_input":{%s}}' "$T/mp/.polaris/wt/T-1" "$1" "$2"
+}
+bc 'worktree Read' mp/.polaris/wt/T-1 "$(pw Read "\"file_path\":\"$T/mp/.polaris/wt/T-1/src/a.py\"")"
+bc 'worktree Grep' mp/.polaris/wt/T-1 "$(pw Grep '"pattern":"foo"')"
+bc 'worktree Bash sed -n' mp/.polaris/wt/T-1 "$(pw Bash '"command":"sed -n 1,40p src/a.py"')"
+awk -F'\t' '{ print "recorded: " $2 " " $3 }' "$T/mp/.polaris/hops/T-1.tsv"
+rm -rf "$T/mp/.polaris/hops"
+run mp/.polaris/wt/T-1 "$T/empty" PreToolUse "$(pw Read '"file_path":"src/a.py"')"
+[ -d "$T/mp/.polaris/hops" ] && m=made || m='not made (its one mkdir needs PATH)'
+echo "no hops folder, PATH emptied: $(word) · folder $m"

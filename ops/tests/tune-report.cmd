@@ -108,3 +108,19 @@ bash "$KIT" tune 2>&1 | tr -d '\r' | sed -n '/^layout:/,/^   fix:/p'
 printf '  hops-due now: %s\n' "$(awk -F'\t' -v s="$B" '{ sub(/\r$/, ""); print ($1 == s ? "the new base" : "OLD"), ($2 == 0 ? "due" : "not due") }' .polaris/hops-due)"
 printf '  tune-due now: %s\n' "$(awk -F'\t' -v s="$B" '{ sub(/\r$/, ""); print ($1 == s ? "the new base" : "OLD"), ($2 == 0 ? "due" : "not due"), "kinds " $4 }' .polaris/tune-due)"
 printf '  next: %s\n' "$(CLAUDE_CODE_SESSION_ID=tr-7 bash "$KIT" next 2>&1 | tr -d '\r' | sed -n 1p)"
+echo "--- 8. real hops (never-stall § 16.1): named when the median reads before the first edit is over 15"
+# Still in the practice shop with the real engine. Three cards: 20, 16 and 3 reads before their first
+# edit → median 16 → named, a report line only (the cache's due field does not move for it). Then
+# 15 → silent; then no records at all → silent, and no python is asked.
+rh() { # rh <ID> <reads before the first edit>
+  mkdir -p .polaris/hops; : > ".polaris/hops/$1.tsv"
+  k=0; while [ "$k" -lt "$2" ]; do printf '100\tRead\tsrc/f%d.py\n' "$k" >> ".polaris/hops/$1.tsv"; k=$((k + 1)); done
+  printf '101\tEdit\tsrc/f0.py\n' >> ".polaris/hops/$1.tsv"
+}
+rh H-1 20; rh H-2 16; rh H-3 3
+bash "$KIT" tune 2>&1 | tr -d '\r' | sed -n '/^hops:/,/^   fix:/p'
+printf '  tune-due kinds: %s\n' "$(awk -F'\t' '{ sub(/\r$/, ""); print $4 }' .polaris/tune-due)"
+rh H-2 15
+printf '  median 15: %s hops: line(s)\n' "$(bash "$KIT" tune 2>&1 | grep -c '^hops:')"
+rm -rf .polaris/hops
+printf '  no records: %s hops: line(s)\n' "$(bash "$KIT" tune 2>&1 | grep -c '^hops:')"

@@ -69,10 +69,81 @@ run_verify_cmds() { # run_verify_cmds <taskfile> — execute verify: list in CWD
   if [ -z "$(printf '%s' "$list" | tr -d ' \t\r\n')" ]; then
     note "no verify: commands on task (acceptance is manual)"; return 0
   fi
-  _heavy_on "verify $(basename "$tf" .md)"
-  rc=0; _run_verify_list "$list" || rc=$?   # `|| rc=` — under the CLI's set -e a red list must still release
-  _heavy_off
+  # T-402: the slot is taken only when the list holds a heavy line (_verify_heavy). A light list —
+  # syntax checks, greps, a `check --only` of a few goldens — runs at once and never queues behind
+  # another chat's hour-long seal (measured: a 1-2 min handoff waited ~30 min for the slot).
+  if _verify_heavy "$list"; then
+    _heavy_on "verify $(basename "$tf" .md)"
+    rc=0; _run_verify_list "$list" || rc=$?   # `|| rc=` — under the CLI's set -e a red list must still release
+    _heavy_off
+  else
+    note "verify: light checks only — run at once, no heavy slot"
+    rc=0; _run_verify_list "$list" || rc=$?
+  fi
   return "$rc"
+}
+_verify_heavy() { # _verify_heavy <list> — rc 0 when ANY verify line is heavy, 1 when every line is
+  # light (T-402). Conservative: whatever this cannot prove light is heavy. Heavy = the `test_fast:`
+  # command; a line whose first three words carry a > 60 s record in .polaris/bg/long.tsv; a
+  # `check --only` whose recorded goldens (.polaris/check-times) sum past 60 s, or that names more
+  # than 3 goldens not all recorded, or a glob; anything else not built only of light pieces.
+  local list="$1" c tfc
+  tfc="$(_norm_cmd "$(cfg test_fast "")")"
+  while IFS= read -r c; do
+    c="$(_norm_cmd "${c%$'\r'}")"
+    [ -z "$c" ] && continue
+    [ -n "$tfc" ] && [ "$c" = "$tfc" ] && return 0
+    _verify_line_light "$c" || return 0
+  done <<EOF
+$list
+EOF
+  return 1
+}
+_verify_line_light() { # _verify_line_light <normalized line> — rc 0 when the line is provably light.
+  # Light pieces, joined only by && || ; | : `bash|sh -n …` (syntax), a text tool (grep rg test [ wc
+  # head tail cut tr sort uniq cat cmp diff true false), `bash <…ops/polaris> check --only <names>`.
+  # Command substitution, process substitution or a background & → heavy.
+  local c="$1" lt="$PRIMARY/.polaris/bg/long.tsv" ct="$PRIMARY/.polaris/check-times" seg w1 w2 w3 w4 w5 rest a b p
+  read -r w1 w2 w3 rest <<EOF
+$c
+EOF
+  p="$w1"; [ -z "$w2" ] || p="$p $w2"; [ -z "$w3" ] || p="$p $w3"
+  if [ -f "$lt" ]; then
+    while IFS=$'\t' read -r a b; do
+      b="${b%$'\r'}"
+      case "$b" in ''|*[!0-9]*) continue;; esac
+      [ "$a" = "$p" ] && [ "$b" -gt 60 ] && return 1
+    done < "$lt"
+  fi
+  case "$c" in *'$('*|*'`'*|*'<('*|*'>('*) return 1;; esac
+  while IFS= read -r seg; do
+    case "$seg" in HEAVY) return 1;; esac
+    read -r w1 w2 w3 w4 w5 rest <<EOF
+$seg
+EOF
+    [ "$w1" = "!" ] && { w1="$w2"; w2="$w3"; w3="$w4"; w4="$w5"; w5=""; }
+    [ -z "$w1" ] && continue
+    case "$w1" in
+      grep|egrep|fgrep|rg|test|'['|wc|head|tail|cut|tr|sort|uniq|cat|cmp|diff|true|false) continue;;
+      bash|sh) ;;
+      *) return 1;;
+    esac
+    [ "$w2" = "-n" ] && continue
+    w2="${w2#\"}"; w2="${w2%\"}"; w2="${w2#\'}"; w2="${w2%\'}"
+    case "$w2" in *ops/polaris) ;; *) return 1;; esac
+    [ "$w3" = check ] && [ "$w4" = --only ] && [ -n "$w5" ] && [ -z "$rest" ] || return 1
+    case "$w5" in *[!A-Za-z0-9_.,-]*|,*|*,|*,,*) return 1;; esac
+    # n named · k recorded · s their recorded seconds (one awk over check-times; no file → 0 0 0)
+    set -- $(awk -v n="$w5" 'BEGIN{c=split(n,x,","); for(i=1;i<=c;i++) w[x[i]]=1}
+      ($1 in w) && $2 ~ /^[0-9]+$/ && !($1 in seen) {seen[$1]=1; s+=$2; k++}
+      END{print c, k+0, s+0}' "$ct" 2>/dev/null || echo "9 0 0")
+    [ "${3:-0}" -gt 60 ] && return 1
+    [ "${1:-9}" -gt 3 ] && [ "${2:-0}" -lt "${1:-9}" ] && return 1
+  done <<EOF
+$(printf '%s\n' "$c" | awk '{t=$0; gsub(/[<>]&/, "", t); gsub(/&&|\|\|/, "", t); if (t ~ /&/) {print "HEAVY"; exit}
+  gsub(/&&|\|\||;|\|/, "\n"); print}')
+EOF
+  return 0
 }
 _run_verify_list() { # _run_verify_list <list> — run_verify_cmds' body: refuse a bare suite, run each line
   local list="$1" c n=0 nc suite_t suite_b

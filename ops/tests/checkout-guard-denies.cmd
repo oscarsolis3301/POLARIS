@@ -196,3 +196,52 @@ WJ p/.polaris/wt/T-9 'npm run build'
 printf '{"session_id":"s","cwd":"%s","tool_name":"Bash","tool_input":{"command":"sleep 9 &"}}' "$WF/p" | bash "$H"
 printf 'pinned-watch-lines: %s\n' "$(grep -c 'long or detached commands run under the watchdog' "$H")"
 rm -rf "$WF"
+# never-stall § 16.6 (T-400, appended): a subagent's cwd is the session's START folder (the primary),
+# so `cd .polaris/wt/<ID> && git merge main` was refused and a builder could not update its own
+# branch. A merge or rebase whose OWN directory — a leading `cd … &&`, or `git -C` — is a task worktree
+# on feat/<ID> is allowed; everything else denies exactly as before. A real repo with two linked
+# worktrees: T-1 on feat/T-1, T-2 on a branch that is not its own. <P> stands for the fixture path.
+WT="$(mktemp -d)"
+( cd "$WT" && git -c init.defaultBranch=main init -q p && cd p \
+  && git -c user.email=t@t -c user.name=t commit -q --allow-empty -m i \
+  && git worktree add -q -b feat/T-1 .polaris/wt/T-1 && git worktree add -q -b other .polaris/wt/T-2 ) >/dev/null 2>&1
+P="$WT/p"
+while IFS= read -r c; do
+  [ -z "$c" ] && continue
+  case "$c" in '#'*) continue;; esac
+  x="${c//<P>/$P}"
+  printf 'wt-own:%s  %s\n' "$(bash "$H" --test "$P|$x")" "$c"
+done <<'CASES'
+# --- ALLOW: the command's own directory is feat/<ID>'s worktree ---------------
+cd .polaris/wt/T-1 && git merge main
+cd "<P>/.polaris/wt/T-1" && git fetch && git rebase main
+cd <P>/.polaris/wt/T-1/sub && git rebase --continue
+git -C .polaris/wt/T-1 merge main
+Set-Location .polaris/wt/T-1 && git merge main
+cd .polaris/wt/T-1 && git merge main 2>&1 | tail -3
+# --- DENY, unchanged: another branch's switch, the wrong branch, the primary, any doubt ---
+git -C .polaris/wt/T-1 rebase --onto main x
+git -C .polaris/wt/T-1 rebase main other
+cd .polaris/wt/T-2 && git merge main
+cd .polaris/wt/T-9 && git merge main
+git merge main
+cd .polaris/wt/T-1 && git merge main && git checkout main
+cd .polaris/wt/T-1 && git merge main && rm -rf .polaris
+cd .polaris/wt/T-1/../../.. && git merge main
+cd .polaris/wt/T-1 && git merge $(git checkout x)
+cd .polaris/wt/T-1 && cd .. && git merge main
+cd .polaris/wt/T-1; git merge main
+cd .polaris/wt/T-1 && git fetch || git merge main
+Set-Location .polaris/wt/T-1; git merge main
+git -C .polaris/wt/T-1 -c core.worktree=. merge main
+CASES
+# the JSON layer: the allowed line is silence on stdout, exactly like every other allow
+o="$(printf '{"cwd":"%s","tool_name":"Bash","tool_input":{"command":"cd .polaris/wt/T-1 && git merge main"}}' "$P" | bash "$H")"
+printf 'wt-own json: [%s]\n' "$o"
+# the watchdog reason with a double quote in it (a learned prefix): bash <= 4.2 left a backslash before
+# the ' from a quoted ${//} operand — an invalid JSON escape. Now a plain ' with no backslash.
+mkdir -p "$P/.polaris/bg"; printf 'say "hi"\t200\n' > "$P/.polaris/bg/long.tsv"
+o="$(printf '{"cwd":"%s","tool_name":"Bash","tool_input":{"command":"say \\"hi\\" now"}}' "$P" | bash "$H")"
+printf 'quote-json: %s\n' "${o#*permissionDecisionReason\":\"}"
+case "$o" in *\\\'*) echo 'quote-json: INVALID backslash-quote';; *) echo 'quote-json: no backslash-quote';; esac
+rm -rf "$WT"

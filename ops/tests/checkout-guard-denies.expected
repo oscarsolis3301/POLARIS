@@ -114,3 +114,26 @@ watch: none                   npm run test
 watch: learned long: npm run build took 240s npm run build
 {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"POLARIS: detaches (&) — long or detached commands run under the watchdog: bash ops/polaris watch -- <cmd> (or bg run <name> -- <cmd>)"}}
 pinned-watch-lines: 1
+wt-own:allow  cd .polaris/wt/T-1 && git merge main
+wt-own:allow  cd "<P>/.polaris/wt/T-1" && git fetch && git rebase main
+wt-own:allow  cd <P>/.polaris/wt/T-1/sub && git rebase --continue
+wt-own:allow  git -C .polaris/wt/T-1 merge main
+wt-own:allow  Set-Location .polaris/wt/T-1 && git merge main
+wt-own:allow  cd .polaris/wt/T-1 && git merge main 2>&1 | tail -3
+wt-own:deny:rebase  git -C .polaris/wt/T-1 rebase --onto main x
+wt-own:deny:rebase  git -C .polaris/wt/T-1 rebase main other
+wt-own:deny:merge  cd .polaris/wt/T-2 && git merge main
+wt-own:deny:merge  cd .polaris/wt/T-9 && git merge main
+wt-own:deny:merge  git merge main
+wt-own:deny:merge  cd .polaris/wt/T-1 && git merge main && git checkout main
+wt-own:deny:merge  cd .polaris/wt/T-1 && git merge main && rm -rf .polaris
+wt-own:deny:merge  cd .polaris/wt/T-1/../../.. && git merge main
+wt-own:deny:merge  cd .polaris/wt/T-1 && git merge $(git checkout x)
+wt-own:deny:merge  cd .polaris/wt/T-1 && cd .. && git merge main
+wt-own:deny:merge  cd .polaris/wt/T-1; git merge main
+wt-own:deny:merge  cd .polaris/wt/T-1 && git fetch || git merge main
+wt-own:deny:merge  Set-Location .polaris/wt/T-1; git merge main
+wt-own:deny:merge  git -C .polaris/wt/T-1 -c core.worktree=. merge main
+wt-own json: []
+quote-json: POLARIS: learned long: say 'hi' took 200s — long or detached commands run under the watchdog: bash ops/polaris watch -- <cmd> (or bg run <name> -- <cmd>)"}}
+quote-json: no backslash-quote

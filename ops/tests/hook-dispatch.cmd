@@ -185,3 +185,13 @@ mkdir -p "$T/mp/.polaris/wt/T-1" "$T/mp/.git/worktrees/T-1"
 dsp mp/.polaris/wt/T-1 PreToolUse "$(pj op mp/.polaris/wt/T-1 Read)"
 [ "$T/mp/.git/worktrees/T-1/polaris-beat" -nt "$T/ref" ] && m=yes || m=NO
 echo "every-tool beat: a Read in a worktree → $(word "$DR" "$DO"), beat moved: $m"
+echo '== (g) never-stall § 16.1: real hops recorded through the full dispatcher, every verdict unchanged =='
+pt() { # pt <tool> <tool_input fields> — a PreToolUse payload from inside the task worktree
+  printf '{"session_id":"op","permission_mode":"auto","hook_event_name":"PreToolUse","cwd":"%s","tool_name":"%s","tool_input":{%s}}' "$T/mp/.polaris/wt/T-1" "$1" "$2"
+}
+mx 'worktree Bash grep (recorded)' mp/.polaris/wt/T-1 "$(pt Bash '"command":"grep -rn foo src"')"
+mx 'worktree Bash git push (not recorded)' mp/.polaris/wt/T-1 "$(pt Bash '"command":"git push"')"
+dsp mp/.polaris/wt/T-1 PreToolUse "$(pt Read '"file_path":"src/a.py"')"; echo "worktree Read → $(word "$DR" "$DO")"
+dsp mp/.polaris/wt/T-1 PreToolUse "$(pt Glob '"pattern":"**/*.sh"')"; echo "worktree Glob → $(word "$DR" "$DO")"
+dsp mp/.polaris/wt/T-1 PostToolUse "$(pt Read '"file_path":"src/z.py"')"; echo "worktree Read, PostToolUse → $(word "$DR" "$DO")"
+awk -F'\t' '{ print "recorded: " $2 " " $3 }' "$T/mp/.polaris/hops/T-1.tsv"

@@ -60,6 +60,7 @@ wt_add() { # wt_add <ID> [resume] — shared worktree-add for claim/resume: .pol
       fi
       [ "$created" -eq 1 ] && [ "$mode" = resume ] \
         && note "⚠ feat/$id did not exist — recreated from $BASE; earlier commits, if any, are on origin/feat/$id or were deleted by done/release"
+      [ "$mode" = resume ] || _wt_guides "$id" "$wt" || true   # never-stall § 16.3 — best-effort, never a claim failure
       return 0
     fi
     if grep -q 'index\.lock' "$errf" 2>/dev/null; then
@@ -74,6 +75,139 @@ wt_add() { # wt_add <ID> [resume] — shared worktree-add for claim/resume: .pol
     rm -f "$errf"
     die "worktree add failed for feat/$id — git's real error is above, verbatim"
   done
+}
+
+_wt_guides() { # _wt_guides <ID> <worktree> — claim writes the folder guide (never-stall § 16.3). A folder
+  # this card owns a path in, holding 5+ tracked files directly inside and no guide, gets <d>/CLAUDE.md
+  # written from `hops --facts <d>` ALONE — no exploring, no model — put on the card's files_owned
+  # (the grant record, one board commit) and committed on feat/<ID>, so it lands with the card through
+  # every gate unchanged. Guides used to come 8 per tidy pass; a 5,000-file repo never caught up.
+  # Skipped, silently: `hops: off`; POLARIS's own source (kit/ops/pack.py tracked — hops --due's test:
+  # a guide under kit/ would ship in the kit); the root, ops/ and dot-folders (the kit's and tools'
+  # own); a guide path another ready/active card can claim, a RULES-guarded one, or one a SURFACES
+  # row maps (handoff would refuse it); hops unable to answer (no python). At most 3 per claim.
+  # Never a claim failure: every step is best-effort, and a refused grant writes no guide at all.
+  local id="$1" wt="$2" tf owned f d dirs="" ls n g gl="" grant="" col of oid pat bad k=0 tmp nl='
+'
+  [ "$(cfg hops on)" = off ] && return 0
+  tf="$BOARD/active/$id.md"; [ -f "$tf" ] || return 0
+  ls="$(git -C "$wt" -c core.quotepath=off ls-files 2>/dev/null)" || return 0
+  case "$nl$ls$nl" in *"${nl}kit/ops/pack.py$nl"*) return 0;; esac
+  owned="$(fm_list files_owned "$tf")"
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    case "$f" in                       # the folder: a `dir/` entry · a glob's literal folder · a path's
+      */) d="${f%/}";;
+      *[\*\?\[]*) d="${f%%[\*\?\[]*}"; case "$d" in */*) d="${d%/*}";; *) d="";; esac;;
+      */*) d="${f%/*}";;
+      *) d="";;
+    esac
+    case "$d" in ''|.|ops|ops/*|.*|*/.*) continue;; esac
+    case "$nl$dirs" in *"$nl$d$nl"*) continue;; esac
+    dirs="$dirs$d$nl"
+  done <<EOF
+$owned
+EOF
+  [ -n "$dirs" ] || return 0
+  tmp="$(mktemp -d 2>/dev/null)" || return 0
+  while IFS= read -r d; do
+    [ -n "$d" ] || continue
+    n="$(printf '%s\n' "$ls" | awk -v p="$d/" 'index($0, p) == 1 && index(substr($0, length(p) + 1), "/") == 0 { c++ } END { print c + 0 }')"
+    [ "$n" -ge 5 ] || continue
+    g="$d/CLAUDE.md"
+    if [ -f "$wt/$g" ] && awk '{ sub(/\r$/, "") } $0 == "<!-- polaris:guide -->" { f = 1; exit } END { exit !f }' "$wt/$g" 2>/dev/null; then
+      continue                        # it has its guide
+    fi
+    rule_scan_path "$g" "$id" 2>/dev/null || continue
+    surface_rows_for "$g" >/dev/null 2>&1 && continue
+    bad=""
+    for col in ready active; do
+      for of in "$BOARD/$col/"*.md; do
+        [ -e "$of" ] || break
+        oid="${of##*/}"; oid="${oid%.md}"; [ "$oid" = "$id" ] && continue
+        while IFS= read -r pat; do
+          if [ -n "$pat" ] && pat_overlap "$g" "$pat"; then bad=1; break; fi
+        done <<EOF2
+$(fm_list files_owned "$of")
+EOF2
+        [ -z "$bad" ] || break
+      done
+      [ -z "$bad" ] || break
+    done
+    [ -z "$bad" ] || continue
+    k=$((k + 1))
+    ( cd "$PRIMARY" && "$SELF" hops --facts "$d" ) > "$tmp/$k" 2>/dev/null || { k=$((k - 1)); continue; }
+    case "$(head -n 1 "$tmp/$k")" in "facts "*) ;; *) k=$((k - 1)); continue;; esac
+    gl="$gl$g$nl"
+    printf '%s\n' "$owned" | owned_match "$g" || grant="$grant$g$nl"
+    [ "$k" -lt 3 ] || break
+  done <<EOF
+$dirs
+EOF
+  # ONE board commit puts every guide the card's own patterns do not cover on its files_owned. In a
+  # subshell: a mutex that cannot be had dies THERE, and then no guide is written.
+  if [ -n "$grant" ] && ! (
+      mutex_on
+      while IFS= read -r g; do
+        [ -n "$g" ] || continue
+        grant_append_owned "$g" "$tf" || exit 1
+        printf -- '- grant: %s — folder guide written at claim (never-stall § 16.3)\n' "$g" >> "$tf"
+        evt grant "$id" "$g"
+      done <<EOF
+$grant
+EOF
+      board_commit "chore(board): $id gets its folder guide"
+      sync_board
+      mutex_off; trap - EXIT
+    ) >/dev/null 2>&1; then
+    rm -rf "$tmp"; return 0
+  fi
+  k=0
+  while IFS= read -r g; do
+    [ -n "$g" ] || continue
+    k=$((k + 1)); d="${g%/CLAUDE.md}"; f=""
+    [ -f "$wt/$g" ] && f=1                    # read BEFORE the >> below creates the file
+    {
+      if [ -n "$f" ]; then printf '\n'; fi    # an owner's CLAUDE.md: the block APPENDED (§ 0.1)
+      LC_ALL=C awk -v d="$d" '
+        function tick(s,   m, a, i, x, j, o) {   # `name` (why) · … — a citation per name, "+k" kept
+          m = split(s, a, " · ")
+          for (i = 1; i <= m; i++) {
+            x = a[i]; j = index(x, " (")
+            if (x ~ /^\+[0-9]+$/) o = o (i > 1 ? " · " : "") x
+            else if (j) o = o (i > 1 ? " · " : "") "`" substr(x, 1, j - 1) "`" substr(x, j)
+            else o = o (i > 1 ? " · " : "") "`" x "`"
+          }
+          return o
+        }
+        { sub(/\r$/, "") }
+        NR == 1 { n = $0; sub(/^facts .* — /, "", n); p = n; sub(/^.* · purpose: /, "", p)
+                  sub(/ files · purpose: .*$/, "", n); next }
+        sub(/^entry files: /, "")  { ent = $0; next }
+        sub(/^changes with: /, "") { chg = $0; next }
+        sub(/^tests: /, "")        { tst = $0; next }
+        sub(/^leave alone: /, "")  { lv = $0; next }
+        END {
+          print "<!-- polaris:guide -->"
+          print "# " d "/ — " (p != "-" && p != "" ? p : n " files, purpose not written yet")
+          print "_Written when a card first touched this folder, from its facts alone — sharpen it with what a newcomer needs._"
+          print ""
+          if (ent != "-" && ent != "") print "**Entry files:** " tick(ent)
+          if (chg != "-" && chg != "") print "**Changes together with:** " tick(chg)
+          if (tst != "-" && tst != "") print "**Tests:** " tick(tst)
+          if (lv != "-" && lv != "")   print "**Leave alone:** " lv
+          print "<!-- /polaris:guide -->"
+        }' "$tmp/$k"
+    } >> "$wt/$g" 2>/dev/null || continue
+    git -C "$wt" add -- "$g" 2>/dev/null || continue
+    note "folder guide: $g — written from its facts and added to this card; sharpen it while you are here"
+  done <<EOF
+$gl
+EOF
+  rm -rf "$tmp"
+  git -C "$wt" diff --cached --quiet 2>/dev/null \
+    || git -C "$wt" commit -q -m "docs(guide): folder guide written at claim [$id]" >/dev/null 2>&1 || true
+  return 0
 }
 
 stray_feat_repair() { # a ref literally named `feat` is ownerless junk that shadows the feat/<ID>

@@ -53,7 +53,9 @@ waiting() { # waiting on|off — one backlog card of the run's plan, still to bu
   if [ "$1" = on ]; then printf -- '---\nid: T-50\nplan: w\nstatus: backlog\n---\n' > ops/board/backlog/T-50.md
   else rm -f ops/board/backlog/T-50.md; fi
 }
-conv() { printf "base: main\nlanding: integrator\n$1" > ops/CONVENTIONS.md; git commit -qam "conventions" >/dev/null; }
+# wave_baseline: off — the base re-run on a red (never-stall § 16.4) is golden wave-baseline's; here the
+# run counts stay what this golden pins: how often the wave's own commands ran
+conv() { printf "base: main\nlanding: integrator\n${1}wave_baseline: off\n" > ops/CONVENTIONS.md; git commit -qam "conventions" >/dev/null; }
 seal() { OUT="$(bash "$KIT" seal "$@" 2>&1)"; echo "seal rc=$?"; OUT="$(printf '%s\n' "$OUT" | mask)"; }
 show() { printf '%s\n' "$OUT" | grep -E 'wave check|sealed —|^     |^   (cards|fix):' | sed 's/ — integrate\/<date> merged.*//'; }
 stamp() { if [ -f .polaris/wave-check ]; then

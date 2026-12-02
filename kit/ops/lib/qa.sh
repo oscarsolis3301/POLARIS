@@ -571,6 +571,28 @@ _fin_parked() { # _fin_parked <gated lines> <armed epoch> — walk-away § 5.1: 
   _fin_runline "$e"
 }
 
+_fin_orphan() { # _fin_orphan <job dir> <pid> — never-stall § 16.6: rc 0 after closing an orphaned record.
+  # A job dir with no rc whose pid is gone (no kill in flight) and whose log has not moved for longer
+  # than its budget is a record nobody will ever finish — on 2026-11-30 one read "running" for 1,047
+  # min and blocked finish for a day. Close it as the watchdog would have: a line in the log, then
+  # rc 125 (written LAST — its existence means finished). A service (`serve`) has no budget and is
+  # never closed here; no log is no proof of age, so that record stays a pending line.
+  local d="${1%/}" p="${2:-}" b="" m
+  [ -f "$d/rc" ] && return 1
+  [ -f "$d/serve" ] && return 1
+  [ -f "$d/killing" ] && return 1
+  [ -f "$d/log" ] || return 1
+  case "$p" in ''|*[!0-9]*) ;; *) kill -0 "$p" 2>/dev/null && return 1;; esac
+  read -r b 2>/dev/null < "$d/budget" || true; b="${b%$'\r'}"
+  case "$b" in ''|*[!0-9]*) b=1800;; esac
+  m=$(( (b + 59) / 60 ))
+  [ -n "$(find "$d/log" -mmin +"$m" 2>/dev/null)" ] || return 1
+  printf 'orphaned: closed by finish\n' >> "$d/log" 2>/dev/null || return 1
+  printf '125\n' > "$d/rc" 2>/dev/null || return 1
+  note "closed orphaned background job ${d##*/} — its pid is gone and its log is older than its budget (rc 125)"
+  return 0
+}
+
 _fin_own_job() { # _fin_own_job <job dir> — never-stall § 15.4: is this job the one running THIS finish?
   # `bg run <name> -- polaris finish` leaves its own dir with no rc while finish walks the registry, so
   # finish used to refuse itself ("still running — collect it"). Yes when the job's name is
@@ -749,6 +771,7 @@ EOF
     [ -f "$bgd/rc" ] && continue
     _fin_own_job "$bgd" && continue   # never-stall § 15.4: the job running this finish is not pending
     bgp="$(cat "$bgd/pid" 2>/dev/null | tr -d ' \r\n')"
+    _fin_orphan "$bgd" "$bgp" && continue   # never-stall § 16.6: a dead record past its budget is closed, not a gate
     if [ -n "$bgp" ] && kill -0 "$bgp" 2>/dev/null; then
       fin_pending "background job $bgn still running — collect it: bash ops/polaris bg wait $bgn"
     else

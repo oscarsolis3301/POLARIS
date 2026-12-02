@@ -40,6 +40,10 @@
 #      T-090 files ready — it is never chained to the card it replaces; T-072, which waited on T-071, now
 #      waits on T-090; a draft that named T-071 waits on T-090 too. The retired lines first, then the ID
 #      lines; ONE commit. A map naming a card that is not on the board sits in 4 with the refusals.
+#  11. the usual sibling (never-stall.md § 16.2, T-396): src/pair.txt and src/mate.txt changed together in
+#      3 commits, src/lone.txt with them in 1 (the 30-odd-file first commit is a mass edit and counts for
+#      nothing). A card owning pair.txt hears ONE stderr line naming mate.txt, 3 times; a card owning both
+#      hears nothing. Advice only: files_owned gains nothing. Every earlier card heard nothing. (2>&1)
 # Then, over every call: the drafts byte-identical, SPRINT.md and main untouched, and every success
 # line held to the plain-voice bar with plain-voice.cmd's own alternation.
 FIX="$(mktemp -d)"
@@ -60,6 +64,10 @@ R="$FIX/repo"
   printf 'from src import alpha\n' > tests/test_alpha.py
   for k in $(seq 1 26); do echo omega > "tests/many_${k}_test.txt"; done
   git add -A; git commit -qm init
+  for k in 1 2 3; do
+    echo "$k" >> src/pair.txt; echo "$k" >> src/mate.txt; [ "$k" != 1 ] || echo 1 > src/lone.txt
+    git add -A; git commit -qm "pair $k"
+  done
   bash "$KIT" init-board
   printf 'lib/core.sh\ttests/core.*\t-\tthe core\n' >> ops/SURFACES.tsv
   printf '# fixture contract\n' > ops/contracts/fix.md
@@ -120,6 +128,8 @@ R="$FIX/repo"
   dr T-081 'the other half' 1 normal '  - src/y2.txt\n' '[T-080]' '' '' > "$D/y2.md"
   dr T-090 'replaces T-071' 1 normal '  - src/x1.txt\n' '[]' '' '' > "$D/z1.md"
   dr '' 'waited on the old card' 1 normal '  - src/z2.txt\n' '[T-071]' '' '' > "$D/z2.md"
+  dr '' 'owns the pair' 1 normal '  - src/pair.txt\n' '[]' '' '' > "$D/s1.md"
+  dr '' 'owns both halves' 1 normal '  - src/pair.txt\n  - src/mate.txt\n' '[]' '' '' > "$D/s2.md"
   printf 'T-071\tT-090\n' > "$FIX/recut.tsv"; printf 'T-404\tT-090\n' > "$FIX/recut-bad.tsv"
   mkdir -p "$FIX/orig"; cp "$D"/*.md "$FIX/orig/"
 ) >/dev/null 2>&1
@@ -214,6 +224,10 @@ run --retire "$FIX/recut.tsv" "$D/z1.md" "$D/z2.md"
 git log -1 --format=%s refs/heads/polaris/board
 for t in retired/T-071 backlog/T-072 ready/T-090 backlog/T-091; do fm3 "$t"; done
 grep "^retired_by:" ops/board/retired/T-071.md; tail -1 ops/board/retired/T-071.md
+echo "== 11. the usual sibling (never-stall.md § 16.2)"
+bash "$KIT" new "$D/s1.md" 2>&1 | tee -a "$FIX/said"
+bash "$KIT" new "$D/s2.md" 2>&1 | tee -a "$FIX/said"
+f="$(grep -l '^title: owns the pair$' ops/board/*/T-*.md)"; sed -n '/^files_owned:/,/^depends_on:/p' "$f"
 echo "== over every call"
 n=0; for f in "$FIX"/orig/*.md; do cmp -s "$f" "$D/${f##*/}" || n=$((n+1)); done; echo "drafts changed: $n"
 printf '# Sprint 1 — fixture\n' | cmp -s - ops/SPRINT.md && echo "SPRINT.md untouched" || echo "SPRINT.md CHANGED"
