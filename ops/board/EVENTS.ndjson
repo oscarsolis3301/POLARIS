@@ -2131,3 +2131,4 @@
 {"ts":1796675189,"ev":"new","id":"T-422","who":"oscar@Dino","note":"ready","pts":3}
 {"ts":1796675196,"ev":"new","id":"T-423","who":"oscar@Dino","note":"ready","pts":5}
 {"ts":1796675200,"ev":"new","id":"T-424","who":"oscar@Dino","note":"backlog","pts":3}
+{"ts":1796675844,"ev":"claim","id":"T-422","who":"oscar@Dino","note":"","pts":3}
