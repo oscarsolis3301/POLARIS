@@ -2139,3 +2139,4 @@
 {"ts":1796676050,"ev":"release","id":"T-423","who":"oscar@Dino","note":"→ ready: stale lock: my own claim was interrupted before the worktree existed"}
 {"ts":1796676124,"ev":"claim","id":"T-423","who":"oscar@Dino","note":"","pts":5}
 {"ts":1796676526,"ev":"note","id":"T-420","who":"oscar@Dino","note":""}
+{"ts":1796676579,"ev":"handoff","id":"T-421","who":"oscar@Dino","note":""}
