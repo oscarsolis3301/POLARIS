@@ -69,3 +69,6 @@ rc 2 · stdout bytes 0 · needs-you lines 1
 settings.json: not created
 == armed: a stale watchdog tick asks `bg reap`; a fresh one does not ==
 calls "bg reap @ tickdir": 1
+== flatline: an active card, no live job, no beat → the flatline file and one notify ==
+calls "notify-gate stall @ repo": 1
+flatline: no output for 10 min with 1 card(s) active · stalled: no beat for 20 min (keep-awake)

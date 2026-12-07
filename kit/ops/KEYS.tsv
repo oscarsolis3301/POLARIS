@@ -87,6 +87,7 @@ hops	6.12.0	on	the layout pass runs when it is due — at the end of a run, or r
 wave_check	6.19.0	60	the seal runs the tests mapped to what a wave changed every time, and the whole test: at most once an hour for the rest, and only while cards of the run are still to build (0 = every seal, off = only at finish)		repo
 bg_retries	6.20.0	1	a background job killed past its budget is run once more before it ends timed out (bg wait exit 4); 0 never retries		machine
 stall_minutes	6.20.0	20	an armed away run with no sign of work for 20 minutes is marked stalled, and the notify: hook fires once		machine
+flatline_minutes	7.4.0	10	with cards active, no background job running and no session output for 10 minutes, keep-awake writes .polaris/run/flatline and the notify: hook fires once (again only after output resumes); 0 turns it off		machine
 away_gate	6.20.0	on	an armed away run that stops with work left is sent back to its next step (three tries, then it is marked stalled); off lets it stop		machine
 pulse_minutes	6.20.0	10	a run with lanes out arms a progress pulse every 10 minutes; the conductor relays pulse --brief		machine
 reentry	6.20.0	session	only this same session re-enters an away run; desktop lets a POLARIS re-entry: prompt carry the approved plan into a new desktop session		machine

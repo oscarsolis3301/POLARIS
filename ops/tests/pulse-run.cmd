@@ -109,3 +109,12 @@ echo '== preflight: the plan text from $HOME/.claude/plans naming the slug (it n
 mkdir -p "$HOME/.claude/plans"; printf '# plan fix\nopen the PR with gh pr create\n' > "$HOME/.claude/plans/some-plan.md"
 bash "$KIT" preflight fix 2>&1 | grep -c 'gh '
 rm -rf "$HOME/.claude/plans"
+echo '== pulse --brief (arc-speed § 7): a flatline whose beat is no longer the newest prints nothing; a standing one prints its line =='
+mkdir -p "$RUN" "$FIX/tx" "$POLARIS_AWAKE_HOME/sessions"; TP="$FIX/tx/s.jsonl"; : > "$TP"; touch -d @1900000000 "$TP"
+printf 'busy 1\n%s\n-\n%s\n' "$TP" "$(git worktree list --porcelain | sed -n '1s/^worktree //p')" > "$POLARIS_AWAKE_HOME/sessions/s1"
+mk active T-F1 normal src/a.txt
+printf '1900000000\t1800000000\tno output for 10 min with 1 card(s) active\n' > "$RUN/flatline"
+printf 'flatline lines: %s\n' "$(POLARIS_PULSE_NOW=1900000660 bash "$KIT" pulse --brief 2>&1 | grep -c '^flatline')"
+printf '1900000660\t1900000000\tno output for 10 min with 1 card(s) active\n' > "$RUN/flatline"
+POLARIS_PULSE_NOW=1900000660 bash "$KIT" pulse --brief 2>&1 | grep '^flatline'
+rm -f "$RUN/flatline" ops/board/active/T-F1.md "$POLARIS_AWAKE_HOME/sessions/s1"
