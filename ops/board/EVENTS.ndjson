@@ -2125,3 +2125,9 @@
 {"ts":1796249425,"ev":"step-run","id":"v731","who":"oscar@Dino","note":"3 done"}
 {"ts":1796249431,"ev":"step-run","id":"v731","who":"oscar@Dino","note":"4 done"}
 {"ts":1796250255,"ev":"step-run","id":"v731","who":"oscar@Dino","note":"1 done"}
+{"ts":1796675174,"ev":"new","id":"T-418","who":"oscar@Dino","note":"ready","pts":10}
+{"ts":1796675180,"ev":"new","id":"T-420","who":"oscar@Dino","note":"ready","pts":3}
+{"ts":1796675185,"ev":"new","id":"T-421","who":"oscar@Dino","note":"ready","pts":2}
+{"ts":1796675189,"ev":"new","id":"T-422","who":"oscar@Dino","note":"ready","pts":3}
+{"ts":1796675196,"ev":"new","id":"T-423","who":"oscar@Dino","note":"ready","pts":5}
+{"ts":1796675200,"ev":"new","id":"T-424","who":"oscar@Dino","note":"backlog","pts":3}
