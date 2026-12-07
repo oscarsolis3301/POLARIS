@@ -300,3 +300,5 @@ files — arm_machine and the hooks write it, never a hand) · `polaris-v5.zip`
 - "kit/ops/lib/join.sh — join (a project runs on the machine kit: launcher + state) and migrate (vendored → machine in one commit) (shared-kit.md §§ 6-8)"  (T-349, 2026-11-24)
 
 - "kit/ops/lib/progress.sh — the no-progress watchdog's signals, judge and deep checks (and, from T-356, beat and watch) — never-stall.md § 2"  (T-355, 2026-11-30)
+
+- kit/ops/session_speed.py — `speed --session`'s read-only session report (tokens, lines, working/idle clock, helpers alive, model mix, stalls, helpers off-route); admin.sh cmd_speed wraps it with a route-built --expect file. Python stdlib.  (T-418, 2026-12-07)
