@@ -1,0 +1,29 @@
+== beat 9 min old (flatline_minutes 10): nothing ==
+flatline: absent
+notify-gate stall calls: 0
+== one active card, no live job, beat 11 min old: the file, and ONE notify over two passes ==
+flatline: no output for 10 min with 1 card(s) active
+notify-gate stall calls: 1
+recorded beat is the newest beat: yes
+== pulse --brief prints the flatline while it stands ==
+flatline: no output for 11m with 1 card(s) active — the owner was told
+== a newer beat (a subagent transcript): pulse --brief drops the line; quiet 11 more minutes → fires again ==
+no flatline line
+notify-gate stall calls: 1
+notify-gate stall calls: 2
+recorded beat is the newer beat: yes
+== a live rc-less job: nothing ==
+flatline: absent
+== the job finished (rc written): it fires ==
+flatline: no output for 10 min with 1 card(s) active
+notify-gate stall calls: 3
+== no active card: nothing ==
+flatline: absent
+== flatline_minutes: 0 — off: nothing ==
+flatline: absent
+== flatline_minutes: 20 from this computer's preferences, beat 15 min old: nothing; 25 min: it fires ==
+flatline: absent
+flatline: no output for 20 min with 1 card(s) active
+notify-gate stall calls: 4
+== the stalled marker stays an armed-run thing: never written here ==
+stalled: absent

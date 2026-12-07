@@ -487,6 +487,47 @@ _speed_plan() { # _speed_plan <slug> [<draft.md>…] — hour.md § 5: the price
     }' "$@"
 }
 
+_speed_session() { # speed --session [<title words | path>] — read-only (arc-speed.md § 2): runs the kit's
+  # session_speed.py with an --expect file of each card claimed in the last 7 days and the model
+  # `route` names for it (a card route cannot resolve is skipped). Its stdout and rc pass through.
+  local PY="" tmp ids id m rc=0 since
+  python3 -c pass >/dev/null 2>&1 && PY=python3 || { python -c pass >/dev/null 2>&1 && PY=python; } || true
+  [ -n "$PY" ] || { printf 'speed --session needs python3 (or python) on PATH\n' >&2; return 1; }
+  tmp="$(mktemp)"
+  since=$(( $(date +%s) - 7 * 86400 ))
+  ids=""
+  [ -f "$EVENTS" ] && ids="$(awk -v since="$since" '
+    { ts = ""; ev = ""; id = ""
+      if (match($0, /"ts":[0-9]+/)) ts = substr($0, RSTART + 5, RLENGTH - 5) + 0
+      if (match($0, /"ev":"[^"]*"/)) ev = substr($0, RSTART + 6, RLENGTH - 7)
+      if (match($0, /"id":"[^"]*"/)) id = substr($0, RSTART + 6, RLENGTH - 7)
+      if (ev == "claim" && id != "" && ts >= since && !seen[id]++) print id }' "$EVENTS" 2>/dev/null || true)"
+  for id in $ids; do
+    m="$( (cmd_route "$id") 2>/dev/null | sed -n 's/^ *model: *//p' | sed -n 1p || true)"
+    [ -n "$m" ] && printf '%s\t%s\n' "$id" "$m" >> "$tmp"
+  done
+  "$PY" "$(kit_file session_speed.py)" --expect "$tmp" "$@" || rc=$?
+  rm -f "$tmp"
+  return "$rc"
+}
+
+_speed_plan_waits() { # arc-speed.md § 6: one line per plan slug whose live (ready/active/review) cards
+  # plan_covers holds back for "risk: high" or "needs:" — the one command that clears them. Read-only.
+  local tf r slug out=""
+  for tf in "$BOARD/ready/"*.md "$BOARD/active/"*.md "$BOARD/review/"*.md; do
+    [ -f "$tf" ] || continue
+    r="$(plan_covers "$tf" 2>/dev/null || true)"
+    case "$r" in "risk: high"*|"needs:"*) ;; *) continue;; esac
+    slug="$(fm_get plan "$tf" 2>/dev/null || true)"
+    [ -n "$slug" ] || continue
+    out="$out$slug
+"
+  done
+  [ -n "$out" ] || return 0
+  printf '%s' "$out" | awk 'NF { if (!($0 in n)) o[++k] = $0; n[$0]++ }
+    END { for (i = 1; i <= k; i++) printf "   → %d card(s) wait for a plan yes: bash ops/polaris approve --plan %s\n", n[o[i]], o[i] }'
+}
+
 cmd_speed() { # speed — read-only (one-yes.md § 6 + fix wave 2): how the last 30 changes would be tested, from the
   # repo's own history. ONE git call lists every commit's paths; none/look are decided in-process with the
   # SAME test_skip/test_look lists as depth_for (_depth_globs, core.sh); only commits that fall through ask
@@ -494,6 +535,7 @@ cmd_speed() { # speed — read-only (one-yes.md § 6 + fix wave 2): how the last
   # as skipping the test run, as none/look do (walk-away § 6). Writes nothing, runs no suite, never edits
   # config. rc 0 always. `speed --plan <slug> [<draft.md>…]` prices a plan instead (hour.md § 5).
   [ "${1:-}" = --plan ] && { shift; _speed_plan "$@"; return; }
+  [ "${1:-}" = --session ] && { shift; _speed_session "$@"; return; }
   local budget="${POLARIS_SPEED_BUDGET:-20}" start="$SECONDS" stopped=0 nm=0 hdr
   local raw p cur="" sha n=0 a=0 b=0 c=0 d s="" t="" line v skip_raw look_raw k i ns=0 allskip allskl nf
   local -a SH PA
@@ -564,8 +606,14 @@ EOF3
   _speed_ev report
   [ "$(cfg drain "")" = queue ] && printf '   → one change lands at a time, in a queue: set drain: plan in ops/CONVENTIONS.md
 '
-  [ "$(cfg autonomy trusted)" = standard ] && printf '   → every merge stops for your yes: set autonomy: trusted in ops/CONVENTIONS.md
+  # arc-speed.md § 6: the exact one-line fix, then one line per plan whose risk-high / needs cards wait
+  # on `approve --plan` (plan_covers is only asked, never changed).
+  if [ "$(cfg autonomy trusted)" = standard ]; then
+    printf '   → every merge waits for your yes, because autonomy: standard. The fix is one line: add  autonomy: trusted  to ops/CONVENTIONS.md (risk: high and RULES.tsv stay on)
 '
+  else
+    _speed_plan_waits
+  fi
   [ "$(cfg plan_gate "")" = confirm ] && printf '   → every plan waits for a confirm: set plan_gate: auto in ops/CONVENTIONS.md
 '
   v="$(cfg integration "")"

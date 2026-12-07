@@ -42,6 +42,12 @@ bash ops/polaris speed
 bash ops/polaris speed --plan hour
 bash ops/polaris speed --plan hour a.md
 bash ops/polaris speed --plan hour ops/board/backlog/a.md b.md
+# `speed --session` reads transcripts, EVENTS and the board; `fleet --cap` prints the lane cap (arc-speed.md § 2, § 3).
+bash ops/polaris speed --session
+bash ops/polaris speed --session some words
+bash ops/polaris speed --session "user creation wizard"
+bash ops/polaris speed --session C:/Users/x/.claude/projects/r/s.jsonl
+bash ops/polaris fleet --cap
 bash ops/polaris depth --commit HEAD~1
 bash ops/polaris slim
 # `tune` reports what slows the project; its one write is its own verdict cache (tune.md § 1-2).
@@ -116,6 +122,13 @@ bash ops/polaris speed --plan --apply
 bash ops/polaris speed --plan hour --apply
 bash ops/polaris speed --plan "$(evil)"
 bash ops/polaris speed --plan hour a.md > out.txt
+bash ops/polaris speed --session $(x)
+bash ops/polaris speed --session "$(x)"
+bash ops/polaris speed --session `x`
+bash ops/polaris speed --session a > out.txt
+bash ops/polaris fleet --cap x
+bash ops/polaris fleet
+bash ops/polaris fleet --launch
 bash ops/polaris slim --apply
 bash ops/polaris slim --restore
 # `next --do` promotes backlog→ready under the board lock. The read/write split is the same one

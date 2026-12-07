@@ -1,0 +1,15 @@
+by-path:
+SESSION: Wizard run | file sess.jsonl | claude 2.0.0 | folders repo
+I. MODELS  1 of 2 helpers ran on a model route did not name: T-2 opus (route: sonnet)
+  rc=0
+by-title:
+I. MODELS  1 of 2 helpers ran on a model route did not name: T-2 opus (route: sonnet)
+newest:
+SESSION: Wizard run | file sess.jsonl | claude 2.0.0 | folders repo
+no-match:
+session-speed: no session matched no such words
+  rc=1
+read-only: repo and transcripts byte-identical after
+no-python:
+speed --session needs python3 (or python) on PATH
+  rc=1

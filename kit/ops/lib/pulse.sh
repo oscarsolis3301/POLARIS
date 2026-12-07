@@ -36,7 +36,7 @@ cmd_pulse() { # pulse [--reenter|--brief] — reap first (only budgets kill); li
   a="$(_run_armed)" || a=""
   now="${POLARIS_PULSE_NOW:-}"; case "$now" in ''|*[!0-9]*) now="";; esac   # the test seam: a faked clock
   [ -z "$act$a$br" ] || { [ -n "$now" ] || now="$(date +%s)"; sc="$(_pulse_scan)"; }
-  if [ -n "$br" ]; then out="$(_pulse_say)"; printf '%s\n' "${out%%$'\n'*}"; _pulse_brief; return 0; fi
+  if [ -n "$br" ]; then out="$(_pulse_say)"; printf '%s\n' "${out%%$'\n'*}"; _pulse_flat; _pulse_brief; return 0; fi
   _pulse_say
   [ -z "$rp" ] || printf '%s\n' "$rp" | sed 's/^/   /'
   return 0
@@ -194,6 +194,28 @@ EOF
   printf '%s · landed %s of %s · %s · %s\n' "$o" "$n" "$m" "$pl" "$ra"
   if [ "$i" -le 10 ]; then printf '%s' "$b"
   else printf '%s' "$b" | head -n 9; printf '+%s more\n' "$(( i - 9 ))"; fi
+}
+
+_pulse_flat() { # _pulse_flat — arc-speed § 7: keep-awake's .polaris/run/flatline, while it stands — its beat
+  # (field 2) still equals the repo's newest session beat in the keep-awake registry — prints one line.
+  local f="$PRIMARY/.polaris/run/flatline" fb="" x k=0 sf l1 tp pid rp b m j beat=0 aw
+  [ -f "$f" ] || return 0
+  IFS=$'\t' read -r x fb x < "$f" 2>/dev/null || true
+  fb="${fb%$'\r'}"; case "$fb" in ''|*[!0-9]*) return 0;; esac
+  aw="${POLARIS_AWAKE_HOME:-$POLARIS_HOME/awake}"
+  for sf in "$aw"/sessions/*; do
+    [ -f "$sf" ] || continue
+    l1=""; tp=""; pid=""; rp=""; { read -r l1; read -r tp; read -r pid; read -r rp; } < "$sf" 2>/dev/null || true
+    rp="${rp%$'\r'}"; tp="${tp%$'\r'}"; [ "$rp" = "$PRIMARY" ] || continue
+    for j in "$tp" "${tp%/*}/${sf##*/}/subagents"/*.jsonl; do
+      [ -f "$j" ] || continue
+      m="$(stat -c %Y "$j" 2>/dev/null || stat -f %m "$j" 2>/dev/null)" || m=0
+      case "$m" in ''|*[!0-9]*) m=0;; esac; [ "$m" -gt "$beat" ] && beat="$m"
+    done
+  done
+  [ "$beat" = "$fb" ] || return 0
+  for b in "$BOARD"/active/*.md; do [ -f "$b" ] && k=$(( k + 1 )); done
+  printf 'flatline: no output for %s with %s card(s) active — the owner was told\n' "$(bg_age $(( ${now:-$(date +%s)} - fb )))" "$k"
 }
 
 _pulse_quiet() { # _pulse_quiet — armed and nothing to do: one note when the board has been quiet past

@@ -1,0 +1,29 @@
+--- 1. unset → the default 5
+lanes: 5 (autolaunch_max: 5)
+  rc=0
+  opens: 5
+  opened 5 of 9 (cap autolaunch_max=5) — the rest stay claimable; say start in another session
+--- 2. autolaunch_max: 3
+lanes: 3 (autolaunch_max: 3)
+  rc=0
+  opens: 3
+  opened 3 of 9 (cap autolaunch_max=3) — the rest stay claimable; say start in another session
+--- 3. junk reads as 5
+lanes: 5 (autolaunch_max: 5)
+  rc=0
+--- 4. max on 16 CPUs → 15
+lanes: 15 (autolaunch_max: max — 16 CPUs)
+  rc=0
+  opens: 15
+  opened 15 of 20 (cap autolaunch_max=15) — the rest stay claimable; say start in another session
+  opens: 9
+--- 5. max on 2 CPUs → at least 2
+lanes: 2 (autolaunch_max: max — 2 CPUs)
+  rc=0
+lanes: 2 (autolaunch_max: max — 1 CPUs)
+  rc=0
+--- 6. max on a real machine is a number ≥ 2
+  shape ok
+--- 7. tune never compares max to a number
+  autolaunch_max: 5 → lanes lines: 2
+  autolaunch_max: max → lanes lines: 0

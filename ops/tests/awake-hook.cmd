@@ -170,3 +170,12 @@ bash "$H" --test tick >/dev/null
 printf '%s\n' "$(( $(date +%s) - 500 ))" > "$K/wtick"
 bash "$H" --test tick >/dev/null
 seen 'bg reap @ tickdir'
+# --- arc-speed § 7 (T-423): the flatline alarm rides the same pass, armed or not. An active card, no
+#     rc-less job and no session beat for this repo → .polaris/run/flatline and ONE notify-gate stall,
+#     beside the stalled marker, which stands as before.
+echo '== flatline: an active card, no live job, no beat → the flatline file and one notify =='
+printf '0\n' > "$K/rc"; mkdir -p "$R/ops/board/active"; printf 'x\n' > "$R/ops/board/active/T-1.md"
+bash "$H" --test tick >/dev/null
+bash "$H" --test tick >/dev/null
+seen 'notify-gate stall @ repo'
+printf 'flatline: %s · stalled: %s\n' "$(cut -f3 "$RUN/flatline")" "$(cut -f2 "$RUN/stalled")"

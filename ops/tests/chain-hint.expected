@@ -1,0 +1,15 @@
+base: solo drift-rc=0 strict-rc=0
+solo
+line1-unchanged
+   hint: T-1's steps name separate files (a/x.sh · b/y.py) — cut it into one card per part to build side by side
+1
+drift-rc=0
+   advisory: T-1 is a chain card whose steps name separate files — split it to build side by side
+strict-rc=0
+solo
+0
+0
+solo
+0
+0
+0

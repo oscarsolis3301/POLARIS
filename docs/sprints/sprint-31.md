@@ -1067,7 +1067,7 @@ refuses. Re-pin finish-parked / pulse-run / builder-cmds only where a line truly
 - cli-help pins the installed ops/polaris help, so its approve --denied lines change only at the dogfood refresh
 
 ## T-417 — Version 7.3.1 and its changelog - a release that finishes itself
-points 1 · risk normal · landed 96691d56 (2026-12-02) · claimed 2026-12-02
+points 1 · risk normal · landed 96691d56 (2026-12-02) · claimed 2026-12-02 → done 2026-12-02
 files touched: CHANGELOG.md, kit/ops/VERSION
 
 ### Why
@@ -1076,3 +1076,115 @@ never-stall § 18. kit/ops/VERSION → 7.3.1; CHANGELOG.md `## 7.3.1 — <today>
 read garbage after the dogfood step replaced it, the CI-wait step missed a green CI run, a retry ran the tag
 past a failed step, and one refused action parked finish with no way to answer it; "Your steps: none."; one
 plain-words bullet each for T-414, T-415, T-416, read from their commits and Notes).
+
+## T-418 — speed --session - a session speed report ships with the kit, names helpers off their routed model, and speed says the one-line fix when merges wait
+points 10 · risk normal · landed 6c22a0a9 (2026-12-07) · claimed 2026-12-07
+files touched: kit/ops/hooks/readonly-allow.sh, kit/ops/install.sh, kit/ops/lib/admin.sh, kit/ops/session_speed.py, ops/tests/readonly-allow.cmd, ops/tests/readonly-allow.expected, ops/tests/session-speed.cmd, ops/tests/session-speed.expected, ops/tests/speed-report.cmd, ops/tests/speed-report.expected, ops/tests/speed-session.cmd, ops/tests/speed-session.expected
+
+### Why
+Nothing in the kit measures how fast a run actually goes — tokens per hour, how much of the clock
+agents were working, how many helpers were alive at once, which model did the work. The owner
+measured an ARC run by hand with a script he already validated; this card ships that script with
+the kit so every install can run it. Copy the appendix script from the approved plan file named in
+`ops/contracts/arc-speed.md` § 1 VERBATIM (do not rewrite sections A–H), then add ONE section, I.
+MODELS, which compares each helper's model with the model `route` named for its card (passed in a
+TSV via `--expect`), so "everything ran on the strongest model" is caught by a command. Add the file
+to `KIT_CODE` in install.sh so it is installed beside dashboard.py.
+
+Step 2 (same card, one builder, after step 1 commits): Two `speed` changes in the same function, so one card. (1) `speed --session [title|path]` runs the
+session script T-418 shipped, after writing a temporary TSV of each recently claimed card's routed
+model (from `route <ID>`), so the report can say which helpers ran on the wrong model
+(arc-speed.md § 2). (2) Today `speed` says "every merge stops for your yes" when autonomy is
+standard; the ARC owner still had to work out what to do. Replace it with the exact one-line fix in
+plain words, and add one line per plan whose risk-high or needs cards wait on `approve --plan`
+(§ 6). No gate changes — `plan_covers` stays as it is. readonly-allow.sh learns that
+`speed --session …` and `fleet --cap` are read-only so they never prompt.
+
+### Acceptance
+- [ ] Sections A–H are byte-identical in logic and wording to the appendix script
+- [ ] `--expect` absent → `I. MODELS  route check skipped — no --expect file`
+- [ ] With a fixture where one helper (prompt names T-2) ran opus and the TSV says sonnet → the offender line names `T-2 opus (route: sonnet)`; a matching helper is not listed
+- [ ] A path that matches nothing → rc 1 and `session-speed: no session matched <arg>`
+- [ ] The golden is hermetic: the .cmd writes small synthetic .jsonl fixtures into a mktemp -d tree (heredocs), timestamps fixed, so the output is byte-stable; the script writes nothing
+- [ ] `speed --session <fixture path>` prints the script's report including section I, built from a fixture EVENTS log + board
+- [ ] No python → one line, rc 1
+- [ ] `autonomy: standard` → the § 6 line verbatim; `trusted` → no autonomy line
+- [ ] A ready risk: high card with no plan approval → `→ 1 card(s) wait for a plan yes: bash ops/polaris approve --plan <slug>`
+- [ ] readonly-allow approves `speed --session`, `speed --session some words`, `fleet --cap`; still prompts for `fleet --cap x` and `speed --session $(x)`
+- [ ] speed stays read-only (speed-report's byte-identical check still passes)
+
+## T-420 — autolaunch_max can say max - a run may use as many lanes as the machine can take, and fleet --cap prints the number
+points 3 · risk normal · landed 010bf1bb (2026-12-07) · claimed 2026-12-07
+files touched: kit/ops/lib/observe.sh, ops/tests/lane-cap.cmd, ops/tests/lane-cap.expected
+
+### Why
+The ARC run had 2.07 helpers alive on average on a machine that could carry many more; lanes are
+capped at `autolaunch_max` (default 5). Give the owner an opt-in value, `autolaunch_max: max`, that
+caps lanes at what the machine can take (logical CPUs minus 1, at least 2), add `lane_cap` as the
+one place that number is computed, and `fleet --cap` to print it so the conductor reads one line
+(arc-speed.md § 3). Defaults do not change for anyone else. tune.sh must not treat `max` as a
+number when it compares lanes.
+
+### Acceptance
+- [ ] unset → `lanes: 5 (autolaunch_max: 5)`; `autolaunch_max: 3` → `lanes: 3 (autolaunch_max: 3)`
+- [ ] `autolaunch_max: max` with POLARIS_LANE_CAP_CPUS=16 → `lanes: 15 (autolaunch_max: max — 16 CPUs)`; with 2 → `lanes: 2 …`
+- [ ] `fleet <N> --launch --dry-run` under max opens up to the cap, not 5
+- [ ] `tune` with `autolaunch_max: max` prints no lanes fix line
+- [ ] golden hermetic (throwaway repo under mktemp -d)
+
+## T-421 — Wording - the conductor refills a free lane at once up to the lane cap, and the planner cuts separable parts into their own cards
+points 2 · risk normal · landed 001bc8a7 (2026-12-07) · claimed 2026-12-07
+files touched: kit/ops/roles/CONDUCTOR.md, kit/ops/roles/PLANNER.md
+
+### Why
+On ARC 36 % of the clock ran with 0 or 1 helper although four lanes land the most cards per hour.
+Two wording fixes (arc-speed.md § 4). CONDUCTOR.md step 4 and § Cost discipline: the cap is what
+`fleet --cap` prints; when a builder returns, the same message spawns the next ready card into its
+lane (no waiting for a wave boundary); each progress line reports `helpers alive <k> of <cap>`.
+PLANNER.md step 3 and the step 13 over-budget re-cut: a feature with separable parts is cut as one
+small shell/contract card plus one card per part; a chain card is only for steps editing the same
+files, and the re-cut never folds separable parts back together.
+
+### Acceptance
+- [ ] CONDUCTOR.md names `fleet --cap` as the cap and keeps `autolaunch_max` as the setting behind it
+- [ ] CONDUCTOR.md says to refill a free lane in the same message that handles a builder's return
+- [ ] PLANNER.md step 3 and step 13 carry the separable-parts rule
+- [ ] Role files stay within any size budget the goldens pin
+
+## T-423 — The owner is told once when a run's output flatlines for ten minutes with cards still active and nothing running
+points 5 · risk normal · landed 81c22754 (2026-12-07) · claimed 2026-12-07
+files touched: kit/ops/KEYS.tsv, kit/ops/hooks/awake-hook.sh, kit/ops/lib/core.sh, kit/ops/lib/pulse.sh, ops/tests/awake-hook.cmd, ops/tests/awake-hook.expected, ops/tests/cfg-layers.expected, ops/tests/flatline.cmd, ops/tests/flatline.expected, ops/tests/pulse-run.cmd, ops/tests/pulse-run.expected
+
+### Why
+Today a stall is marked only after 20 quiet minutes of an ARMED run. The owner wants a cheaper,
+earlier alarm: when cards are active, no detached job is running and no session has written
+anything for `flatline_minutes` (default 10), keep-awake writes `.polaris/run/flatline` and fires
+`notify-gate stall` once; it re-arms only after output resumes (arc-speed.md § 7). Zero tokens —
+it rides the existing keep-awake pass and the transcript-mtime beat (`AH_RB`). `pulse --brief`
+shows the flatline while it stands. New key `flatline_minutes` goes in KEYS.tsv and the machine
+key list in core.sh's `cfg`.
+
+### Acceptance
+- [ ] Active card + no live job + beat 11 min old (flatline_minutes 10) → flatline file written, notify-gate stall called exactly once over two passes
+- [ ] A newer beat then another 11 quiet minutes → fires a second time
+- [ ] A live rc-less job, or no active card, or flatline_minutes: 0 → nothing
+- [ ] The existing `stalled` behaviour is unchanged (awake-hook golden)
+- [ ] `pulse --brief` prints the § 7 line while the flatline stands
+- [ ] KEYS.tsv documents flatline_minutes; keys-drift stays green
+
+## T-425 — triage and drift point out a chain card whose steps edit separate files, so it can be split into side-by-side cards
+points 3 · risk normal · landed 58a0df80 (2026-12-07) · claimed 2026-12-07
+files touched: kit/ops/lib/drift.sh, kit/ops/lib/route.sh, ops/tests/chain-hint.cmd, ops/tests/chain-hint.expected
+
+### Why
+A multi-step feature folded into one chain card builds on one helper, one step at a time — the
+shape that kept ARC at about two helpers alive. When a chain card's steps name separate files they
+could build side by side as separate cards. Add `chain_split_files` in route.sh (arc-speed.md § 5),
+print a `hint:` line under triage's line 1 (line 1 never changes — every lane reader depends on it),
+and one drift ADVISORY line (never a finding: a new red class would red qa/finish).
+
+### Acceptance
+- [ ] A chain card whose two steps name `a/x.sh` and `b/y.py` → triage's hint line and drift's advisory, verbatim per § 5
+- [ ] A chain card whose steps share a file, or name no files → no hint, no advisory
+- [ ] triage line 1 is unchanged in every existing triage golden
+- [ ] drift exit code unchanged by the advisory (also under --strict)

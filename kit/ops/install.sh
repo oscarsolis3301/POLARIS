@@ -82,7 +82,7 @@ if grep -q '^update_hops_hint()' "$TARGET/ops/lib/admin.sh" 2>/dev/null \
    && grep -q 'tune-due' "$TARGET/ops/lib/admin.sh" 2>/dev/null; then PRE_HINT_FN=1; fi
 
 # --- ops/ ---------------------------------------------------------------------
-KIT_CODE="polaris dashboard.py index.py bench.sh PROTOCOL.md MANUAL.md PROMPTS.md VISUAL.md install.sh VERSION KEYS.tsv"  # + roles/ templates/ hooks/ ci/
+KIT_CODE="polaris dashboard.py session_speed.py index.py bench.sh PROTOCOL.md MANUAL.md PROMPTS.md VISUAL.md install.sh VERSION KEYS.tsv"  # + roles/ templates/ hooks/ ci/
                                                                    # (pack.py stays in the kit — never shipped)
 # KEYS.tsv is kit DATA, not board state: the registry of every CONVENTIONS.md key, which `doctor`
 # reads to report what an installed repo is missing and `adopt` reads to offer it. It belongs on
