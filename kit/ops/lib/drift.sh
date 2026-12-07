@@ -422,6 +422,16 @@ EOF
   done <<EOF
 $(_where_items "$PRIMARY" stale 2>/dev/null || true)
 EOF
+  # 11) chain-card split hint (arc-speed.md § 5): ADVISORY, as 9)/10) — a live chain card (backlog ·
+  # ready · active) whose steps name separate files could build side by side as separate cards. The
+  # predicate is route.sh's chain_split_files alone; a card without `steps:` costs one grep.
+  for g in "$BOARD"/backlog/*.md "$BOARD"/ready/*.md "$BOARD"/active/*.md; do
+    [ -f "$g" ] || continue
+    id="${g##*/}"; id="${id%.md}"; [ "$id" = IDEAS ] && continue
+    grep -q '^steps:' "$g" 2>/dev/null || continue
+    chain_split_files "$g" >/dev/null || continue
+    note "advisory: $id is a chain card whose steps name separate files — split it to build side by side"
+  done
   if [ "$n" -eq 0 ]; then say "drift: board clean (overlap · ready gate · cruft · stale refs · doc overflow · telemetry · deps)"
   else printf '%d finding(s).\n' "$n"; [ "$strict" = "--strict" ] && exit 1; fi
   return 0
