@@ -2146,3 +2146,5 @@
 {"ts":1796679148,"ev":"note","id":"T-418","who":"oscar@Dino","note":""}
 {"ts":1796679418,"ev":"handoff","id":"T-423","who":"oscar@Dino","note":""}
 {"ts":1796680289,"ev":"blocked","id":"T-422","who":"oscar@Dino","note":"→ blocked: proof-T-422 hung: ⛔ proof-T-422 ran past its 1h cap while busy (no CI run id; local doctor --selftest on a loaded machine). Code committed on feat/T-422, verify goldens green, proof goldens 156 green — only the self-test half timed out"}
+{"ts":1796680509,"ev":"retire","id":"T-422","who":"oscar@Dino","note":"→ T-425"}
+{"ts":1796680515,"ev":"new","id":"T-425","who":"oscar@Dino","note":"ready","pts":3}
