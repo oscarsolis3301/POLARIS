@@ -2155,3 +2155,4 @@
 {"ts":1796681383,"ev":"promote","id":"T-424","who":"oscar@Dino","note":"deps done: T-418, T-420, T-425, T-423","pts":3}
 {"ts":1796681456,"ev":"claim","id":"T-424","who":"oscar@Dino","note":"","pts":3}
 {"ts":1796681525,"ev":"done","id":"T-420","who":"oscar@Dino","note":"","pts":3}
+{"ts":1796681568,"ev":"done","id":"T-421","who":"oscar@Dino","note":"","pts":2}
