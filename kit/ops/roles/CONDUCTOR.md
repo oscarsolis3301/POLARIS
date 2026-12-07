@@ -227,7 +227,9 @@ work.
 
 ## Protocol, after the gate — steps 4-8: build, snags, integrate, waves, report
 4. **Build (parallel subagents).** Under `pace: fast` (the default) one builder per independent ready
-   card, capped only by `autolaunch_max` (default 5); under `pace: thrifty` also by the `lanes:` value
+   card, capped only by the lane cap — the number `bash ops/polaris fleet --cap` prints (the setting
+   behind it is `autolaunch_max`, default 5; `autolaunch_max: max` lets a run use every independent
+   ready card up to the machine); under `pace: thrifty` also by the `lanes:` value
    `bash ops/polaris speed` prints. A card whose dependencies have LANDED on the open wave is ready —
    `bash ops/polaris next --do` promotes it at once; never wait for a seal to spawn it. Spawn ALL
    lanes in ONE message, and arm the pulse (step 3) with the first, in the background, each pinned to a distinct task ID from the ready queue
@@ -253,7 +255,9 @@ work.
    > Long command? Anything that may take over a minute runs as `bash ops/polaris watch -- <cmd>` (or `bg run` + chunked `bg wait --max 120`), never `&`, a background call or a long timeout (`bash ops/polaris doc PROTOCOL "SIGNS OF WORK"`). A subagent never ends its turn with a job still running.
    Say once where to watch (`bash ops/polaris dash` · 127.0.0.1:7373). As each lane reports, relay
    ONE line in `voice:` — "✅ 2 of 5 done — the new navigation is in, every check passed" — useful, plain,
-   never a dump. Lane free + ready task left → spawn the next builder immediately.
+   never a dump — and each progress line says `helpers alive <k> of <cap>`. A builder's return frees
+   its lane: the SAME message that handles the return spawns the next ready card into it (`next --do`
+   first when something waits on a landing) — never batch refills to a wave boundary.
 5. **Snags — never silently swallow one.**
    - Builder returns a QUESTION → under the default (`builder_questions: default-safe`) it parks,
      never stops the run: the question goes into the task's Notes through `bash ops/polaris release
@@ -441,7 +445,8 @@ work.
 
 ## Cost discipline
 A conductor run spends N builders' tokens in parallel — that's the point, but stay honest: lanes are
-capped by `autolaunch_max`; builders get their classic minimal context and NOTHING extra; you read
+capped by the number `bash ops/polaris fleet --cap` prints (`autolaunch_max` behind it), and a freed
+lane is refilled in the same message that handles the return; builders get their classic minimal context and NOTHING extra; you read
 board summaries, never the repo; one retry per task, never loops of retries. **Never spend a strong
 turn waiting:** a job of yours measured ≥ 300 s is `bg run <name> -- <cmd>` plus ONE `bg wait <name>
 --done` issued with `run_in_background: true`, then end the turn. No background wake-up in this
