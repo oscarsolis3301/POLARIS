@@ -12,6 +12,7 @@ observe.sh cmd_why
 observe.sh cmd_dash
 observe.sh find_claude
 observe.sh find_claude_windows
+observe.sh lane_cap
 observe.sh cmd_fleet
 drift.sh pat_overlap
 drift.sh rules_gate
@@ -32,6 +33,7 @@ check.sh harness_baseline
 check.sh cmd_harness
 check.sh cmd_scaffold
 check.sh cmd_check
+route.sh chain_split_files
 route.sh cmd_triage
 route.sh cmd_route
 route.sh depth_line_say

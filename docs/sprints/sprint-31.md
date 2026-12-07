@@ -1078,7 +1078,7 @@ past a failed step, and one refused action parked finish with no way to answer i
 plain-words bullet each for T-414, T-415, T-416, read from their commits and Notes).
 
 ## T-418 — speed --session - a session speed report ships with the kit, names helpers off their routed model, and speed says the one-line fix when merges wait
-points 10 · risk normal · landed 6c22a0a9 (2026-12-07) · claimed 2026-12-07
+points 10 · risk normal · landed 6c22a0a9 (2026-12-07) · claimed 2026-12-07 → done 2026-12-07
 files touched: kit/ops/hooks/readonly-allow.sh, kit/ops/install.sh, kit/ops/lib/admin.sh, kit/ops/session_speed.py, ops/tests/readonly-allow.cmd, ops/tests/readonly-allow.expected, ops/tests/session-speed.cmd, ops/tests/session-speed.expected, ops/tests/speed-report.cmd, ops/tests/speed-report.expected, ops/tests/speed-session.cmd, ops/tests/speed-session.expected
 
 ### Why
@@ -1114,7 +1114,7 @@ plain words, and add one line per plan whose risk-high or needs cards wait on `a
 - [ ] speed stays read-only (speed-report's byte-identical check still passes)
 
 ## T-420 — autolaunch_max can say max - a run may use as many lanes as the machine can take, and fleet --cap prints the number
-points 3 · risk normal · landed 010bf1bb (2026-12-07) · claimed 2026-12-07
+points 3 · risk normal · landed 010bf1bb (2026-12-07) · claimed 2026-12-07 → done 2026-12-07
 files touched: kit/ops/lib/observe.sh, ops/tests/lane-cap.cmd, ops/tests/lane-cap.expected
 
 ### Why
@@ -1133,7 +1133,7 @@ number when it compares lanes.
 - [ ] golden hermetic (throwaway repo under mktemp -d)
 
 ## T-421 — Wording - the conductor refills a free lane at once up to the lane cap, and the planner cuts separable parts into their own cards
-points 2 · risk normal · landed 001bc8a7 (2026-12-07) · claimed 2026-12-07
+points 2 · risk normal · landed 001bc8a7 (2026-12-07) · claimed 2026-12-07 → done 2026-12-07
 files touched: kit/ops/roles/CONDUCTOR.md, kit/ops/roles/PLANNER.md
 
 ### Why
@@ -1152,7 +1152,7 @@ files, and the re-cut never folds separable parts back together.
 - [ ] Role files stay within any size budget the goldens pin
 
 ## T-423 — The owner is told once when a run's output flatlines for ten minutes with cards still active and nothing running
-points 5 · risk normal · landed 81c22754 (2026-12-07) · claimed 2026-12-07
+points 5 · risk normal · landed 81c22754 (2026-12-07) · claimed 2026-12-07 → done 2026-12-07
 files touched: kit/ops/KEYS.tsv, kit/ops/hooks/awake-hook.sh, kit/ops/lib/core.sh, kit/ops/lib/pulse.sh, ops/tests/awake-hook.cmd, ops/tests/awake-hook.expected, ops/tests/cfg-layers.expected, ops/tests/flatline.cmd, ops/tests/flatline.expected, ops/tests/pulse-run.cmd, ops/tests/pulse-run.expected
 
 ### Why
@@ -1172,8 +1172,24 @@ key list in core.sh's `cfg`.
 - [ ] `pulse --brief` prints the § 7 line while the flatline stands
 - [ ] KEYS.tsv documents flatline_minutes; keys-drift stays green
 
+## T-424 — Wiring - help lists speed --session and fleet --cap, the settings list names autolaunch_max max, census goldens re-pinned
+points 3 · risk normal · landed 8145c0b6 (2026-12-07) · claimed 2026-12-07
+files touched: kit/ops/KEYS.tsv, kit/ops/polaris, ops/tests/api-kit.expected, ops/tests/lib-census.expected
+
+### Why
+The one card that owns the hotspots, after every feature card has landed (arc-speed.md § 8). The
+`help` text in kit/ops/polaris gains `--session` under `speed` and `--cap` under `fleet`; the
+`autolaunch_max` row in KEYS.tsv says it also takes `max`. The census goldens (cli-help, api-kit,
+lib-census) read the whole kit, so they are re-pinned once here instead of fighting over them in
+five parallel lanes.
+
+### Acceptance
+- [ ] help lists `speed … --session [<title|path>]` and `fleet … --cap`
+- [ ] KEYS.tsv's autolaunch_max row names `max` (machine CPUs minus 1, at least 2)
+- [ ] cli-help, api-kit and lib-census re-pinned to the landed kit; doctor --fast green
+
 ## T-425 — triage and drift point out a chain card whose steps edit separate files, so it can be split into side-by-side cards
-points 3 · risk normal · landed 58a0df80 (2026-12-07) · claimed 2026-12-07
+points 3 · risk normal · landed 58a0df80 (2026-12-07) · claimed 2026-12-07 → done 2026-12-07
 files touched: kit/ops/lib/drift.sh, kit/ops/lib/route.sh, ops/tests/chain-hint.cmd, ops/tests/chain-hint.expected
 
 ### Why
