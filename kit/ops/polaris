@@ -249,6 +249,9 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  line per slowing setting. --plan: a plan's cards (board + drafts named),
                                  waves on its critical path and lanes, priced with this project's medians
                                  against target_minutes: (default 60); over it → the re-cut line. Read-only
+  speed --session [<title|path>]
+                                 one Claude Code session (the newest, or by title words or .jsonl path):
+                                 where its time went, helpers alive, and helpers that ran off their routed model
   tune                           what slows this project, one line each with the one step that fixes it
                                  (cards: waiting chains that fold · layout: the pass is due · lanes ·
                                  landing · checks · behind · context). rc 0 = nothing to do, 1 = findings.
@@ -370,9 +373,10 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  `# 🎉 Complete!` H1; rc 1 names every pending thing, and there is
                                  no H1. `caveat:` lines are not gates — the close must mention them.
   dash [--port N]                live read-only board at http://127.0.0.1:7373 (needs python3)
-  fleet <N> [--loop] [--launch] [--dry-run]
+  fleet <N> [--loop] [--launch] [--dry-run] | fleet --cap
                                  print N Builder kickoffs; --launch opens a session per task in
-                                 tmux windows or Windows Terminal panes (--dry-run previews the command)
+                                 tmux windows or Windows Terminal panes (--dry-run previews the command).
+                                 --cap: prints the lane cap (autolaunch_max, or max = CPUs minus 1, at least 2)
   upgrade                        migrate an OLD BOARD (v3/v4→v5). Idempotent. Downloads NOTHING.
                                    want a newer KIT? that is `update` — one letter, unrelated job.
   adopt                          append a COMMENTED stub to ops/CONVENTIONS.md for every key this

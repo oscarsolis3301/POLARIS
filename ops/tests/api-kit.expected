@@ -52,6 +52,7 @@ kit/ops/KEYS.tsv	key	effort_mid
 kit/ops/KEYS.tsv	key	effort_strong
 kit/ops/KEYS.tsv	key	evolve_apply
 kit/ops/KEYS.tsv	key	express
+kit/ops/KEYS.tsv	key	flatline_minutes
 kit/ops/KEYS.tsv	key	gallery
 kit/ops/KEYS.tsv	key	generated
 kit/ops/KEYS.tsv	key	handover
@@ -530,6 +531,7 @@ kit/ops/lib/observe.sh	fn	cruft_clear
 kit/ops/lib/observe.sh	fn	feat_tip_landed
 kit/ops/lib/observe.sh	fn	find_claude
 kit/ops/lib/observe.sh	fn	find_claude_windows
+kit/ops/lib/observe.sh	fn	lane_cap
 kit/ops/lib/observe.sh	fn	metrics_depth_lines
 kit/ops/lib/observe.sh	fn	status_brief
 kit/ops/lib/ownership.sh	fn	approved_entries
@@ -559,6 +561,7 @@ kit/ops/lib/pulse.sh	fn	cmd_preflight
 kit/ops/lib/pulse.sh	fn	cmd_pulse
 kit/ops/lib/qa.sh	fn	cmd_finish
 kit/ops/lib/qa.sh	fn	cmd_qa
+kit/ops/lib/route.sh	fn	chain_split_files
 kit/ops/lib/route.sh	fn	cmd_depth
 kit/ops/lib/route.sh	fn	cmd_route
 kit/ops/lib/route.sh	fn	cmd_triage
@@ -798,6 +801,21 @@ kit/ops/selftest-install.sh	fn	drill_zip_purity
 kit/ops/selftest-install.sh	fn	heal_target
 kit/ops/selftest-install.sh	fn	new_target
 kit/ops/selftest-install.sh	fn	say
+kit/ops/session_speed.py	class	T
+kit/ops/session_speed.py	const	ALL
+kit/ops/session_speed.py	const	ARG
+kit/ops/session_speed.py	const	ARGS
+kit/ops/session_speed.py	const	ASKS
+kit/ops/session_speed.py	const	SKIP
+kit/ops/session_speed.py	const	WRITERS
+kit/ops/session_speed.py	fn	family
+kit/ops/session_speed.py	fn	find_session
+kit/ops/session_speed.py	fn	first_id_model
+kit/ops/session_speed.py	fn	gaps
+kit/ops/session_speed.py	fn	loc
+kit/ops/session_speed.py	fn	total
+kit/ops/session_speed.py	fn	ts
+kit/ops/session_speed.py	fn	union
 kit/ops/templates/CONTRACT.md	heading	CONTRACT: <seam name>            (v1 — <date>)
 kit/ops/templates/CONTRACT.md	heading	Changelog
 kit/ops/templates/CONTRACT.md	heading	Example
