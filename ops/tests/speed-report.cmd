@@ -100,6 +100,21 @@ sed -i 's/^integration: paranoid/integration: paranoid/' ops/CONVENTIONS.md
 echo "90 1" > .polaris/last-suite-seconds
 echo "paranoid-fast-suite-advice-lines: $(bash "$KIT" speed 2>&1 | grep -c 'integration: batch')"
 grep -c '^drain: queue$' ops/CONVENTIONS.md | sed 's/^/config-untouched-drain: /'
+# arc-speed.md § 6: under autonomy: trusted there is no autonomy line; instead one line per plan whose
+# live cards plan_covers holds back for risk: high or needs: (no approval recorded) — the one command
+# that clears them. A normal card of a plan, and a high card with no plan: slug, print nothing.
+sed -i 's/^autonomy: standard$/autonomy: trusted/' ops/CONVENTIONS.md
+mkdir -p ops/board/ready ops/board/active ops/board/review
+printf -- '---\nid: T-H1\npoints: 1\nrisk: high\nplan: wiz\n---\n' > ops/board/ready/T-H1.md
+echo "trusted-one-high:"; POLARIS_SPEED_BUDGET=0 bash "$KIT" speed 2>&1 | grep -e 'autonomy' -e 'wait for a plan yes'
+printf -- '---\nid: T-H2\npoints: 1\nrisk: high\nplan: wiz\n---\n' > ops/board/active/T-H2.md
+printf -- '---\nid: T-N1\npoints: 1\nrisk: normal\nplan: db\nneeds: [migration]\n---\n' > ops/board/review/T-N1.md
+printf -- '---\nid: T-N2\npoints: 1\nrisk: normal\nplan: calm\n---\n' > ops/board/ready/T-N2.md
+printf -- '---\nid: T-H3\npoints: 1\nrisk: high\n---\n' > ops/board/ready/T-H3.md
+echo "trusted-two-plans:"; POLARIS_SPEED_BUDGET=0 bash "$KIT" speed 2>&1 | grep -e 'autonomy' -e 'wait for a plan yes'
+sed -i 's/^autonomy: trusted$/autonomy: standard/' ops/CONVENTIONS.md
+echo "standard-hides-plan-lines: $(POLARIS_SPEED_BUDGET=0 bash "$KIT" speed 2>&1 | grep -c 'wait for a plan yes')"
+rm -f ops/board/ready/T-H1.md ops/board/active/T-H2.md ops/board/review/T-N1.md ops/board/ready/T-N2.md ops/board/ready/T-H3.md
 cd "$FIX"; mkdir empty; cd empty; git init -q . 2>/dev/null
 echo "no-history:"; bash "$KIT" speed 2>&1 | sed -n 1p
 cd "$R"

@@ -1,0 +1,33 @@
+no-expect:
+SESSION: Fixture run | file sess.jsonl | claude 2.0.0 | folders repo
+span 01-01 10:00 -> 01-01 10:40 = 0.7 h | permission modes: {'default': 1}
+A. TIME  agents working 0.7 h 100.0% | only detached jobs running 0.0 h  0.0% | waiting on a question to you 0.0 h  0.0% | idle until you typed 0.0 h  0.0% | idle, nothing queued 0.0 h  0.0%
+   lead: thinking/writing 0.0 h, in tool calls 0.7 h | helpers working (any) 0.4 h
+B. SPEED  output tokens 3,500 (lead 1,500, helpers 2,000; thinking 0%) | 5,206 per wall hour | 5,206 per working hour | stream 30 tok/s lead, 1 helpers
+   by model: claude-opus-5 71%, claude-sonnet-5 14%, claude-haiku-5 14%
+C. VOLUME  12 lines written in 4 edits across 4 files (lead 0 edits, helpers 4) | 18 lines per wall hour | 0 shell commands | 0 commit commands
+D. PARALLEL  4 helpers launched | alive at once: mean 1.41, peak 4 | wall time with 0 helpers 40.5%, 1 14.9%, 2-3 29.8%, 4+ 14.9% | helper run median 14 min, longest 23 | lead wrote 43% of output
+E. YOU  1 typed prompts, 0 questions put to you | turns 0 (median 0 s, p90 0 s) | compactions 0 | API errors 0
+F. STALLS (no agent, no job, >= 5 min): 0 gaps, 0.0 h
+G. LONGEST FOREGROUND WAITS: 40 min Agent [spawn builders] ; 0 min Write [src/a4.py] ; 0 min Write [src/a3.py] ; 0 min Write [src/a2.py] ; 0 min Write [src/a1.py]
+   instant tools slower than 20 s (approval/hook waits): 0 calls, 0.0 min | detached jobs: 0 (0 with a recorded end), 0.0 h of job time
+H. LAST 6 HOURS, per 30 min: tokens(k)/lines/working-min
+   10:00 3k/12/30 | 10:30 0k/0/10
+I. MODELS  route check skipped — no --expect file
+  rc=0
+one-offender:
+I. MODELS  1 of 2 helpers ran on a model route did not name: T-2 opus (route: sonnet)
+  rc=0
+all-match:
+I. MODELS  every helper ran on the model route named (2 checked)
+over-8:
+I. MODELS  9 of 11 helpers ran on a model route did not name: T-101 opus (route: sonnet) · T-102 opus (route: sonnet) · T-103 opus (route: sonnet) · T-104 opus (route: sonnet) · T-105 opus (route: sonnet) · T-106 opus (route: sonnet) · T-107 opus (route: sonnet) · T-108 opus (route: sonnet) · … (+1 more)
+read-only: fixture byte-identical after
+by-title:
+SESSION: Fixture run | file sess.jsonl | claude 2.0.0 | folders repo
+newest:
+SESSION: Fixture run | file sess.jsonl | claude 2.0.0 | folders repo
+no-match:
+session-speed: no session matched no such words
+  rc=1
+a-h-verbatim: 236368397 12360

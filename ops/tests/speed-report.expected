@@ -24,11 +24,17 @@ last-run-45s:
 slow-settings:
 COUNTS Your last full run took 5m.
    → one change lands at a time, in a queue: set drain: plan in ops/CONVENTIONS.md
-   → every merge stops for your yes: set autonomy: trusted in ops/CONVENTIONS.md
+   → every merge waits for your yes, because autonomy: standard. The fix is one line: add  autonomy: trusted  to ops/CONVENTIONS.md (risk: high and RULES.tsv stay on)
    → every plan waits for a confirm: set plan_gate: auto in ops/CONVENTIONS.md
    → each landing re-checks on its own (your full run is over 2 minutes): set integration: batch in ops/CONVENTIONS.md
 paranoid-fast-suite-advice-lines: 0
 config-untouched-drain: 1
+trusted-one-high:
+   → 1 card(s) wait for a plan yes: bash ops/polaris approve --plan wiz
+trusted-two-plans:
+   → 2 card(s) wait for a plan yes: bash ops/polaris approve --plan wiz
+   → 1 card(s) wait for a plan yes: bash ops/polaris approve --plan db
+standard-hides-plan-lines: 0
 no-history:
 speed: no history yet
 budget-zero:

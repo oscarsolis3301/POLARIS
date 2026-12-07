@@ -29,6 +29,11 @@ allow  bash ops/polaris speed
 allow  bash ops/polaris speed --plan hour
 allow  bash ops/polaris speed --plan hour a.md
 allow  bash ops/polaris speed --plan hour ops/board/backlog/a.md b.md
+allow  bash ops/polaris speed --session
+allow  bash ops/polaris speed --session some words
+allow  bash ops/polaris speed --session "user creation wizard"
+allow  bash ops/polaris speed --session C:/Users/x/.claude/projects/r/s.jsonl
+allow  bash ops/polaris fleet --cap
 allow  bash ops/polaris depth --commit HEAD~1
 allow  bash ops/polaris slim
 allow  bash ops/polaris tune
@@ -89,6 +94,13 @@ ask  bash ops/polaris speed --plan --apply
 ask  bash ops/polaris speed --plan hour --apply
 ask  bash ops/polaris speed --plan "$(evil)"
 ask  bash ops/polaris speed --plan hour a.md > out.txt
+ask  bash ops/polaris speed --session $(x)
+ask  bash ops/polaris speed --session "$(x)"
+ask  bash ops/polaris speed --session `x`
+ask  bash ops/polaris speed --session a > out.txt
+ask  bash ops/polaris fleet --cap x
+ask  bash ops/polaris fleet
+ask  bash ops/polaris fleet --launch
 ask  bash ops/polaris slim --apply
 ask  bash ops/polaris slim --restore
 ask  bash ops/polaris next --do
