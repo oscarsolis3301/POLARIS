@@ -137,3 +137,37 @@ wt-own:deny:merge  git -C .polaris/wt/T-1 -c core.worktree=. merge main
 wt-own json: []
 quote-json: POLARIS: learned long: say 'hi' took 200s — long or detached commands run under the watchdog: bash ops/polaris watch -- <cmd> (or bg run <name> -- <cmd>)"}}
 quote-json: no backslash-quote
+wt-own2:allow  cd .polaris/wt/T-1 && git cherry-pick X
+wt-own2:allow  git -C .polaris/wt/T-1 cherry-pick X
+wt-own2:allow  git -C .polaris/wt/T-1 reset --hard
+wt-own2:allow  git -C .polaris/wt/T-1 stash
+wt-own2:allow  git -C .polaris/wt/T-1 stash pop
+wt-own2:allow  git -C .polaris/wt/T-1 restore .
+wt-own2:allow  cd <P>/.polaris/wt/T-1 && git reset --hard HEAD~1
+wt-own2:deny:cherry-pick  git cherry-pick X
+wt-own2:deny:reset  git -C . reset --hard
+wt-own2:deny:stash  git stash
+wt-own2:deny:cherry-pick  git -C .polaris/wt/T-2 cherry-pick X
+wt-own2:deny:reset  git -C .polaris/wt/T-2 reset --hard
+wt-own2:deny:stash  git -C .polaris/wt/T-2 stash
+wt-own2:deny:cherry-pick  cd .polaris/wt/T-2 && git cherry-pick X
+wt-own2:deny:switch  git -C .polaris/wt/T-1 switch main
+wt-own2:deny:checkout  git -C .polaris/wt/T-1 checkout main
+wt-own2:deny:cherry-pick  cd .polaris/wt/T-1 && git cherry-pick X && git switch main
+wt-own2:deny:cherry-pick  cd .polaris/wt/T-1; git cherry-pick X
+wt-own2:deny:branch  git -C .polaris/wt/T-1 branch -D feat/T-1
+wt-own2:deny:clean  git -C .polaris/wt/T-1 clean -fdx
+branch:allow  git branch -D feat/T-1
+branch:deny:branch  git branch -D feat/T-2
+branch:deny:branch  git branch -D feat/T-3
+branch:deny:branch  git branch -D feat/T-9
+branch:deny:branch  git branch -D topic
+branch:deny:branch  git branch -m feat/T-1 x
+branch:deny:branch  git branch -M feat/T-1 x
+branch:deny:branch  git branch -D feat/T-1 feat/T-3
+branch:deny:branch  git branch -D feat/T-1 && git switch main
+branch:deny:branch  git branch -D feat/T-1 2>&1
+branch:deny:branch  git branch -D feat/../T-1
+branch json: a branch can hold work no card has landed — deleting or renaming one switches nothing, but it can lose commits: a done card's feat/<ID> goes with bash ops/polaris sweep --fix (git branch -D feat/<ID> is allowed once the card is in done/ and has no worktree); any other branch stays until the owner says"}}
+branch json allow: []
+pinned-branch-lines: 1

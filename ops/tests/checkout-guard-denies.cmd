@@ -244,4 +244,63 @@ mkdir -p "$P/.polaris/bg"; printf 'say "hi"\t200\n' > "$P/.polaris/bg/long.tsv"
 o="$(printf '{"cwd":"%s","tool_name":"Bash","tool_input":{"command":"say \\"hi\\" now"}}' "$P" | bash "$H")"
 printf 'quote-json: %s\n' "${o#*permissionDecisionReason\":\"}"
 case "$o" in *\\\'*) echo 'quote-json: INVALID backslash-quote';; *) echo 'quote-json: no backslash-quote';; esac
+# kit-gaps § 4.1 (T-429, appended): gate 3b also lets cherry-pick, reset, restore and stash through when
+# their OWN directory is the task worktree on feat/<ID> — a subagent builder brings a commit into its own
+# worktree. The primary, another branch's worktree, and switch/checkout stay denied.
+while IFS= read -r c; do
+  [ -z "$c" ] && continue
+  case "$c" in '#'*) continue;; esac
+  printf 'wt-own2:%s  %s\n' "$(bash "$H" --test "$P|${c//<P>/$P}")" "$c"
+done <<'CASES'
+# --- ALLOW: feat/<ID>'s own worktree ---------------------------------------------
+cd .polaris/wt/T-1 && git cherry-pick X
+git -C .polaris/wt/T-1 cherry-pick X
+git -C .polaris/wt/T-1 reset --hard
+git -C .polaris/wt/T-1 stash
+git -C .polaris/wt/T-1 stash pop
+git -C .polaris/wt/T-1 restore .
+cd <P>/.polaris/wt/T-1 && git reset --hard HEAD~1
+# --- DENY: the primary, another branch's worktree, a switch, a chained switch ----
+git cherry-pick X
+git -C . reset --hard
+git stash
+git -C .polaris/wt/T-2 cherry-pick X
+git -C .polaris/wt/T-2 reset --hard
+git -C .polaris/wt/T-2 stash
+cd .polaris/wt/T-2 && git cherry-pick X
+git -C .polaris/wt/T-1 switch main
+git -C .polaris/wt/T-1 checkout main
+cd .polaris/wt/T-1 && git cherry-pick X && git switch main
+cd .polaris/wt/T-1; git cherry-pick X
+git -C .polaris/wt/T-1 branch -D feat/T-1
+git -C .polaris/wt/T-1 clean -fdx
+CASES
 rm -rf "$WT"
+# kit-gaps § 4.2/§ 4.3 (T-429): `git branch -D feat/<ID>` alone, its card in done/ and no worktree → allow;
+# anything else in the branch class keeps denying, now with its own message. A plain fixture folder (not a
+# repo): T-1 done, no worktree · T-2 done, worktree present · T-3 only in ready/.
+BF="$(mktemp -d)"; mkdir -p "$BF/ops/board/done" "$BF/ops/board/ready" "$BF/.polaris/wt/T-2"
+: > "$BF/ops/board/done/T-1.md"; : > "$BF/ops/board/done/T-2.md"; : > "$BF/ops/board/ready/T-3.md"
+while IFS= read -r c; do
+  [ -z "$c" ] && continue
+  case "$c" in '#'*) continue;; esac
+  printf 'branch:%s  %s\n' "$(bash "$H" --test "$BF|$c")" "$c"
+done <<'CASES'
+git branch -D feat/T-1
+git branch -D feat/T-2
+git branch -D feat/T-3
+git branch -D feat/T-9
+git branch -D topic
+git branch -m feat/T-1 x
+git branch -M feat/T-1 x
+git branch -D feat/T-1 feat/T-3
+git branch -D feat/T-1 && git switch main
+git branch -D feat/T-1 2>&1
+git branch -D feat/../T-1
+CASES
+o="$(printf '{"cwd":"%s","tool_name":"Bash","tool_input":{"command":"git branch -D feat/T-3"}}' "$BF" | bash "$H")"
+printf 'branch json: %s\n' "${o#*permissionDecisionReason\":\"}"
+o="$(printf '{"cwd":"%s","tool_name":"Bash","tool_input":{"command":"git branch -D feat/T-1"}}' "$BF" | bash "$H")"
+printf 'branch json allow: [%s]\n' "$o"
+rm -rf "$BF"
+printf 'pinned-branch-lines: %s\n' "$(grep -c 'a branch can hold work no card has landed' "$H")"
