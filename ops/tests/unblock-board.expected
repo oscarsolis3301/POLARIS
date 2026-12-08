@@ -1,0 +1,19 @@
+== 1. refusals
+no-argument: rc=1 ⛔ usage: polaris unblock <ID> -m "why" | stdout empty | ref unmoved
+no-why: rc=1 ⛔ usage: polaris unblock <ID> -m "why" | stdout empty | ref unmoved
+not-blocked: rc=1 ⛔ T-003 is not in blocked/ (state: ready) | stdout empty | ref unmoved
+unknown: rc=1 ⛔ T-404 is not in blocked/ (state: unknown) | stdout empty | ref unmoved
+waits-on-backlog: rc=1 ⛔ unblock T-005: depends_on — T-002 not in done/ ⛔ unblock T-005: the ready gate failed — nothing moved | stdout empty | ref unmoved
+shared-file: rc=1 ⛔ unblock T-006: shared file — src/shared.txt with T-003 ⛔ unblock T-006: the ready gate failed — nothing moved | stdout empty | ref unmoved
+feat-worktree: rc=1 ⛔ unblock: run it from the primary checkout — a builder never unblocks work | stdout empty | ref unmoved
+board files after the refusals: identical
+== 2. a pass
+✅ T-004 → ready/ · the cap was lifted
+board commits: 1 -> 2
+chore(board): unblock T-004
+ops/board/ready/T-004.md
+status: ready
+owner: null
+- unblocked by WHO: the cap was lifted
+event unblock T-004 the cap was lifted
+T-004 left blocked/

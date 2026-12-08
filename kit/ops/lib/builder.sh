@@ -770,6 +770,77 @@ cmd_release() { # release <ID> [--to ready|blocked|backlog] [-m "note"]
   say "$id → $to/ · lock released · worktree $wst (branch feat/$id $bst)"
 }
 
+cmd_unblock() { # unblock <ID> -m "why" — release --to blocked in reverse (ops/contracts/kit-gaps.md § 1).
+  # The FULL ready gate `next --do` holds a backlog card to (handover.sh next_promote), drift's helpers
+  # reused, never copied: deps in done/ · contract · size (_card_ok) · ask scopes (rules_gate) · no
+  # shared file with ready/ ∪ active/ ∪ review/ (pat_overlap, both directions). A pass moves the card
+  # in ONE board commit; a fail names each failed check and moves nothing. plan: is not checked — a
+  # leftover keeps its slug. Every refusal writes nothing; a leftover feat/<ID> branch is left alone.
+  local id="" msg="" u='usage: polaris unblock <ID> -m "why"'
+  while [ $# -gt 0 ]; do case "$1" in
+    -m) msg="${2:-}"; [ $# -ge 2 ] && shift 2 || shift;;
+    -*) die "$u";;
+    *)  [ -z "$id" ] || die "$u"; id="$1"; shift;;
+  esac; done
+  [ -n "$id" ] && [ -n "$msg" ] || die "$u"
+  local br; br="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+  case "$br" in feat/*) die "unblock: run it from the primary checkout — a builder never unblocks work";; esac
+  [ -f "$BOARD/blocked/$id.md" ] || die "$id is not in blocked/ (state: $(task_col "$id" 2>/dev/null || echo unknown))"
+  mutex_on
+  local tf="$BOARD/blocked/$id.md" d bad="" con pts st cpat apat g gid fails=0 hit
+  # 1. depends_on — every listed ID in done/
+  while IFS= read -r d; do d="${d%$'\r'}"; [ -z "$d" ] && continue
+    [ -f "$BOARD/done/$d.md" ] || bad="${bad:+$bad, }$d"
+  done <<EOF_UD
+$(dep_ids "$tf")
+EOF_UD
+  [ -n "$bad" ] && { printf '⛔ unblock %s: depends_on — %s not in done/\n' "$id" "$bad" >&2; fails=1; }
+  # 2. contract — a NAMED contract must exist (an absent one is legal, as in next_promote)
+  con="$(fm_get contract "$tf" 2>/dev/null || true)"
+  case "$con" in null|'~') con="";; esac
+  if [ -n "$con" ] && [ ! -f "$PRIMARY/$con" ]; then
+    printf '⛔ unblock %s: contract — %s missing\n' "$id" "$con" >&2; fails=1
+  fi
+  # 3. size — the one size rule
+  pts="$(fm_get points "$tf" 2>/dev/null || true)"
+  st="$(fm_list steps "$tf" 2>/dev/null || true)"
+  _card_ok "$pts" "$st" || { printf '⛔ unblock %s: size — points %s\n' "$id" "${pts:-not set}" >&2; fails=1; }
+  # 4. ask scope — no owned pattern under an unapproved ask rule
+  hit=""
+  while IFS= read -r cpat; do cpat="${cpat%$'\r'}"; [ -z "$cpat" ] && continue
+    if [ -z "$hit" ] && rules_gate "$cpat" "$id" && [ "$RULES_GATE" = "ask" ]; then hit="$RULES_GATE_SCOPE"; fi
+  done <<EOF_UA
+$(fm_list files_owned "$tf" 2>/dev/null)
+EOF_UA
+  [ -n "$hit" ] && { printf '⛔ unblock %s: ask scope — %s\n' "$id" "$hit" >&2; fails=1; }
+  # 5. shared file — disjoint from every card in ready/, active/ and review/
+  hit=""
+  while IFS= read -r cpat; do cpat="${cpat%$'\r'}"; [ -z "$cpat" ] && continue
+    for g in "$BOARD/ready/"*.md "$BOARD/active/"*.md "$BOARD/review/"*.md; do
+      [ -e "$g" ] && [ -z "$hit" ] || continue
+      gid="${g##*/}"; gid="${gid%.md}"; [ "$gid" = "$id" ] && continue
+      while IFS= read -r apat; do apat="${apat%$'\r'}"; [ -z "$apat" ] && continue
+        [ -z "$hit" ] && pat_overlap "$cpat" "$apat" && hit="$cpat with $gid"
+      done <<EOF_UO
+$(fm_list files_owned "$g" 2>/dev/null)
+EOF_UO
+    done
+  done <<EOF_UC
+$(fm_list files_owned "$tf" 2>/dev/null)
+EOF_UC
+  [ -n "$hit" ] && { printf '⛔ unblock %s: shared file — %s\n' "$id" "$hit" >&2; fails=1; }
+  [ "$fails" -eq 0 ] || die "unblock $id: the ready gate failed — nothing moved"
+  who
+  mv "$tf" "$BOARD/ready/$id.md"; tf="$BOARD/ready/$id.md"
+  set_fm status ready "$tf"; set_fm owner null "$tf"
+  printf -- '- unblocked by %s: %s\n' "$WHO" "$msg" >> "$tf"
+  evt unblock "$id" "$msg"
+  board_commit "chore(board): unblock $id"
+  sync_board
+  mutex_off; trap - EXIT
+  say "$id → ready/ · $msg"
+}
+
 _release_branch_gone() { # _release_branch_gone <ID> — smooth.md § 5.2: delete feat/<ID> when it exists, is
   # checked out nowhere and holds no commits past $BASE. rc 0 only when it was removed; silent either way.
   local b="feat/$1" n

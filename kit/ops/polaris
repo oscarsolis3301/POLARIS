@@ -72,6 +72,9 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
   release <ID> [--to ready|blocked|backlog] [-m note]   abort: give the task back cleanly;
                                  --to blocked|backlog also parks a task sitting UNCLAIMED in ready/;
                                  a feat/<ID> branch that holds no commits is removed, not kept
+  unblock <ID> -m "why"          move a blocked/ card back to ready/ — the full ready gate first (deps
+                                 in done/ · contract · size · ask scopes · no shared file); a failed
+                                 gate moves nothing and names each check that failed
   park [-m why]                  stash the primary's dirty tree (tracked + untracked) as
                                  polaris/park-<epoch> — a dirty shared checkout is parked, never
                                  asked about; reversible in ONE command
@@ -352,7 +355,9 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  Exit 4 = timed out: killed past its budget, one ⛔ line naming the
                                  log and the defer command that parks it. --done waits with no
                                  --max cap (the budget bounds it). reap = do a dead watchdog's kill
-                                 for this folder's jobs past their budget; silent when none
+                                 for this folder's jobs past their budget; silent when none.
+                                 reap <name> also closes a job whose runner died with no verdict:
+                                 rc 1 (red), a log line saying so, and finish stops waiting on it
   reap [--dry-run]               stop what POLARIS started and left behind — leaked jobs, goldens past
                                  any deadline, lanes of cards no longer active — whole tree, never by
                                  name; one reaped: line each (.polaris/bg/reaped.tsv). --dry-run lists
@@ -587,6 +592,7 @@ case "${1:-}" in
   verify)     shift; cmd_verify "$@";;
   handoff)    shift; awake_ensure || true; cmd_handoff "$@";;
   release)    shift; cmd_release "$@";;
+  unblock)    shift; cmd_unblock "$@";;
   park)       shift; cmd_park "$@";;
   unpark)     shift; cmd_unpark "$@";;
   tune)       shift 2>/dev/null || true; cmd_tune "$@";;   # no update_check_maybe: read-only report, its one write is .polaris/tune-due
