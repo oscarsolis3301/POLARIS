@@ -696,16 +696,84 @@ _check_leaks() {
 # once. EOF alone is never trusted: no verdict (<out>.rc) yet and the wrapper still alive → wait it out
 # one second at a time. A read that runs out the _CHECK_LIM seconds is the deadline: <out>.why says so
 # and the wrapper's whole tree is killed (_bgwatch_kill). Leaked processes never hold that pipe.
+# The read waits 5 s at a time (kit-gaps.md § 2.2): between waits, a check that is gone (killed with
+# -9, so no trap of its ran) ends this golden too — whole tree — so nothing outlives its caller.
 _check_timer() {
-  local gp="" x s=$SECONDS
+  local gp="" x s=$SECONDS w
   IFS= read -r gp || return 0
   case "$gp" in ''|*[!0-9]*) gp="";; esac
-  if IFS= read -r -t "$_CHECK_LIM" x; then :; elif [ $? -gt 128 ]; then _check_late "$1" "$gp"; return 0; fi
+  while :; do
+    w=$((_CHECK_LIM - (SECONDS - s))); [ "$w" -ge 1 ] || { _check_late "$1" "$gp"; return 0; }
+    [ "$w" -gt 5 ] && w=5
+    if IFS= read -r -t "$w" x; then break; elif [ $? -le 128 ]; then break; fi
+    _check_orphaned && { [ -n "$gp" ] && _bgwatch_kill "$gp"; return 0; }
+  done
   while [ ! -f "$1.rc" ] && [ -n "$gp" ] && kill -0 "$gp" 2>/dev/null; do
     [ $((SECONDS - s)) -ge "$_CHECK_LIM" ] && { _check_late "$1" "$gp"; return 0; }
+    _check_orphaned && { _bgwatch_kill "$gp"; return 0; }
     sleep 1
   done
   return 0
+}
+
+# _check_orphaned — rc 0 when the check that started this golden (_CHECK_MAIN) is gone. kill -0 only,
+# a builtin: a reused pid can only delay the teardown, never end a live run's golden.
+_check_orphaned() {
+  [ -n "${_CHECK_MAIN:-}" ] || return 1
+  kill -0 "$_CHECK_MAIN" 2>/dev/null && return 1
+  return 0
+}
+
+# ---- one check per checkout, and nothing outlives it (ops/contracts/kit-gaps.md § 2) -------------
+# _check_lock <root> — § 2.1: <git-dir of root>/polaris-check holds "<pid> <epoch> <stamp>". A live
+# holder that is still that process → the one ⛔ line, rc 1. No file, a dead pid, another process →
+# overwritten, and an EXIT trap removes it while it still names us. Skipped inside a golden
+# (POLARIS_GOLDEN_TAG): a check a golden runs is part of the outer run, never a rival.
+_check_lock() {
+  _CHECK_LOCK=""
+  [ -n "${POLARIS_GOLDEN_TAG:-}" ] && return 0
+  local gd f lp="" le="" lst="" now
+  gd="$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null)" || return 0
+  [ -n "$gd" ] && [ -d "$gd" ] || return 0
+  f="$gd/polaris-check"; now="${EPOCHSECONDS:-$(date +%s)}"
+  if [ -f "$f" ]; then
+    read -r lp le lst 2>/dev/null < "$f" || true; lst="${lst%$'\r'}"
+    case "$le" in ''|*[!0-9]*) le="$now";; esac
+    if [ "$lp" != "$$" ] && bg_alive "$lp" && [ "$(_bgwatch_stamp "$lp")" = "$lst" ]; then
+      printf '⛔ check: another check is already running in this checkout (pid %s, started %s ago) — wait for it, or stop it: kill %s\n' \
+        "$lp" "$(bg_age $(( now - le )))" "$lp"
+      return 1
+    fi
+  fi
+  printf '%s %s %s\n' "$$" "$now" "$(_bgwatch_stamp "$$")" > "$f" 2>/dev/null || return 0
+  _CHECK_LOCK="$f"
+  trap '_check_unlock' EXIT
+  return 0
+}
+
+# _check_unlock — the EXIT trap: remove the lock only from the main run, and only while it names us.
+_check_unlock() {
+  [ -n "${_CHECK_LOCK:-}" ] || return 0
+  [ "${BASHPID:-$$}" = "$$" ] || return 0
+  local lp=""
+  read -r lp _ 2>/dev/null < "$_CHECK_LOCK" || true
+  [ "$lp" = "$$" ] && rm -f "$_CHECK_LOCK" 2>/dev/null
+  _CHECK_LOCK=""
+  return 0
+}
+
+# _check_stop — the INT/TERM/HUP trap (§ 2.2): every worker and every golden still running (the pids
+# in <tmp>/*.pid) killed whole tree, the lock dropped, exit 130.
+_check_stop() {
+  local f p
+  trap - INT TERM HUP
+  for p in ${_CHECK_WORKERS:-}; do _bgwatch_kill "$p"; done
+  for f in "${_CHECK_TMP:-/nonexistent}"/*.pid; do
+    [ -f "$f" ] || continue
+    p=""; IFS= read -r p 2>/dev/null < "$f" || true; _bgwatch_kill "$p"
+  done
+  _check_unlock
+  exit 130
 }
 
 # _check_late <out> <pid> — the deadline verdict: <out>.why, then the tree under <pid> killed.
@@ -805,6 +873,7 @@ _check_parallel() {
   local root="$1" jobs="$2" names="$3" tmp i pids="" name s red=0 n=0 tf="$PRIMARY/.polaris/check-times"
   G_DIR="$root/ops/tests"
   tmp="$(mktemp -d 2>/dev/null)" || die "check: could not make a temp folder"
+  _CHECK_TMP="$tmp"
   # deal longest-first, round-robin over the descending list (unknown = 20 s) — ONE awk
   printf '%s\n' "$names" | awk -v tf="$tf" -v n="$jobs" -v d="$tmp" '
     BEGIN { while ((getline l < tf) > 0) { split(l, a, " "); if (a[1] != "") t[a[1]] = a[2] + 0 } }
@@ -816,15 +885,17 @@ _check_parallel() {
     if [ -f "$tmp/w$i" ]; then
       ( _CHECK_N=$(( (i + 1) * 10000 ))
         while IFS= read -r name <&3; do
+          _check_orphaned && break
           s=$SECONDS
           _check_run "$root" "$name" "$tmp/$name.out" "$tmp/heavy/$name"
           echo "$name $((SECONDS - s))" >> "$tmp/w$i.t"
         done 3< "$tmp/w$i" ) &
-      pids="$pids $!"
+      pids="$pids $!"; _CHECK_WORKERS="$pids"
     fi
     i=$((i + 1))
   done
   wait $pids || true
+  _CHECK_WORKERS=""
   while IFS= read -r name; do
     [ -n "$name" ] || continue
     n=$((n + 1))
@@ -909,6 +980,9 @@ cmd_check() { # check [--only <glob>] [--update] [--jobs <N>] [--scaffold] — g
       printf '%s' "$miss" | LC_ALL=C sort -u | while IFS= read -r g; do note "no goldens matched '$g'"; done
       return 1
     fi;; esac
+  _CHECK_MAIN=$$
+  _check_lock "$root" || return 1
+  trap '_check_stop' INT TERM HUP
   G_DIR="$dir"; _CHECK_N=0; _check_loadtimes "$PRIMARY/.polaris/check-times"
   # Side by side (minutes.md § 6) unless --update, one job, or one golden: those keep the loop below.
   if [ "$upd" -eq 0 ] && [ "$jobs" -gt 1 ] && [ "$cnt" -gt 1 ]; then
@@ -916,6 +990,7 @@ cmd_check() { # check [--only <glob>] [--update] [--jobs <N>] [--scaffold] — g
   fi
   # one at a time, each golden still gets its own scratch heavy slot folder (see _check_parallel)
   local htmp; htmp="$(mktemp -d 2>/dev/null)" || die "check: could not make a temp folder"
+  _CHECK_TMP="$htmp"
   for name in $sel; do
     f="$dir/$name.cmd"
     n=$((n+1)); exp="$dir/$name.expected"; rcf="$dir/$name.rc"

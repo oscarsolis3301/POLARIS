@@ -267,6 +267,24 @@ rewired `ready/` card that now waits on a card not in `done/` moves to `backlog/
 ONE `board_commit "chore(board): retire <old> <old>… → <new>"` (`… (map)` for a map) + `sync_board`.
 Nothing else on the board reads `retired/` but `status --all`; a retired ID is never reused.
 
+## Unblock — a blocked card back to ready/
+What `ops/polaris unblock <ID> -m "why"` does by hand — `release --to blocked` in reverse
+(ops/contracts/kit-gaps.md § 1). From the primary checkout, after pulling the board, under the board lock.
+Refuse and change NOTHING when: no ID or no reason · you are on a `feat/*` branch (a builder never
+unblocks work) · the card is not in `ops/board/blocked/`. Then hold it to the SAME ready gate
+`next --do` uses, checking every item and noting each that fails:
+1. `depends_on` — every listed ID is in `done/`;
+2. `contract` — a named contract file exists;
+3. `size` — points 1-5, or up to 13 with `steps:` adding up to them;
+4. `ask scope` — no `files_owned` pattern falls under an `ask` rule the card has not had approved;
+5. `shared file` — no `files_owned` pattern can claim a path owned by any card in `ready/`, `active/`
+   or `review/`.
+The card's `plan:` is not checked. Any check fails → STOP: name each failed check, move nothing.
+All pass → `mv` it to `ops/board/ready/<ID>.md`, set `status: ready` and `owner: null`, append
+`- unblocked by <you>: <why>` to its Notes and the telemetry line
+`{"ts":<epoch>,"ev":"unblock","id":"<ID>","who":"<you@host>","note":"<why>"}`, then ONE
+`board_commit "chore(board): unblock <ID>"` + `sync_board`. A leftover `feat/<ID>` branch is left alone.
+
 ## Integrate (Integrator) — audit → land-per-task → suite → seal
 List `ops/board/review/`, topologically sort by `depends_on` — that is the merge order. On `integrate/<date>` (never on `<base>`), per task in order: audit it (same ownership + RULES proof as above, run against `feat/<ID>` — before ANY merge; a violation kicks the task back, never merges it), then squash-land it (see Land below). Batch mode: run the full suite ONCE after all lands are in. Paranoid mode (suite <2 min): run the full suite after EVERY land.
 Suite red → find the offender by halving, not by re-testing every land: `git reset --hard <base>`, re-land the first half of the list, run the suite, recurse into whichever half is red (log₂N runs — one commit per task, no merge topology to fight). Offender found → `git reset --hard HEAD~1` to drop its land, kick it back with the failing output (path:line only), skip anything that `depends_on` it, re-land the survivors, re-run the suite.

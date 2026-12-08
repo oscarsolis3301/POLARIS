@@ -59,6 +59,8 @@ CG_MSG="the primary checkout is shared by every session — never switch it: wor
 CG_MSG_WT="a task worktree may be another session's whole working state — never remove, prune, move or clean one by hand: bash ops/polaris sweep --fix reaps idle worktrees safely, and done/release archive dirty ones"
 CG_MSG_PUSH="a remote feat/<ID> may still be a live worktree's base — never delete origin refs by hand: done and sweep --fix delete landed branches with proof"
 CG_MSG_KILL="never kill by name or kill the whole tree — five sessions share this machine and their suites: kill one pid you own (kill <pid> · taskkill /PID <pid> · Stop-Process -Id <pid>)"
+# kit-gaps.md § 4.2 — deleting or renaming a branch switches nothing, so it gets its own words.
+CG_MSG_BRANCH="a branch can hold work no card has landed — deleting or renaming one switches nothing, but it can lose commits: a done card's feat/<ID> goes with bash ops/polaris sweep --fix (git branch -D feat/<ID> is allowed once the card is in done/ and has no worktree); any other branch stays until the owner says"
 CG_TESTMODE=0
 
 # ---------------------------------------------------------------- the refusal
@@ -412,7 +414,8 @@ _cg_watch() {
 # A subagent's Bash keeps the session's START folder as its cwd, so `cd .polaris/wt/T-1 && git merge
 # main` arrived with the PRIMARY in "cwd" and was refused — a builder could not update its own stale
 # branch. _cg_wtok (rc 0 = allow) reads the command's OWN working directory instead and allows ONLY when:
-# every git invocation that mutates a checkout is a merge or rebase, none of them switches a branch
+# every git invocation that mutates a checkout is a merge, rebase, cherry-pick, reset, restore or stash
+# (kit-gaps.md § 4.1 — switch, checkout, worktree, clean and branch never pass), none of them switches a branch
 # (`rebase --onto`, `rebase <upstream> <branch>`, a valued option are refused), no destroyer rides
 # along, the one `cd`/`Set-Location` comes first and is chained by `&&` alone, and the directory each
 # one runs in (that cd, or `git -C`) lies inside <primary>/.polaris/wt/<ID> whose own .git file points
@@ -445,7 +448,7 @@ _cg_wtok() {
         *)
           cg_mutating_other "$seg" && { rc=1; break; }
           if cg_mutating_git "$seg"; then
-            case "$CG_HIT" in merge|rebase) ;; *) rc=1; break;; esac
+            case "$CG_HIT" in merge|rebase|cherry-pick|reset|restore|stash) ;; *) rc=1; break;; esac
             case "$seg" in *--git-dir*|*--work-tree*|*GIT_DIR*|*GIT_WORK_TREE*|*' -c '*) rc=1; break;; esac
             w="${d:-${CG_CWD//\\//}}"
             case "$seg" in
@@ -512,6 +515,7 @@ _cg_wtis() {
   read -r h 2>/dev/null < "$g/HEAD" || [ -n "$h" ] || return 1
   [ "${h%$'\r'}" = "ref: refs/heads/feat/$id" ]
 }
+
 
 # _cg_mask — CG_CMD with every ; | & { between a pair of quotes turned into _ (the quotes themselves
 # stay, so the stretch still reads as opaque), left in CG_O. A \" never closes a stretch; an unclosed
@@ -591,7 +595,20 @@ while : ; do
   cg_mutating_git "$CG_O" || cg_mutating_other "$CG_O" || break
   # gate 3b (never-stall § 16.6): a merge or rebase whose OWN working directory — a leading `cd`, or
   # `git -C` — is a task worktree on its feat/<ID> updates that branch and nothing else. Still no forks.
-  case "$CG_HIT" in merge|rebase) _cg_wtok && break;; esac
+  # kit-gaps § 4.1 widens it to cherry-pick, reset, restore and stash under exactly the same rules.
+  case "$CG_HIT" in merge|rebase|cherry-pick|reset|restore|stash) _cg_wtok && break;; esac
+  # gate 3c (kit-gaps § 4.3): the WHOLE line is `git branch -D feat/<ID>` — one invocation, -D only, one
+  # branch, no separator or redirect — and <primary>/ops/board/done/<ID>.md exists while
+  # <primary>/.polaris/wt/<ID> does not; <primary> is the cwd. File tests only, inline (no new function:
+  # hook-dispatch pins the guards' function count). Any doubt falls through and the deny fires.
+  if [ "$CG_HIT" = branch ]; then
+    CG_T="${CG_O#"${CG_O%%[![:space:]]*}"}"; CG_T="${CG_T%"${CG_T##*[![:space:]]}"}"
+    case "$CG_T" in 'git branch -D feat/'*|'git.exe branch -D feat/'*) CG_T="${CG_T#* -D feat/}";; *) CG_T='';; esac
+    case "$CG_T" in ''|*[!A-Za-z0-9._-]*|.*) ;; *)
+      CG_P="${CG_CWD//\\//}"; CG_P="${CG_P%/}"
+      [ -n "$CG_P" ] && [ -f "$CG_P/ops/board/done/$CG_T.md" ] && [ ! -e "$CG_P/.polaris/wt/$CG_T" ] && break;;
+    esac
+  fi
   # gate 4: placement. Some classes end another session's work from ANY checkout — there is no
   # cwd where removing a worktree, deleting .polaris or killing by name is the right move — so
   # they skip the probe entirely and cost nothing.
@@ -614,6 +631,7 @@ while : ; do
     worktree-remove|worktree-prune|worktree-move|clean|rm-polaris) cg_deny "$CG_HIT" "$CG_MSG_WT";;
     push-delete)                                                   cg_deny "$CG_HIT" "$CG_MSG_PUSH";;
     kill-broad)                                                    cg_deny "$CG_HIT" "$CG_MSG_KILL";;
+    branch)                                                        cg_deny "$CG_HIT" "$CG_MSG_BRANCH";;
     *)                                                             cg_deny "$CG_HIT" "$CG_MSG";;
   esac
   return 0                                  # cg_deny left the verdict in HOUT

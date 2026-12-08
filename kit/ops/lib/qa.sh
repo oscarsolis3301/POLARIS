@@ -848,7 +848,7 @@ EOF
     if [ -n "$bgp" ] && kill -0 "$bgp" 2>/dev/null; then
       fin_pending "background job $bgn still running — collect it: bash ops/polaris bg wait $bgn"
     else
-      fin_pending "background job $bgn crashed? no verdict recorded — check it: bash ops/polaris bg status $bgn"
+      fin_pending "background job $bgn crashed? no verdict recorded — close it: bash ops/polaris bg reap $bgn"
     fi
   done
   # blocked/ is NEVER a gate. CONDUCTOR.md licenses blocked "with a reason the human has been told",

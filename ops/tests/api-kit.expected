@@ -138,6 +138,7 @@ kit/ops/MANUAL.md	heading	Seal (Integrator) — what `ops/polaris seal [<date>]`
 kit/ops/MANUAL.md	heading	Sprint <n> — <goal>            (dates from the SPRINT.md header, when present)
 kit/ops/MANUAL.md	heading	Telemetry (every transition above)
 kit/ops/MANUAL.md	heading	The modular CLI — the entry script and `ops/lib/`
+kit/ops/MANUAL.md	heading	Unblock — a blocked card back to ready/
 kit/ops/MANUAL.md	heading	Wave check — the tests a wave changed, before it seals
 kit/ops/MANUAL.md	heading	`publish: direct` (default) — fold + tag locally
 kit/ops/MANUAL.md	heading	`publish: pr` v2 by hand - one link per run
@@ -370,6 +371,7 @@ kit/ops/lib/builder.sh	fn	cmd_note
 kit/ops/lib/builder.sh	fn	cmd_pack
 kit/ops/lib/builder.sh	fn	cmd_release
 kit/ops/lib/builder.sh	fn	cmd_resume
+kit/ops/lib/builder.sh	fn	cmd_unblock
 kit/ops/lib/builder.sh	fn	cmd_verify
 kit/ops/lib/builder.sh	fn	fm_append_item
 kit/ops/lib/builder.sh	fn	grant_append_owned

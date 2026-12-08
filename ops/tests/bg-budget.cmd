@@ -145,3 +145,24 @@ echo "grandchildren alive: $left"
 
 echo '== e. polaris reap: every job here has a verdict and no runner left behind =='
 printf 'reap --dry-run, jobs: %s\n' "$(bash "$KIT" reap --dry-run 2>&1 | grep -c '^would reap: job ' || true)"
+
+echo '== f. bg reap <name> closes a job whose runner died with no verdict (kit-gaps.md § 3) =='
+# fake <name> <wpid> — an rc-less job dir by hand: its runner a pid already gone, started 60 s ago
+sh -c 'exit 0' & D=$!; wait "$D"
+fake() {
+  mkdir -p "$BG/$1"; printf '%s\n' "$D" > "$BG/$1/pid"; printf '%s\n' "$2" > "$BG/$1/wpid"
+  printf '%s\n' "$(( $(date +%s) - 60 ))" > "$BG/$1/start"; printf 'true\n' > "$BG/$1/cmd"; : > "$BG/$1/log"
+}
+fake dead ""
+printf 'bare reap: %s\n' "$(bash "$KIT" bg reap 2>&1 | grep -c . || true)"
+echo "rc file after bare reap: $([ -f "$BG/dead/rc" ] && echo yes || echo no)"
+bash "$KIT" bg reap dead 2>&1
+printf 'rc: %s\n' "$(tr -d '\r\n' < "$BG/dead/rc")"
+tail -1 "$BG/dead/log"
+bash "$KIT" bg status dead >/dev/null 2>&1; echo "status rc=$?"
+printf 'second reap: %s\n' "$(bash "$KIT" bg reap dead 2>&1 | grep -c . || true)"
+sleep 300 & S=$!
+fake watched "$S"
+printf 'reap with a live watchdog: %s\n' "$(bash "$KIT" bg reap watched 2>&1 | grep -c . || true)"
+echo "rc file: $([ -f "$BG/watched/rc" ] && echo yes || echo no)"
+stop "$S"; printf '0\n' > "$BG/watched/rc"

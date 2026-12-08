@@ -1,0 +1,19 @@
+== a second check while one runs ==
+both sleepers started: yes
+⛔ check: another check is already running in this checkout (pid P, started A ago) — wait for it, or stop it: kill P
+rc=1
+names the first check: yes
+fast ran: no
+== kill -9 of the running check ==
+sleepers left: 0 · the check's own processes left: 0
+lock names the killed check: yes
+== the next check starts ==
+✅ fast
+✅ check: 1 golden(s), all green
+rc=0
+lock left behind: no
+== a lock naming another live process ==
+✅ fast
+✅ check: 1 golden(s), all green
+rc=0
+lock left behind: no
