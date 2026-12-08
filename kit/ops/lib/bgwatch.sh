@@ -264,7 +264,8 @@ bgwatch_reap() { # bgwatch_reap [<name>] — `bg reap`: for every rc-less job of
   # (never-stall § 2.6): watchdog dead or its wtick over 180 s old, and no sign of work (prog/silent,
   # else the attempt's start) for the idle kill → the hung line + the idle verdict, never a retry. A
   # live watchdog owns its job; a --serve job is never reaped. One `reaped: <name>` line per job;
-  # nothing to reap → silent, rc 0. A crashed job (dead runner) has nothing to kill: it stays rc 3.
+  # nothing to reap → silent, rc 0. A crashed job (dead runner) has nothing to kill: bare `bg reap`
+  # leaves it rc 3; `bg reap <name>` closes it red (_bgwatch_crashed, kit-gaps.md § 3).
   local root="$PRIMARY/.polaris/bg" d n c me b s a p wp now="" t k m x f B='\'
   me="${PWD//"$B"//}"
   for d in "$root"/*/; do
@@ -274,7 +275,10 @@ bgwatch_reap() { # bgwatch_reap [<name>] — `bg reap`: for every rc-less job of
     [ -z "${1:-}" ] || [ "$n" = "$1" ] || continue
     [ -f "$d/rc" ] || [ -f "$d/serve" ] && continue
     p=""; read -r p 2>/dev/null < "$d/pid" || true; p="${p%$'\r'}"
-    bg_alive "$p" && _bgwatch_mine "$p" "$d/stamp" || continue
+    if ! { bg_alive "$p" && _bgwatch_mine "$p" "$d/stamp"; }; then
+      [ -n "${1:-}" ] && _bgwatch_crashed "$d" "$n"
+      continue
+    fi
     c=""; IFS= read -r c 2>/dev/null < "$d/cwd" || true; c="${c%$'\r'}"; c="${c//"$B"//}"
     _bgwatch_same "$c" "$me" || continue
     b=""; read -r b 2>/dev/null < "$d/budget" || true; b="${b%$'\r'}"
@@ -309,6 +313,23 @@ bgwatch_reap() { # bgwatch_reap [<name>] — `bg reap`: for every rc-less job of
     rm -f "$d/killing"
     printf 'reaped: %s\n' "$n"
   done
+  return 0
+}
+
+_bgwatch_crashed() { # _bgwatch_crashed <dir> <name> — `bg reap <name>` on an rc-less, non-serve job whose
+  # runner is already gone (kit-gaps.md § 3): when its watchdog is not alive either and its attempt
+  # started over 10 s ago, write rc 1 + a log line and say so. Nothing is killed; the job's cwd is not
+  # checked (a dead runner has no owner left to protect). Anything else → silent, nothing written.
+  local d="$1" w="" s="" now
+  read -r w 2>/dev/null < "$d/wpid" || true; w="${w%$'\r'}"
+  bg_alive "$w" && return 0
+  read -r s 2>/dev/null < "$d/astart" || read -r s 2>/dev/null < "$d/start" || true; s="${s%$'\r'}"
+  case "$s" in ''|*[!0-9]*) return 0;; esac
+  now="$(date +%s)"
+  [ $(( now - s )) -gt 10 ] || return 0
+  printf 'bg: runner gone with no verdict — closed as crashed by bg reap\n' >> "$d/log"
+  printf '1\n' > "$d/rc"
+  printf 'reaped: %s (crashed — runner gone, no verdict; closed red)\n' "$2"
   return 0
 }
 

@@ -37,3 +37,13 @@ overrun: 90 1
 grandchildren alive: 0
 == e. polaris reap: every job here has a verdict and no runner left behind ==
 reap --dry-run, jobs: 0
+== f. bg reap <name> closes a job whose runner died with no verdict (kit-gaps.md § 3) ==
+bare reap: 0
+rc file after bare reap: no
+reaped: dead (crashed — runner gone, no verdict; closed red)
+rc: 1
+bg: runner gone with no verdict — closed as crashed by bg reap
+status rc=1
+second reap: 0
+reap with a live watchdog: 0
+rc file: no
