@@ -9,6 +9,9 @@ speed: projected about 20 min (target 60 min), about 1.5 h with release checks. 
 CHANGELOG or release this run — parked for the owner. Suite speed: measured, no bounded win → IDEAS.
 
 ## Burndown
+| date | done pts | remaining |
+|---|---|---|
+| 2026-12-07 | 13 | 0 |
 
 # SPRINT 31 — Never stall (7.1.0)          capacity: 60   dates: 2026-11-30–
 
