@@ -980,7 +980,7 @@ drill_bg() {
     #    crash nobody collected — and either way the run is NOT over. Invariant 4, mechanically.
     "$SELF" finish > "$T/bx3.out" 2>&1 || true
     grep -q 'background job bxghost' "$T/bx3.out" || { cat "$T/bx3.out"; echo "BG FINISH GUARD FAIL (an uncollected job must be a pending item)"; exit 1; }
-    grep -q 'bg status bxghost' "$T/bx3.out" || { cat "$T/bx3.out"; echo "BG FINISH GUARD FAIL (a dead-pid unknown must name bg status, not bg wait)"; exit 1; }
+    grep -q 'bg reap bxghost' "$T/bx3.out" || { cat "$T/bx3.out"; echo "BG FINISH GUARD FAIL (a dead-pid unknown must name bg reap, not bg wait)"; exit 1; }
     # 7) sweep: a job dir whose start is >24h old is leftover runtime state. BACKDATE it — a drill
     #    that sleeps for a threshold is a drill nobody runs. --fix rotates it; it never deletes.
     printf '%s\n' "$(( $(date +%s) - 90000 ))" > .polaris/bg/bxred/start

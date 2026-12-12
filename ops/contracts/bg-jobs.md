@@ -61,6 +61,7 @@ kit's standing settings.json allow rule.
 Any job dir with NO `rc` file → one pending line:
 `background job <name> still running — collect it: bash ops/polaris bg wait <name>`
 (dead-pid unknowns phrase it `crashed?` and name `bg status <name>` instead). Invariant 4 stays
+(T-428, kit-gaps.md § 3 replaced this: a dead-pid unknown now names `bg reap <name>`, not `bg status <name>`.)
 absolute: `bg wait` returns 0 for YOUR suites BEFORE handoff/land/seal/finish.
 
 ## Doctrine — `PROTOCOL.md § LONG COMMANDS` (T-066 writes it; the never-written recipe, once)
