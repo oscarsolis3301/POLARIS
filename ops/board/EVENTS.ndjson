@@ -2190,3 +2190,4 @@
 {"ts":1797112256,"ev":"done","id":"T-431","who":"oscar@Dino","note":"","pts":1}
 {"ts":1797112265,"ev":"done","id":"T-430","who":"oscar@Dino","note":"","pts":3}
 {"ts":1797113778,"ev":"new","id":"T-432","who":"oscar@Dino","note":"ready","pts":1}
+{"ts":1797113831,"ev":"claim","id":"T-432","who":"oscar@Dino","note":"","pts":1}
