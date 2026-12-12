@@ -80,7 +80,7 @@ worktree (§ 4.3). Retired cards' branches stay refused — they may hold unmerg
 - [ ] Every existing deny line in checkout-guard-denies still denies; hook-dispatch green
 
 ## T-430 — a lessons file for fast runs, so the next kit update and every lead read one page instead of four runs of notes
-points 3 · risk normal · landed 5b7fc940 (2026-12-12) · claimed 2026-12-12
+points 3 · risk normal · landed 5b7fc940 (2026-12-12) · claimed 2026-12-12 → done 2026-12-12
 files touched: docs/spikes/fast-runs.md
 
 ### Why
@@ -128,7 +128,7 @@ emojis.
 - [ ] the map names the file (map_delta, written at land)
 
 ## T-431 — the self-test expects finish to name bg reap for a crashed background job, so CI is green again on all three systems
-points 1 · risk normal · landed ec5ff3e4 (2026-12-12) · claimed 2026-12-12
+points 1 · risk normal · landed ec5ff3e4 (2026-12-12) · claimed 2026-12-12 → done 2026-12-12
 files touched: kit/ops/lib/selftest/policy.sh, ops/contracts/bg-jobs.md
 
 ### Why
@@ -153,3 +153,23 @@ Then search the whole repo for any other place still pinned to the old wording (
 - [ ] the finish-guard drill greps for `bg reap bxghost`, not `bg status bxghost`
 - [ ] `bg-jobs.md` carries the one-line supersede note
 - [ ] no other kit file pins the old finish wording
+
+## T-432 — "Setup leaves unblock out of its pre-approvals on purpose, so the setup check is green again"
+points 1 · risk normal · landed 0a17d8d5 (2026-12-12) · claimed 2026-12-12
+files touched: kit/ops/bootstrap.py, ops/tests/setup-narrow.cmd
+
+### Why
+T-426 added the top-level verb `unblock` to ops/polaris but never decided whether setup pre-approves
+it. The setup-narrow golden checks that every dispatched verb is either pre-approved or a named
+exclusion, so it now prints `unblock` as undecided and the close-out stays red. The decision
+(ops/contracts/kit-gaps.md § 5) is to leave it out on purpose, the same class as `approve`: it moves
+a blocked card back to work, which a person decides. So this change only names `unblock` in the two
+literal lists of excluded verbs; it adds no permission anywhere.
+
+assumed: excluded rather than pre-approved — the conductor's safe default while the owner was away;
+pre-approving it later is the owner's call and out of scope.
+
+### Acceptance
+- [ ] `kit/ops/bootstrap.py`: the comment above `_NARROW_VERBS` names `unblock` among the verbs left
+- [ ] `ops/tests/setup-narrow.cmd`: the exclusion `case` (`bg|watch|approve|uninstall|reap|step`)
+- [ ] `bash kit/ops/polaris check --only setup-narrow,perm-tools` green.
