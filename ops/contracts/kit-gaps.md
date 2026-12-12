@@ -145,5 +145,18 @@ at the primary or at a worktree on another branch → deny; `git -C <wt> switch 
 -D feat/T-1` with T-1 in a fixture done/ and no worktree → `allow`; with a worktree, or T-1 not in done/,
 or `-m` → `deny:branch`; the pinned message line for `branch` is § 4.2's. `hook-dispatch` stays green.
 
+## § 5 `unblock` and the setup pre-approval (v1.1 — 2026-12-12, plan fast-runs)
+§ 1 added a dispatched verb without deciding it in setup's narrow pre-approval (never-stall.md § 8),
+so the setup-narrow golden's "every dispatched verb is decided" line reds on `unblock`.
+- Decision: `unblock` is EXCLUDED — deliberately not pre-approved, the same class as `approve` (a move
+  a human decides). It is NOT added to `_NARROW_VERBS`, `PERMS` or `kit/.claude/settings.json`; no allow
+  rule is added anywhere, and the pre-approved verb counts do not change.
+- Every literal list of the excluded verbs names it: the `_NARROW_VERBS` comment in
+  `kit/ops/bootstrap.py` and the exclusion `case` in `ops/tests/setup-narrow.cmd`.
+- `assumed:` taken by the conductor as the safe default while the owner was away; pre-approving
+  `unblock` later is the owner's decision.
+- Check: `bash kit/ops/polaris check --only setup-narrow,perm-tools` green.
+
 ## Changelog
 - v1 2026-12-07: created for plan kit-gaps (four cards, one per section).
+- v1.1 2026-12-12: § 5 — `unblock` excluded from setup pre-approval (plan fast-runs).
