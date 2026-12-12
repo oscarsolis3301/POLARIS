@@ -2187,3 +2187,4 @@
 {"ts":1797111981,"ev":"handoff","id":"T-431","who":"oscar@Dino","note":""}
 {"ts":1797112239,"ev":"handoff","id":"T-430","who":"oscar@Dino","note":""}
 {"ts":1797112240,"ev":"all-review","id":"T-430","who":"oscar@Dino","note":"last lane landed — board is all review"}
+{"ts":1797112256,"ev":"done","id":"T-431","who":"oscar@Dino","note":"","pts":1}
