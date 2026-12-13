@@ -2363,3 +2363,4 @@
 {"ts":1797150568,"ev":"claim","id":"T-460","who":"oscar@Dino","note":"","pts":6}
 {"ts":1797150572,"ev":"claim","id":"T-463","who":"oscar@Dino","note":"","pts":2}
 {"ts":1797150887,"ev":"handoff","id":"T-463","who":"oscar@Dino","note":""}
+{"ts":1797151066,"ev":"grant","id":"T-445","who":"oscar@Dino","note":"ops/contracts/review-gate-amend-T-445.md"}
