@@ -1,0 +1,75 @@
+--- § 6 pick: a ready card of another slug of the same approval is built; a foreign one is not
+build A-1
+   fixture A-1 (1 pts, wsjf 1)
+--- § 6 foreign note: with the sibling gone only the foreign slug is queued
+finish
+   foreign queued (drain: plan): B-1
+--- § 6 promote: the sibling slug is eligible; another approval, another source, a broken record and a prefix are held
+promote
+   eligible: A-2 — bash ops/polaris next --do promotes them under the board lock
+   held: B-2 — plan beta is not this run's (alpha) — drain: plan
+   held: G-2 — plan gamma is not this run's (alpha) — drain: plan
+   held: D-2 — plan delta is not this run's (alpha) — drain: plan
+   held: P-2 — plan alph is not this run's (alpha) — drain: plan
+--- § 6 the run's own record unreadable: the run's plan stands alone, the sibling is held
+finish
+   held: A-2 — plan alpha-two is not this run's (alpha) — drain: plan
+--- a hold is the frontmatter held: only — a Notes line that begins held: yes is no hold
+integrate
+   review/: H-1
+finish
+   held for a yes: H-1
+--- § 7 publish: direct — the run's set waits for nothing, the next plan never starts here
+finish
+--- § 7 publish: pr, R-1 not landed yet: no next plan
+finish
+--- § 7 R-1 on the open wave, not sealed: no next plan (two plans never land into one wave)
+finish
+--- § 7 R-1 sealed in the base, only the PR merge left: the oldest other approved plan with a backlog card starts
+promote
+   eligible: E-3 — bash ops/polaris next --do promotes them under the board lock
+   next plan: epsilon starts while alpha alpha-two wait for the PR
+   held: Z-3 — plan zeta is not this run's (epsilon) — drain: plan
+   held: B-3 — plan beta is not this run's (epsilon) — drain: plan
+run plan after a bare next: alpha
+--- § 7 a card of the set still in ready/: no next plan
+build A-3
+--- § 7 a held card of the set (held: yes, not landed): no next plan
+finish
+--- § 7 a card of the set set aside by review: no next plan
+finish
+--- § 7 every card of the next plan held by the gate: no next plan, no run-plan write
+finish
+   nothing to promote
+   held: E-3 — contract ops/contracts/missing.md missing
+run plan: alpha
+--- § 7 next --do: the run-plan write, the note once, the next plan's card promoted
+build E-3
+   promoted: E-3
+   next plan: epsilon starts while alpha alpha-two wait for the PR
+run plan after next --do: epsilon
+--- § 8 the anchor: a lock whose builder record rows of this session all carry an agent id names CONDUCTOR
+role: CONDUCTOR
+task: C-1 (active, yours)
+run bash ops/polaris role CONDUCTOR if this context lost it
+--- § 8 one row of this session with no agent id: BUILDER
+role: BUILDER
+--- § 8 only another session's rows: BUILDER
+role: BUILDER
+--- § 8 no builder record: BUILDER
+role: BUILDER
+--- § 7 no session id: the run's plan is only a guess from the cards in flight, so no next plan starts
+next --do #1
+   nothing to promote
+   held: B-1 — plan beta is not this run's (alpha) — drain: plan
+   held: C-1 — plan gamma is not this run's (alpha) — drain: plan
+next --do #2
+   nothing to promote
+   held: B-1 — plan beta is not this run's (alpha) — drain: plan
+   held: C-1 — plan gamma is not this run's (alpha) — drain: plan
+--- the being-reviewed mark takes a 64-hex tree: a SHA-256 repository waits, never names the card again
+tree length: 64
+review T-S1
+wait
+   being reviewed: T-S1
+review T-S1

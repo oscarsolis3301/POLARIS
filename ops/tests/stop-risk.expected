@@ -1,0 +1,95 @@
+installed: yes
+--- away: the card's three answers (stop_hook_active false, then true)
+block:risk
+block:risk
+block:away
+block:away
+block:approval
+block:approval
+hop consumed: no
+--- the risk pattern: risk questions it must catch
+block:risk     Should I drop the old table?
+block:risk     Should I delete the old table?
+block:risk     Drop table users now?
+block:risk     Drop the index?
+block:risk     Deploy to prod?
+block:risk     Is the auth check enough?
+block:risk     Shall I authorize the app for the team?
+block:risk     DELETE the cache folder?
+block:risk     OK to add a new dependency for the parser?
+block:risk     Shall I run the schema migration now?
+block:risk     Ready to deploy to production?
+block:risk     Can I rotate the API token?
+block:risk     Publish the release notes?
+block:risk     This deletes the old rows for good. Go ahead?
+block:risk     Plan done.\nShould I change the login page too?
+block:risk     Which billing account gets the charge?
+block:risk     Truncate the users table?
+block:risk     Commit the .env file?
+block:risk     Refund the customer?
+block:risk     Enable SSO for the team?
+block:risk     Go live now?
+block:risk     Should I land T-5 on main?
+block:risk     Push to main and ship it?
+--- the risk pattern: ordinary questions it must not catch
+block:away     Which colour?
+block:away     Should I use tabs or spaces in the new file?
+block:away     Keep going with the next card?
+block:away     Do you prefer the short name or the long one?
+block:away     Put the button on the left or the right?
+block:away     Rename the helper to read_rows?
+block:away     Should the table have borders?
+block:away     Two columns or three?
+block:away     Reset the form after submit?
+block:away     Remove the tooltip?
+block:away     Which landing page hero?
+block:away     Is the relationship clear?
+--- only the closing line is judged; a word inside a longer word is no match
+block:away     I will clear the old logs (a delete).\nWhich colour?
+block:away     Keep the undeleted rows and the reauthored text?
+--- amend-T-486: "prod" and "auth" are whole words (plus authent, authoriz), so these are ordinary
+block:away     Which product name do we show?
+block:away     WHICH PRODUCT NAME?
+block:away     Who is the author of this page?
+--- amend-T-486 § 2, known limits: a risk word at a word start inside another word is caught (it parks, never picks)
+block:risk     Should the dropdown close on click?
+block:risk     Add a push notification?
+--- amend-T-486 § 2, known misses on purpose: table, column, price, reset, remov are not risk words
+block:away     Rename the price column?
+--- an approval question keeps its own text, whatever risk words it holds
+block:approval Shall I merge the branch?
+block:approval Do you want me to proceed?
+--- unchanged: a stop mark, the run's end, here, a line over 200 KB
+allow:question
+allow:question
+block:question
+allow:harness-cap
+block:away
+--- the real output (ordinary ladder)
+{"decision":"block","reason":"The owner is away and this is a risk question: do not pick an option yourself and do not write an assumed: line for it. Park it as a decision: bash ops/polaris defer --ask -m \"<the question>\" --option <key>=<text> (2 to 5 options), set aside what depends on it, and finish the rest. The owner answers by typing in this chat; the close lists it. Work left - next says build T-1; do it."}
+{"decision":"block","reason":"The owner approved the plan and left. Do not ask. Take the recommended option and write it down as an assumed: line; if there is no safe default, park that one piece and finish the rest. Work left - next says build T-1; do it."}
+{"decision":"block","reason":"The plan's approval covers this run: merges, needs and protected paths of its cards. Do not ask. Not covered? Set that card aside: bash ops/polaris defer --ask -m \"<the question>\" - the close lists it. Work left - next says build T-1; do it."}
+--- armed + away: a risk question blocks with the park-it text and counts; the third identical block stalls and alerts
+block:risk
+run-blocks: build T-1|1
+block:risk
+run-blocks: build T-1|2
+stalled before the third: no
+allow:stalled
+stalled: yes · the Stop gate blocked 3 times on: next says build T-1
+run-blocks: build T-1|3
+stub calls: 1
+--- armed + away: an ordinary question and an approval question keep today's rung and count
+block:run
+block:approval
+allow:stalled
+run-blocks: build T-1|3
+--- armed + away, a risk question with: wait (a real wait lets go), finish (blocks), the review route, own review
+allow:wait
+block:risk
+{"decision":"block","reason":"The owner is away and this is a risk question: do not pick an option yourself and do not write an assumed: line for it. Park it as a decision: bash ops/polaris defer --ask -m \"<the question>\" --option <key>=<text> (2 to 5 options), set aside what depends on it, and finish the rest. The owner answers by typing in this chat; the close lists it. Work left — next says review T-7; do it. Arm the pulse: CronCreate every 10 min, prompt \"bash ops/polaris pulse, then follow line 1\". If you conduct this run, spawn ONE polaris-reviewer agent for it instead, and carry on if one is already reading it."}
+being-reviewed mark: yes
+allow:own-review
+--- the real output (armed)
+{"decision":"block","reason":"The owner is away and this is a risk question: do not pick an option yourself and do not write an assumed: line for it. Park it as a decision: bash ops/polaris defer --ask -m \"<the question>\" --option <key>=<text> (2 to 5 options), set aside what depends on it, and finish the rest. The owner answers by typing in this chat; the close lists it. Work left — next says build T-1; do it. Arm the pulse: CronCreate every 10 min, prompt \"bash ops/polaris pulse, then follow line 1\"."}
+{"decision":"block","reason":"The owner approved the plan and left. Do not ask. Take the recommended option and write it down as an assumed: line; if there is no safe default, park that one piece and finish the rest. Work left — next says build T-1; do it. Arm the pulse: CronCreate every 10 min, prompt \"bash ops/polaris pulse, then follow line 1\"."}

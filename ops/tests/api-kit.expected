@@ -757,6 +757,13 @@ kit/ops/roles/INTEGRATOR.md	heading	then, per landed task, on <base>:
 kit/ops/roles/INTEGRATOR.md	heading	then, per landed task, on <base>: run-verify <ID> · done <ID>  (done's [<ID>]-in-base gate now passes)
 kit/ops/roles/INTEGRATOR.md	heading	v2 (one link per run): seal stages locally, nothing waits for a merge; `polaris sync` (top of triage/next) pulls the merged ship branch.
 kit/ops/roles/INTEGRATOR.md	heading	→ open the printed URL and merge the PR with the host's MERGE-COMMIT strategy — NEVER squash, or
+kit/ops/roles/LEAD.md	heading	After the run
+kit/ops/roles/LEAD.md	heading	ROLE: LEAD — guide chats on other machines; forward the owner's words, never build
+kit/ops/roles/LEAD.md	heading	Ready-made texts
+kit/ops/roles/LEAD.md	heading	Server steps the owner does himself
+kit/ops/roles/LEAD.md	heading	The relay text
+kit/ops/roles/LEAD.md	heading	What a relay does in 7.4.0
+kit/ops/roles/LEAD.md	heading	When you are the lead
 kit/ops/roles/PLANNER.md	heading	Carving rules added for one-link runs
 kit/ops/roles/PLANNER.md	heading	Needs you before I start
 kit/ops/roles/PLANNER.md	heading	Pointing — Fibonacci (measures blast radius + uncertainty, not hours)

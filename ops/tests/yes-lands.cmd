@@ -10,6 +10,9 @@
 # merge` on a normal-risk, unheld card refuses · `approve <ID> need:<v>` is gated by the card's needs: ·
 # `landing: integrator` prints one line and lands nothing · `approve --plan` lands the review/ cards
 # it now covers. Every refusal writes nothing. No sha, path or time is printed.
+# 7.4.0 approve-once: the self_land refusal is § 4's `set aside: <ID> waits in review/ — <reason>; …` line
+# (counted by its opening words); the --hold stdout and Notes lines are § 4's `held: <ID> … held on purpose`
+# line; approve --plan prints § 2.2's `<m> card(s) on record` and, writing the plan record, lands T-008.
 KIT_DIR="$(pwd)/kit"
 FIX="$(mktemp -d)"
 trap 'rm -rf "$FIX"' EXIT
@@ -60,10 +63,10 @@ tally() { # tally <ID> <output> — what the run did, by line count
   echo "  self-land: $(printf '%s\n' "$2" | grep -c "landing: self — continuing into land $1")"
   echo "  landed: $(printf '%s\n' "$2" | grep -c "^✅ landed $1 on ")"
   echo "  sealed: $(printf '%s\n' "$2" | grep -cE '^✅ sprint [0-9]+ (re-)?sealed — ')"
-  echo "  refusal: $(printf '%s\n' "$2" | grep -c 'risk: high never self-lands')"
+  echo "  refusal: $(printf '%s\n' "$2" | grep -c '^set aside: ')"
   echo "  queued: $(printf '%s\n' "$2" | grep -c '^queued: ')"
   echo "  column: $(col "$1") · held: $(grep -c '^held:' "ops/board/$(col "$1")/$1.md") · on main: $(git log --format=%s main | grep -cF "[$1]")"
-  grep -E '^- (yes recorded|held at handoff)' "ops/board/$(col "$1")/$1.md" | sed 's/^/  note: /'
+  grep -E '^- (yes recorded|held: )' "ops/board/$(col "$1")/$1.md" | sed 's/^/  note: /'
 }
 ship() { # ship <ID> <file> [--hold] — claim, one commit in the worktree, handoff from inside it
   bash ops/polaris claim "$1" >/dev/null 2>&1

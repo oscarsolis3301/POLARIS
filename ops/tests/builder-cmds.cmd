@@ -4,6 +4,8 @@
 # with no visual: path asks for no capture · approve --plan makes the plan the run's (§ 5.4).
 # HERMETIC, the handover-route pattern: a throwaway repo, its own board, the CLI run from INSIDE it. Every
 # absolute path is printed as <FIX>, so the bytes are the same on every machine.
+# 7.4.0 approve-once: the --hold stdout and Notes lines are § 4's `held: <ID> … held on purpose` line, and
+# approve --plan prints § 2.2's `<m> card(s) on record` line (it writes the plan record, stamps no card).
 KIT="$(pwd)/kit/ops/polaris"
 FIX="$(mktemp -d)"
 trap 'rm -rf "$FIX"' EXIT
@@ -59,7 +61,7 @@ mk ready T-H1 normal src/c.txt
 bash "$KIT" claim T-H1 >/dev/null 2>&1
 ( cd .polaris/wt/T-H1 && echo held > src/c.txt && git commit -qam "held work" ) >/dev/null 2>&1
 ( cd .polaris/wt/T-H1 && bash "$KIT" handoff T-H1 --hold --no-before "nothing on screen to photograph" 2>&1; echo "rc $?" ) | grep -E '^(✅ T-H1|held:|rc |⛔)'
-printf 'column: %s · %s · %s\n' "$(ls ops/board/review)" "$(grep -E '^held:' ops/board/review/T-H1.md)" "$(grep -F 'held at handoff' ops/board/review/T-H1.md)"
+printf 'column: %s · %s · %s\n' "$(ls ops/board/review)" "$(grep -E '^held:' ops/board/review/T-H1.md)" "$(grep -E '^- held: ' ops/board/review/T-H1.md)"
 printf 'events: %s · commit: %s\n' "$(tail -2 ops/board/EVENTS.ndjson | sed -n 's/.*"ev":"\([a-z-]*\)".*/\1/p' | tr '\n' ' ')" "$(git log -1 --format=%s refs/heads/polaris/board)"
 printf 'landed on main: %s · shots asked: %s\n' "$(git log --format=%s main | grep -c 'T-H1' || true)" "$(ls .polaris/shots 2>/dev/null | wc -l | tr -d ' ')"
 CLAUDE_CODE_SESSION_ID=bc-next bash "$KIT" next 2>&1

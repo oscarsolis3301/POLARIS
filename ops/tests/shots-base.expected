@@ -1,0 +1,19 @@
+== a. T-1 lands on the open wave, changing web/a.txt and g ==
+land rc=0
+== b. T-2 owns g, cut from the wave: no pictures asked for ==
+claim rc=0
+cut from the wave tip: yes
+diff from main names web/a.txt: yes
+verify rc=0
+visual warnings: 0
+✅ ownership clean: diff ⊆ files_owned
+   no verify: commands on task (acceptance is manual)
+✅ T-2 → review/. Lock stays until the Integrator lands it. Session may close.
+   1 ready task(s) still queued — the board hands you the next step: bash ops/polaris next
+handoff rc=0
+== c. T-3 owns web/a.txt, cut from the wave: its own screen change is still gated ==
+claim rc=0
+✅ ownership clean: diff ⊆ files_owned
+   no verify: commands on task (acceptance is manual)
+⛔ handoff refused: T-3 changed a visual: path but .polaris/shots/ has fewer than 2 captures for T-3 newer than the branch base — run the shot: line from pack BEFORE and AFTER your edit, LOOK at both, then hand off
+handoff rc=1

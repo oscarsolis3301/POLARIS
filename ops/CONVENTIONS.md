@@ -53,7 +53,7 @@ test_fast: bash kit/ops/polaris doctor --fast
 # `test:` is the WAVE gate, paid ONCE: by `qa`, by the integrator, by `finish`. An express land
 # stamps `.polaris/suite-stamp` with HEAD (6.3.0), so a following `finish` skips the suite instead of
 # paying it twice. Sharding trades CPU for wall clock — each shard pays its own ~144s spine — which
-# is why the honest instruction for this gate is `bash ops/polaris bg run test` + chunked `bg wait`,
+# is why the honest instruction for this gate is `bash ops/polaris bg run test` + one `bg wait` call,
 # NOT a foreground call: a foreground run that crosses 600s returns nothing at all and gets re-run,
 # which is exactly how the serial 805s suite used to burn whole waves.
 # CI still runs the FULL SERIAL drill on three OSes, so no coverage is lost by sharding here.

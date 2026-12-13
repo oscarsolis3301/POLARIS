@@ -1,3 +1,4 @@
+# 7.4.0 no-dead-ends: reap skips a job whose record shows it ended (rc or end file) or that has no start stamp; output unchanged
 # reap — `polaris reap [--dry-run]` stops ONLY what POLARIS started and marked (never-stall § 12.3). On
 # 2026-11-30 ~26 leaked processes slowed every check for hours because nothing could tell they were
 # POLARIS's. Pinned, through the CLI only:

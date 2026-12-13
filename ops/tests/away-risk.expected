@@ -1,0 +1,113 @@
+--- away, a risk question: the § 5 text, exact (the reason decoded from the JSON)
+  rc=0
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"The owner is away and this is a risk question: do not pick an option yourself and do not write an assumed: line for it. Park it as a decision: bash ops/polaris defer --ask -m \"<the question>\" --option <key>=<text> (2 to 5 options), set aside what depends on it, and finish the rest. The owner answers by typing in this chat; the close lists it."}}
+  decision: deny
+  reason: The owner is away and this is a risk question: do not pick an option yourself and do not write an assumed: line for it. Park it as a decision: bash ops/polaris defer --ask -m "<the question>" --option <key>=<text> (2 to 5 options), set aside what depends on it, and finish the rest. The owner answers by typing in this chat; the close lists it.
+  says take the recommended option: False
+--- away, an ordinary question: PG_SAY, as before
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"The owner approved the plan and left. Do not ask. Take the recommended option and write it down as an assumed: line; if there is no safe default, park that one piece and finish the rest."}}
+  rc=0
+--- here (default mode), a risk question: no output at all
+  stdout bytes: 0
+allow:here
+allow:here
+--- every away mode: the risk word decides
+  auto: deny:away-risk / deny:away
+  bypassPermissions: deny:away-risk / deny:away
+  dontAsk: deny:away-risk / deny:away
+--- each word of the pattern, at the start, after a space, after punctuation, any case
+  merge now?                                                 deny:away-risk
+  Approve the plan?                                          deny:away-risk
+  Change the SCHEMA?                                         deny:away-risk
+  run the migration?                                         deny:away-risk
+  delete it?                                                 deny:away-risk
+  ok to drop table users?                                    deny:away-risk
+  Should I drop the old table?                               deny:away-risk
+  drop the column?                                           deny:away-risk
+  add a dependency?                                          deny:away-risk
+  rotate the secret?                                         deny:away-risk
+  reset the password?                                        deny:away-risk
+  new token?                                                 deny:away-risk
+  which credentials?                                         deny:away-risk
+  push to production?                                        deny:away-risk
+  (prod) or staging?                                         deny:away-risk
+  Deploy to prod?                                            deny:away-risk
+  prod                                                       deny:away-risk
+  deploy?                                                    deny:away-risk
+  publish the page?                                          deny:away-risk
+  cut a release?                                             deny:away-risk
+  force-push the branch?                                     deny:away-risk
+  force push?                                                deny:away-risk
+  payment flow?                                              deny:away-risk
+  billing page?                                              deny:away-risk
+  spend money?                                               deny:away-risk
+  change a permission?                                       deny:away-risk
+  new account?                                               deny:away-risk
+  sign-in page?                                              deny:away-risk
+  signin page?                                               deny:away-risk
+  sign in page?                                              deny:away-risk
+  login page?                                                deny:away-risk
+  auth or not?                                               deny:away-risk
+  authentication?                                            deny:away-risk
+  Authorize the app?                                         deny:away-risk
+  needs auth                                                 deny:away-risk
+--- a word inside a longer word, after a letter: ordinary
+  Should it emerge?                                          deny:away
+  Can you reproduce it?                                      deny:away
+  Unmerged?                                                  deny:away
+  Which product name do we show?                             deny:away
+  Who is the author of this page?                            deny:away
+  Products or authors?                                       deny:away
+--- after a JSON escape (a newline, a quote, a backslash): still the start of a word
+  line one\nmerge?                                           deny:away-risk
+  say \"deploy\" now?                                        deny:away-risk
+  a\\delete?                                                 deny:away-risk
+--- the final pattern (one-decision-amend-T-486 § 1): risk
+  Truncate the users table?                                  deny:away-risk
+  Commit the .env file?                                      deny:away-risk
+  Refund the customer?                                       deny:away-risk
+  Should I land T-5 on main?                                 deny:away-risk
+  Push to main and ship it?                                  deny:away-risk
+  rm -rf the build dir?                                      deny:away-risk
+  wipe the cache?                                            deny:away-risk
+  Rotate the API key?                                        deny:away-risk
+  Go live today?                                             deny:away-risk
+  Turn on 2FA?                                               deny:away-risk
+  Use SSO?                                                   deny:away-risk
+  ship                                                       deny:away-risk
+--- the final pattern: not risk (table, column, price, reset, remov are deliberately out)
+  Should the table have borders?                             deny:away
+  Reset the form after submit?                               deny:away
+  Remove the tooltip?                                        deny:away
+  Which landing page hero?                                   deny:away
+  Landscape or portrait?                                     deny:away
+  Shipping label colour?                                     deny:away
+  Which price column?                                        deny:away
+--- review round 1: an ordinary question over a risky option is a risk question
+deny:away-risk
+--- review round 1: a risky label alone, a risky description alone
+deny:away-risk
+deny:away-risk
+--- the word only in the header: still not judged, ordinary
+deny:away
+--- review round 1: several questions, only the second has a risky option
+deny:away-risk
+--- the same two questions with no risky option: ordinary
+deny:away
+--- a fake "question" key written inside the header text: ordinary
+deny:away
+--- the second of two questions is a risk question: the § 5 text
+deny:away-risk
+--- spaces around the colon, as JSON allows
+deny:away-risk
+--- no tool_input, an empty one, garbage: the answers they had before
+deny:away
+deny:away
+allow:error
+--- review round 1: the hook cannot judge (no sed and no grep, or no grep) — parked, never picked
+  no sed, no grep: deny:away-risk
+  sed, no grep:    deny:away-risk
+  sed and grep fail (exit 2): deny:away-risk
+  both present (the control): deny:away
+--- the sourced _pg_hook says exactly what the standalone script says (hook-dispatch § 1)
+  same: 458 bytes

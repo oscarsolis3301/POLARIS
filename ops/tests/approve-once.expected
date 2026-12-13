@@ -1,0 +1,89 @@
+installed: yes
+== 1. here: the plan approved in plan mode, cards filed before and after, no approve call
+presence: here
+  T-001 ready — nothing to wait for
+  approved: plan here — the owner's yes (plan) is on record; it covers every card of this plan, whenever it is filed
+  T-002 ready — nothing to wait for
+record here:
+  approved|EPOCH|plan|ao-here|WHO|DATE|the owner approved the plan in this session
+  session|ao-here|DATE
+  card|T-001|ao-here|DATE
+  card|T-002|ao-here|DATE
+  handoff rc=0
+  landed: 1
+  column: review · held: 0 · stamped entries: 0 · on main: 0
+  handoff rc=0
+  approved: T-002 lands on plan here's approval (risk: high) — the close names it
+  landed: 1
+  column: done · held: 0 · stamped entries: 0 · on main: 1
+  the first card, after the high card's seal:
+  column: done · held: 0 · stamped entries: 0 · on main: 1
+== 2. auto mode: the run armed with no plan shown, a risk: high card with needs: [schema]
+presence: away
+  T-003 ready — nothing to wait for
+  approved: plan run — the owner's yes (auto) is on record; it covers every card of this plan, whenever it is filed
+record run:
+  approved|EPOCH|auto|ao-auto|WHO|DATE|a run started in auto mode with no plan shown
+  session|ao-auto|DATE
+  card|T-003|ao-auto|DATE
+  handoff rc=0
+  approved: T-003 lands on plan run's approval (risk: high) — the close names it
+  landed: 1
+  column: done · held: 0 · stamped entries: 0 · on main: 1
+== 3. a held card stays held across approve --plan, run once and again
+  T-004 ready — nothing to wait for
+  T-005 ready — nothing to wait for
+  handoff rc=0
+  held: T-004 waits in review/ — held on purpose, so the plan's approval does not land it; to lift the hold: bash ops/polaris approve T-004 merge -m "<their words>" — it lands by itself
+  landed: 0
+  column: review · held: 1 · stamped entries: 0 · on main: 0
+  note: - held: T-004 waits in review/ — held on purpose, so the plan's approval does not land it; to lift the hold: bash ops/polaris approve T-004 merge -m "<their words>" — it lands by itself
+  approve --plan (once) rc=0
+  ✅ approved plan hold: 2 card(s) on record — a card filed later in a session bound to it is covered too
+  landing lines: 0
+  column: review · held: 1 · stamped entries: 0 · on main: 0
+  approve --plan (again) rc=0
+  ✅ approved plan hold: 2 card(s) on record — a card filed later in a session bound to it is covered too
+  landing lines: 0
+  column: review · held: 1 · stamped entries: 0 · on main: 0
+record hold:
+  approved|EPOCH|hand|-|WHO|DATE|the owner's yes, once
+  card|T-005|-|DATE
+  card|T-004|-|DATE
+  a real front-matter hold does not hold back the seal: r2 lands and seals, T-004 stays
+  handoff rc=0
+  approved: T-005 lands on plan hold's approval (risk: high) — the close names it
+  landed: 1
+  column: done · held: 0 · stamped entries: 0 · on main: 1
+  sealed: 1 · mid-wave: 0
+  column: review · held: 1 · stamped entries: 0 · on main: 0
+== 4. autonomy: standard: no record, the card is set aside
+  T-006 ready — nothing to wait for
+record std:
+  (no record)
+  handoff rc=0
+  set aside: T-006 waits in review/ — autonomy: standard; the rest goes on. The owner's one yes for the plan: bash ops/polaris approve --plan std -m "<their words>"
+  landed: 0
+  column: review · held: 0 · stamped entries: 0 · on main: 0
+== 5. a Notes line that starts held: yes is no hold: the sibling still holds back the seal
+  T-007 ready — nothing to wait for
+  T-008 ready — nothing to wait for
+  approved: plan pair — the owner's yes (plan) is on record; it covers every card of this plan, whenever it is filed
+  handoff rc=0
+  landed: 0
+  column: review · held: 0 · stamped entries: 0 · on main: 0
+  T-008 front matter held: 0 · lines starting held: 1
+  handoff rc=0
+  approved: T-007 lands on plan pair's approval (risk: high) — the close names it
+  landed: 1
+  column: review · held: 0 · stamped entries: 0 · on main: 0
+  sealed: 0 · mid-wave: 1
+== 6. the approved: line is printed only once the land went through
+  T-009 ready — nothing to wait for
+  approved: plan nosprint — the owner's yes (plan) is on record; it covers every card of this plan, whenever it is filed
+  handoff rc=0
+  landed: 0
+  column: review · held: 0 · stamped entries: 0 · on main: 0
+  sprint note: 1
+== nobody typed approve for a card
+approve events: 0 · approve-plan events: 1 · away-yes events: 5

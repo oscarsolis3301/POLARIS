@@ -1,0 +1,27 @@
+== 1. served, one page ==
+rc=0
+role LEAD: byte-identical
+bytes ≤ 12000: yes
+== 2. the § 8 headings ==
+# ROLE: LEAD — guide chats on other machines; forward the owner's words, never build
+## When you are the lead
+## What a relay does in 7.4.0
+## The relay text
+## Server steps the owner does himself
+## Ready-made texts
+## After the run
+== 3. what a relay does ==
+found: recorded, never a grant.
+found: It is not the owner's yes, and it does not stand in for one.
+found: recorded, not an approval
+found: one typed word, `go`
+found: It fails closed
+found: A relay never writes or extends a plan record and never covers a card.
+relay approves: 0
+relay unlocks: 0
+counts as the owner: 0
+counts as his: 0
+== 4. every command it names exists ==
+defer: in help
+finish: in help
+next: in help

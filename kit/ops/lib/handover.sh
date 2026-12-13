@@ -29,7 +29,16 @@ next_landable() { # next_landable — row 1's predicate, ONE pass over review/ a
   NX_REV_OK=""; NX_REV_HUMAN=""; NX_REV_HELD=""; NX_REV_REVIEW=""; NX_REV_WHY=""; NX_LEASE=absent; NX_LEASE_WHO=""; NX_LEASE_M=0
   for f in "$BOARD/review/"*.md; do [ -e "$f" ] || break
     id="${f##*/}"; id="${id%.md}"
-    [ "$held" = "-" ] && held="$hnl$(grep -lE '^held:[[:space:]]*yes' "$BOARD/review/"*.md 2>/dev/null)$hnl"
+    # the hold is the card's frontmatter `held:` (fm_get, as the landing code reads it), never a Notes
+    # line that begins `held: yes`. ONE grep names the files that could hold; fm_get runs only on those.
+    if [ "$held" = "-" ]; then
+      held="$hnl"
+      while IFS= read -r e; do
+        [ -n "$e" ] && [ "$(fm_get held "$e" 2>/dev/null || true)" = yes ] && held="$held$e$hnl"
+      done <<EOF_HELD
+$(grep -lE '^held:[[:space:]]*yes' "$BOARD/review/"*.md 2>/dev/null)
+EOF_HELD
+    fi
     case "$held" in *"$hnl$f$hnl"*)
       ap="$(approved_entries "$f")"
       if [ -n "$ap" ] && plan_covers "$f" >/dev/null 2>&1; then
@@ -111,9 +120,24 @@ _nx_own() { # _nx_own <ID> — rc 0 when this session's MAIN thread built the ca
   [ "${m%$'\r'}" = "$sid" ]
 }
 
+_nx_sub() { # _nx_sub <ID> — rc 0 when this session's rows in the card's builder record (review-gate.md
+  # § 12.2, <primary>/.polaris/agents/<ID>.tsv) ALL carry an agent id: its subagents built the card, the
+  # session did not (no-dead-ends § 8). Any row of this session with agent id `-` (or none), no row of
+  # this session, or no record ⇒ rc 1, today's answer. Builtins only: the anchor hook's 10 s clock.
+  local sid="${CLAUDE_CODE_SESSION_ID:--}" f="$PRIMARY/.polaris/agents/$1.tsv" v r a m seen=1
+  [ "$sid" != "-" ] && [ -f "$f" ] || return 1
+  while IFS="$POLARIS_TAB" read -r v r a m; do
+    [ "$r" = "$sid" ] || continue
+    case "${a%$'\r'}" in ''|-) return 1;; esac
+    seen=0
+  done < "$f" 2>/dev/null
+  return "$seen"
+}
+
 _nx_being() { # _nx_being <ID> <tree now> — rc 0 when a reviewer is reading the card now (amend-T-448
   # § 3): the Stop hook's mark <primary>/.polaris/reviewing/<ID> is a regular file of exactly ONE line
-  # `<epoch><TAB><tree>` — epoch 1-11 digits, no leading zero, at most now + 60; tree 40 lowercase hex —
+  # `<epoch><TAB><tree>` — epoch 1-11 digits, no leading zero, at most now + 60; tree 40 lowercase hex
+  # (SHA-1) or 64 (a SHA-256 repository) —
   # younger than NX_REVIEWING_SECS, naming the branch's tree now, newer than the record's latest round.
   # Anything else is no mark (the card is named), so this file can never fail `next` (§ 3.1).
   local f="$PRIMARY/.polaris/reviewing/$1" e="" t="" x="" now r n c re=0
@@ -124,7 +148,7 @@ _nx_being() { # _nx_being <ID> <tree now> — rc 0 when a reviewer is reading th
   case "$e" in [1-9]|[1-9]*[0-9]) ;; *) return 1;; esac
   case "$e" in *[!0-9]*) return 1;; esac
   [ "${#e}" -le 11 ] || return 1
-  [ "${#t}" -eq 40 ] || return 1
+  [ "${#t}" -eq 40 ] || [ "${#t}" -eq 64 ] || return 1
   case "$t" in *[!0-9a-f]*) return 1;; esac
   [ "$t" = "$2" ] || return 1
   now="${EPOCHSECONDS:-$(date +%s)}"
@@ -153,6 +177,30 @@ _nx_inwt() { # _nx_inwt <worktree path> — rc 0 when $PWD is that folder or bel
   return "$vk"
 }
 
+_nx_pset() { # _nx_pset <slug> — no-dead-ends § 6: NX_PSET = the run's plan set, space-wrapped: every slug
+  # _plan_set (presence.sh) prints for <slug>, which shares its approval; a slug with no valid record —
+  # or no record file at all, checked first so it costs no fork — stands alone. Cached per slug for the
+  # process: one `next` reads the record once, for picking and promoting alike.
+  local s
+  [ -n "${NX_PSET_OF+x}" ] && [ "$NX_PSET_OF" = "$1" ] && return 0
+  NX_PSET_OF="$1"; NX_PSET=" $1 "
+  [ -n "$1" ] && [ -f "$BOARD/approvals/$1.tsv" ] && declare -F _plan_set >/dev/null 2>&1 || return 0
+  s="$(_plan_set "$1" 2>/dev/null)" || return 0
+  s=" ${s//$'\n'/ } "
+  case "$s" in *" $1 "*) NX_PSET="$s";; esac
+  return 0
+}
+
+_nx_inset() { # _nx_inset <plan> — rc 0 when a card's plan: belongs to the run's plan set (NX_PSET, set by
+  # _nx_pset): the run's plan itself, exactly as before, or a slug of its set — matched whole, and only
+  # a well-formed slug (no blank, no glob) can match a set member.
+  [ -n "$1" ] || return 1
+  [ "$1" = "$NX_PSET_OF" ] && return 0
+  case "$1" in *[!A-Za-z0-9._-]*) return 1;; esac
+  case "$NX_PSET" in *" $1 "*) return 0;; esac
+  return 1
+}
+
 next_claimable() { # next_claimable — row 3's predicate: the top-wsjf ready task (ties by ID) that is
   # unlocked, not in this session's `avoid` list and not foreign. Foreign = drain: plan AND a
   # recorded session plan (<dir>/plan exists and is non-empty) AND the task's plan: is EMPTY or ≠
@@ -163,13 +211,15 @@ next_claimable() { # next_claimable — row 3's predicate: the top-wsjf ready ta
   local d f id w pl drain myplan="" have="" cands="" title pts
   d="$(next_dir)"; drain="$(cfg drain plan)"
   if [ -f "$d/plan" ]; then myplan="$(tr -d ' \r\n' < "$d/plan")"; [ -n "$myplan" ] && have=1; fi
+  # no-dead-ends § 6: "≠ that plan" reads "not in that plan's set" — the slugs one approval covers
+  [ "$drain" = "plan" ] && [ -n "$have" ] && _nx_pset "$myplan"
   NX_BUILD=""; NX_BUILD_NOTE=""; NX_FOREIGN=""; NX_READY_N=0
   for f in "$BOARD/ready/"*.md; do [ -e "$f" ] || break
     id="${f##*/}"; id="${id%.md}"; NX_READY_N=$(( NX_READY_N + 1 ))
     [ -d "$LOCKS/$id" ] && continue
     grep -qx "$id" "$d/avoid" 2>/dev/null && continue
     pl="$(fm_get plan "$f" 2>/dev/null || true)"
-    if [ "$drain" = "plan" ] && [ -n "$have" ] && { [ -z "$pl" ] || [ "$pl" != "$myplan" ]; }; then
+    if [ "$drain" = "plan" ] && [ -n "$have" ] && ! _nx_inset "$pl"; then
       NX_FOREIGN="${NX_FOREIGN:+$NX_FOREIGN }$id"; continue
     fi
     w="$(fm_get wsjf "$f")"; case "$w" in ''|*[!0-9.]*) w=0;; esac
@@ -195,9 +245,9 @@ next_promote() { # next_promote [--do] — row 4's scan, and `--do`'s worker. Ev
   # v2: under `drain: plan` a candidate carrying a DIFFERENT plan slug than this run's is HELD by
   # name, never adopted — one "go" authorises one plan, and the refusal is reported, not silent.
   local mode="${1:-}" f id w cands="" acc="" pts v d g gid cpat apat over deps others
-  local drain myplan="" pl pdir wt dc have="" row con dl st cl nl='
+  local drain myplan="" pl pdir wt dc have="" row con dl st cl mpf="" nxw="" nl='
 '
-  NX_ELIGIBLE=""; NX_PROMOTED=""; NX_HELD=""
+  NX_ELIGIBLE=""; NX_PROMOTED=""; NX_HELD=""; NX_NEXT_PLAN=""
   set --
   for f in "$BOARD/backlog/"*.md; do [ -e "$f" ] || break
     v=""; IFS= read -r v 2>/dev/null < "$f" || true
@@ -215,6 +265,7 @@ next_promote() { # next_promote [--do] — row 4's scan, and `--do`'s worker. Ev
   # exactly as v1 did. The two reads are next_claimable's, so "foreign" means one thing in both passes.
   drain="$(cfg drain plan)"; pdir="$(next_dir)"
   [ -f "$pdir/plan" ] && myplan="$(tr -d ' \r\n' < "$pdir/plan")"
+  [ -n "$myplan" ] && [ -n "${CLAUDE_CODE_SESSION_ID:-}" ] && mpf=1   # read, never guessed (§ 7 needs it)
   if [ -z "$myplan" ] && [ "$drain" = plan ]; then
     set --
     for g in "$BOARD/ready/"*.md "$BOARD/active/"*.md "$BOARD/review/"*.md; do [ -e "$g" ] && set -- "$@" "$g"; done
@@ -239,6 +290,11 @@ EOF_PL
   # gate — building never stops for a seal. ONE git call, and only when review/ holds anything.
   local c_landed=" "
   [ "$c_review" = " " ] || c_landed=" $(_wave_landed - $c_review) "
+  # no-dead-ends § 6: a card is this run's when its plan: is in the set of P's approval (P alone without one)
+  if [ "$drain" = plan ] && [ -n "$myplan" ]; then
+    _nx_pset "$myplan"
+    [ -n "$mpf" ] && _np_next "$cands" "$c_landed" && myplan="$NX_NEXT_PLAN"
+  fi
   while IFS= read -r row; do
     [ -n "$row" ] || continue
     row="${row#*$POLARIS_TAB}"; id="${row%%$POLARIS_TAB*}"; row="${row#*$POLARIS_TAB}"
@@ -282,7 +338,7 @@ EOF_DEP
     # the plan gate, ahead of the disjointness loop: a candidate with NO plan: is never foreign (the
     # rule next_claimable applies to ready/, so riders still flow), and a foreign one is held WITH ITS
     # REASON — a silent drop lands in neither the eligible nor the held list and reads as a bug (T-130).
-    if [ -z "$over" ] && [ "$drain" = plan ] && [ -n "$myplan" ] && [ -n "$pl" ] && [ "$pl" != "$myplan" ]; then
+    if [ -z "$over" ] && [ "$drain" = plan ] && [ -n "$myplan" ] && [ -n "$pl" ] && ! _nx_inset "$pl"; then
       over="held: $id — plan $pl is not this run's ($myplan) — drain: plan"
     fi
     # already held: skip the disjointness walk — it can never overwrite a reason once one is set
@@ -309,6 +365,7 @@ EOF_CPAT
     [ -n "$over" ] && { NX_HELD="$NX_HELD   $over
 "; continue; }
     NX_ELIGIBLE="${NX_ELIGIBLE:+$NX_ELIGIBLE }$id"
+    [ -n "$NX_NEXT_PLAN" ] && _nx_inset "$pl" && nxw=1   # § 7: a card of the next plan passed the gate
     if [ "$mode" = "--do" ]; then
       mv "$f" "$BOARD/ready/$id.md"; set_fm status ready "$BOARD/ready/$id.md"
       evt promote "$id" "deps done: ${deps:-none}" "$pts"; f="$BOARD/ready/$id.md"
@@ -320,13 +377,105 @@ EOF_CPAT
   done <<EOF_CAND
 $(printf '%s\n' "$cands" | sort -t "$POLARIS_TAB" -k1,1rn -k2,2)
 EOF_CAND
+  # § 7: a next plan none of whose cards passed the gate does not start — its note (NX_HELD's first
+  # line, written by _np_next) goes, and nothing is written
+  if [ -n "$NX_NEXT_PLAN" ] && [ -z "$nxw" ]; then
+    NX_HELD="${NX_HELD#*$nl}"; NX_NEXT_PLAN=""
+  fi
   if [ "$mode" = "--do" ]; then
     NX_PROMOTED="$NX_ELIGIBLE"
+    # § 7: the run-plan write approve --plan makes — only once a card of the next plan was promoted, so
+    # a next plan whose every card is held never takes the run over. Inside the mutex, before the commit.
+    if [ -n "$nxw" ]; then
+      { mkdir -p "$pdir" && printf '%s\n' "$NX_NEXT_PLAN" > "$pdir/plan"; } 2>/dev/null || true
+    fi
     # ONE commit for the pass; the moved set carries EVENTS.ndjson, so every `evt promote` rides it.
     [ -n "$NX_PROMOTED" ] && { board_commit "chore(board): promote $NX_PROMOTED"; sync_board; }
     mutex_off; trap - EXIT
   fi
   [ -n "$NX_ELIGIBLE" ]
+}
+
+_np_next() { # _np_next <rows> <landed> — no-dead-ends § 7, asked by next_promote under `drain: plan` only
+  # when the run's plan was READ from this session's plan file (a session id set, never the guess from
+  # the cards in flight: once two plans are in flight that guess is empty and nothing would filter), with
+  # NX_PSET set: rc 0 when the next approved plan starts now, its slug in NX_NEXT_PLAN and NX_PSET widened
+  # to its set. Only under `publish: pr`, and only when the run's set has nothing left but its PR merge:
+  # no card of the set in backlog/ (<rows>, _np_rows'), ready/ or active/, and every one in review/ landed
+  # on a sealed wave — its `[<ID>]` subject in $BASE and not on the open wave (<landed>, the caller's
+  # _wave_landed list) — so two plans never land into one wave. The next plan = the valid record (line 1
+  # a well-formed approved row) with the oldest epoch, not in the set, that has a card in backlog/; never
+  # inferred from a card. Its note rides NX_HELD, so `next` prints it once; next_promote --do writes the
+  # run-plan file only after a card of it was promoted. Forks: none while a card of the set is in
+  # backlog/, ready/ or active/ (the normal state mid-run) — the columns are read with builtins; then
+  # one cfg, and one git log when the set has review/ cards.
+  local rows="$1" landed="$2" row pl bpl=" " g id rv="" s l e best="" be="" subj old nl='
+'
+  NX_NEXT_PLAN=""
+  while IFS= read -r row; do
+    [ -n "$row" ] || continue
+    row="${row#*$POLARIS_TAB}"; row="${row#*$POLARIS_TAB}"; row="${row#*$POLARIS_TAB}"; row="${row#*$POLARIS_TAB}"
+    pl="${row%%$POLARIS_TAB*}"
+    _nx_inset "$pl" && return 1   # the run's set still has a card in backlog/
+    case "$pl" in ''|*[!A-Za-z0-9._-]*) continue;; esac
+    case "$bpl" in *" $pl "*) ;; *) bpl="$bpl$pl ";; esac
+  done <<EOF_NR
+$rows
+EOF_NR
+  [ "$bpl" != " " ] || return 1
+  for g in "$BOARD/ready/"*.md "$BOARD/active/"*.md "$BOARD/review/"*.md; do
+    [ -f "$g" ] || continue
+    _nx_plan_of "$g"; _nx_inset "$NX_PL" || continue
+    case "$g" in "$BOARD/review/"*) id="${g##*/}"; rv="$rv ${id%.md}";; *) return 1;; esac
+  done
+  [ "$(cfg publish direct)" = pr ] || return 1
+  if [ -n "$rv" ]; then
+    set --
+    for id in $rv; do
+      case "$landed" in *" $id "*) return 1;; esac
+      set -- "$@" --grep "[$id]"
+    done
+    subj="$(git -C "$PRIMARY" log --fixed-strings "$@" --format=%s "$BASE" -- 2>/dev/null)" || return 1
+    subj="${subj//$'\r'/}"
+    for id in $rv; do
+      case "$subj$nl" in *"[$id]$nl"*) ;; *) return 1;; esac
+    done
+  fi
+  for g in "$BOARD"/approvals/*.tsv; do
+    [ -f "$g" ] && [ -r "$g" ] || continue
+    s="${g##*/}"; s="${s%.tsv}"
+    _plan_record_path "$s" >/dev/null 2>&1 || continue
+    case "$NX_PSET" in *" $s "*) continue;; esac
+    case "$bpl" in *" $s "*) ;; *) continue;; esac
+    l=""; { IFS= read -r l || [ -n "$l" ]; } 2>/dev/null < "$g" || continue
+    l="${l%$'\r'}"; _plan_record_ok "$l" 2>/dev/null || continue
+    e="${l#*$POLARIS_TAB}"; e="${e%%$POLARIS_TAB*}"
+    [ "${#e}" -le 18 ] || continue
+    if [ -z "$best" ] || [ "$e" -lt "$be" ]; then best="$s"; be="$e"; fi
+  done
+  [ -n "$best" ] || return 1
+  old="${NX_PSET# }"; old="${old% }"
+  NX_NEXT_PLAN="$best"; _nx_pset "$best"
+  NX_HELD="$NX_HELD   next plan: $best starts while $old wait for the PR
+"
+  return 0
+}
+
+_nx_plan_of() { # _nx_plan_of <task.md> — NX_PL = the file's frontmatter plan: as fm_get reads it (first
+  # match inside the first --- block, the " #" comment stripped, blanks trimmed), builtins only.
+  local l fs=0
+  NX_PL=""
+  while IFS= read -r l || [ -n "$l" ]; do
+    l="${l%$'\r'}"
+    if [ "$l" = "---" ]; then fs=$((fs + 1)); [ "$fs" -lt 2 ] || return 0; continue; fi
+    [ "$fs" -eq 1 ] || continue
+    case "$l" in plan:*) ;; *) continue;; esac
+    l="${l#plan:}"
+    case "$l" in *[[:blank:]]#*) l="${l%%[[:blank:]]#*}";; esac
+    l="${l#"${l%%[![:blank:]]*}"}"; l="${l%"${l##*[![:blank:]]}"}"
+    NX_PL="$l"; return 0
+  done < "$1" 2>/dev/null
+  return 0
 }
 
 _np_rows() { # _np_rows <task.md…> — next_promote's one pass (hour.md § 8): per file one row
@@ -656,7 +805,8 @@ EOF_DD
 }
 
 next_brief() { # next_brief — `--brief`: ≤8 lines, no `|` anywhere, markers verbatim, so a compacted
-  # chat re-anchors from disk: role (my live lock on an active task ⇒ BUILDER · lease mine ⇒
+  # chat re-anchors from disk: role (my live lock on an active task ⇒ BUILDER, or CONDUCTOR when its
+  # builder record says this session's subagents built it (_nx_sub, no-dead-ends § 8) · lease mine ⇒
   # INTEGRATOR · else none) · task and worktree (only with a lock, and only when the dir exists) ·
   # up to three of MY last events, newest first · line 1 of `next` · the role file it implies (omitted at `role: none`).
   local sid lk id="" col="" role=none wt n line1 rfile now ts ev eid line m
@@ -669,7 +819,8 @@ next_brief() { # next_brief — `--brief`: ≤8 lines, no `|` anywhere, markers 
       id="${lk##*/}"; col="$(task_col "$id" 2>/dev/null || true)"; break
     done
   fi
-  [ -n "$id" ] && [ "$col" = active ] && role=BUILDER
+  # no-dead-ends § 8: a lock its subagents took (the builder record names an agent id) is a CONDUCTOR's
+  if [ -n "$id" ] && [ "$col" = active ]; then role=BUILDER; _nx_sub "$id" && role=CONDUCTOR; fi
   if [ "$role" = none ]; then next_landable >/dev/null 2>&1 || true; [ "$NX_LEASE" = mine ] && role=INTEGRATOR; fi
   printf 'role: %s\n' "$role"
   [ -n "$id" ] && printf 'task: %s (%s, yours)\n' "$id" "${col:-unknown}"
@@ -703,6 +854,49 @@ EOF_EV
   return 0
 }
 
+_next_decisions() { # _next_decisions — one-decision.md § 4: a `   decision open:` line per open decision, in
+  # file order, after everything else. Builtins only: no folder, no forks, no lines. A file that is not
+  # a well-formed decision (§ 1), unreadable, or already answered is skipped silently; never fails.
+  local f did T=$'\t' line k a b kind slug sid risk q nopt keys key1 ans ok ln out=""
+  for f in "$BOARD/decisions/"D-*.tsv; do [ -f "$f" ] || continue
+    did="${f##*/}"; did="${did%.tsv}"
+    case "$did" in D-[0-9]*-????) ;; *) continue;; esac
+    k="${did#D-}"; case "${k%%-*}" in *[!0-9]*) continue;; esac
+    case "${k#*-}" in *-*|*[!a-z2-7]*) continue;; esac
+    nopt=0; keys=" "; key1=""; ans=0; ok=1; ln=0; kind=""; slug=""; q=""
+    { while IFS= read -r line || [ -n "$line" ]; do
+        line="${line%$'\r'}"; ln=$((ln + 1))
+        if [ "$ln" -eq 1 ]; then
+          IFS="$T" read -r k a b kind slug sid risk q <<< "$line"
+          [ "$k" = open ] || { ok=0; break; }
+          case "$a" in ''|*[!0-9]*) ok=0; break;; esac
+          case "$kind" in choice) ;; plan) { [ -n "$slug" ] && [ "$slug" != "-" ]; } || { ok=0; break; };; *) ok=0; break;; esac
+          case "$risk" in yes|no) ;; *) ok=0; break;; esac
+          { [ -n "$sid" ] && [ -n "$q" ]; } || { ok=0; break; }
+          continue
+        fi
+        case "$line" in
+          option"$T"*)
+            IFS="$T" read -r k a b <<< "$line"
+            case "$a" in ''|[!a-z0-9]*|*[!a-z0-9-]*) ok=0; break;; esac
+            [ "${#a}" -le 24 ] || { ok=0; break; }
+            case "$keys" in *" $a "*) ok=0; break;; esac
+            { [ -n "$b" ] && [ "${#b}" -le 120 ]; } || { ok=0; break; }
+            keys="$keys$a "; nopt=$((nopt + 1)); [ -n "$key1" ] || key1="$a";;
+          answer|answer"$T"*) ans=1;;
+        esac
+      done; } < "$f" 2>/dev/null || continue
+    { [ "$ok" -eq 1 ] && [ "$ans" -eq 0 ] && [ "$nopt" -ge 2 ] && [ "$nopt" -le 5 ] && [ "$ln" -ge 1 ]; } || continue
+    if [ "$kind" = plan ]; then
+      case "$keys" in " go hold "|" hold go ") ;; *) continue;; esac
+      out="$out   decision open: $did — $q (answer by typing: POLARIS decision $did for plan $slug: go)"$'\n'
+    else
+      out="$out   decision open: $did — $q (answer by typing: POLARIS decision $did: $key1)"$'\n'
+    fi
+  done
+  [ -z "$out" ] || printf '%s' "$out"
+  return 0
+}
 cmd_next() { # next [--do|--brief] — dispatch. Bare: the route, read-only. --do: promote under the
   # board lock, then the FRESH route on line 1 (a verb under every flag, so a caller never parses),
   # the promote notes (`promoted:` · `held:` · `nothing to promote`), and `drift` as the audit any
@@ -712,7 +906,7 @@ cmd_next() { # next [--do|--brief] — dispatch. Bare: the route, read-only. --d
   case "${1:-}" in
     # bare: the route, then every `held:` line the promote scan wrote — after the row's own notes,
     # so line 2 stays the row's note for the hook. Rows 0 and 1 never scan, so they print none.
-    '')      NX_HELD=""; next_route; [ -n "$NX_HELD" ] && printf '%s' "$NX_HELD";;
+    '')      NX_HELD=""; next_route; [ -n "$NX_HELD" ] && printf '%s' "$NX_HELD"; _next_decisions;;
     --brief) next_brief;;
     --do)
       next_promote --do || true
@@ -720,6 +914,7 @@ cmd_next() { # next [--do|--brief] — dispatch. Bare: the route, read-only. --d
       next_route
       if [ -n "$promoted" ]; then note "promoted: $promoted"; else note "nothing to promote"; fi
       [ -n "$held" ] && printf '%s' "$held"
+      _next_decisions
       [ -n "$promoted" ] && ( cmd_drift ) 2>&1 | sed 's/^/   /'
       ;;
     *) die "usage: polaris next [--do|--brief]";;

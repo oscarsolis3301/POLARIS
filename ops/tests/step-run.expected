@@ -17,7 +17,7 @@ nothing approved to run on plan rel
    nothing ran
    3 recorded
 == approve --plan approves every row present, in one commit
-approved plan rel: 0 scope(s) on 0 task(s)
+approved plan rel: 0 card(s) on record — a card filed later in a session bound to it is covered too
 + 3 release step(s) — step run rel takes them, in order
 chore(board): approve plan rel
 rel 1 prod approved: WHO, DATE — migrate the production database · echo prod >> order.txt
@@ -46,7 +46,7 @@ nothing approved to run on plan rel
 == a failing command stops the rest
 release step 1 (prod) recorded on plan fail: a deploy that fails
 release step 2 (publish) recorded on plan fail: never reached
-approved plan fail: 0 scope(s) on 0 task(s)
+approved plan fail: 0 card(s) on record — a card filed later in a session bound to it is covered too
 + 2 release step(s) — step run fail takes them, in order
 ⛔ release step 1 (prod) failed: rc 3 — a deploy that fails · the rest wait
    rc=1
@@ -57,7 +57,7 @@ fail 2 publish approved: WHO, DATE — never reached · echo never >> order.txt
 release step 1 (prod) recorded on plan retry: a check that fails until ok.txt exists
 release step 2 (publish) recorded on plan retry: second
 release step 3 (content) recorded on plan retry: third
-approved plan retry: 0 scope(s) on 0 task(s)
+approved plan retry: 0 card(s) on record — a card filed later in a session bound to it is covered too
 + 3 release step(s) — step run retry takes them, in order
 ⛔ release step 1 (prod) failed: rc 1 — a check that fails until ok.txt exists · the rest wait
    rc=1

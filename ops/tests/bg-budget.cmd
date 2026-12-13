@@ -1,3 +1,4 @@
+# 7.4.0 no-dead-ends: reap skips a job whose record shows it ended (rc or end file) or that has no start stamp; output unchanged
 # bg-budget — every detached job has a budget and a watchdog (ops/contracts/walk-away.md § 2.1). The
 # owner came back after three hours to a job that hung and a builder polling `bg wait` forever; the
 # budget is what ends that. Pinned, through the CLI only:

@@ -185,3 +185,62 @@ printf '1700000000\nwalk-away\n' > "$S/n6.approved"
 PB n6 auto 'bash ops/polaris new T --title x'; echo "  n6.approved: $(tr '\n' ' ' < "$S/n6.approved")"; AR n6
 echo '--- arming: after it, the question tool is refused as away'
 PA PreToolUse n1 AskUserQuestion auto "$ESC"
+# --- 7.4.0 one-decision: <sid>.transcript (contract § 0, § 7, T-485) — new cases only, no line above
+#     changed. One line, the transcript path, written ONLY from a payload with no "agent_id" whose
+#     transcript_path (from the payload head) ends <sid>.jsonl; every other payload leaves it as it was.
+#     SYNTHETIC payloads only — no real transcript is read. The P() payloads above send "x": no pointer.
+PT() { # PT <sid> <event> <the payload's fields before hook_event_name, JSON> [tool_input JSON] — the word
+  local ti=''; [ -n "${4:-}" ] && ti=",\"tool_name\":\"Bash\",\"tool_input\":$4"
+  printf '{"session_id":"%s",%s,"hook_event_name":"%s"%s}' "$1" "$3" "$2" "$ti" \
+    | bash "$H" --test 2>"$FIX/err"; echo "  rc=$? stderr=$(wc -c < "$FIX/err" | tr -d ' ')"
+}
+TP() { if [ -f "$S/$1.transcript" ]; then echo "  $1.transcript: [$(cat "$S/$1.transcript")] lines: $(wc -l < "$S/$1.transcript" | tr -d ' ')"; else echo "  $1.transcript: absent"; fi; }
+echo '--- pointer: a main-session prompt writes it'
+PT t1 UserPromptSubmit '"transcript_path":"/home/u/.claude/projects/K/t1.jsonl","cwd":"/w","permission_mode":"default","prompt":"hi"'; TP t1
+echo '--- pointer: a JSON-escaped Windows path — each \\ folds to /'
+PT t1 PreToolUse '"transcript_path":"C:\\Users\\u\\.claude\\projects\\K\\t1.jsonl","cwd":"x"' '{"command":"ls"}'; TP t1
+echo '--- pointer: a subagent payload (agent_id) for the same session — left as it was'
+PT t1 PreToolUse '"transcript_path":"/home/u/.claude/projects/K/sub/t1.jsonl","agent_id":"a1","agent_type":"x"' '{"command":"ls"}'; TP t1
+echo '--- pointer: agent_id AFTER the head, inside tool_input — left as it was (anywhere counts)'
+PT t1 PreToolUse '"transcript_path":"/home/u/.claude/projects/K/t1.jsonl"' '{"command":"ls","agent_id":"a1"}'; TP t1
+echo '--- pointer: a path for another session — left as it was'
+PT t1 UserPromptSubmit '"transcript_path":"/home/u/.claude/projects/K/t2.jsonl","prompt":"hi"'; TP t1
+echo '--- pointer: a last component that only ends in the name (xt1.jsonl), or a .json — left as it was'
+PT t1 UserPromptSubmit '"transcript_path":"/home/u/.claude/projects/K/xt1.jsonl","prompt":"hi"'; TP t1
+PT t1 UserPromptSubmit '"transcript_path":"/home/u/.claude/projects/K/t1.json","prompt":"hi"'; TP t1
+echo '--- pointer: a path with .. — left as it was'
+PT t1 UserPromptSubmit '"transcript_path":"/home/u/.claude/projects/K/../../../tmp/t1.jsonl","prompt":"hi"'; TP t1
+echo '--- pointer: a relative path — left as it was'
+PT t1 UserPromptSubmit '"transcript_path":"projects/K/t1.jsonl","prompt":"hi"'; TP t1
+echo '--- pointer: an escaped quote, a \n, a \u escape in the path — left as it was'
+PT t1 UserPromptSubmit '"transcript_path":"/home/u/a\"b/t1.jsonl","prompt":"hi"'; TP t1
+PT t1 UserPromptSubmit '"transcript_path":"/home/u/a\nb/t1.jsonl","prompt":"hi"'; TP t1
+PT t1 UserPromptSubmit '"transcript_path":"/home/u/\u002e\u002e/t1.jsonl","prompt":"hi"'; TP t1
+echo '--- pointer: an empty, a missing, a non-string transcript_path — left as it was'
+PT t1 UserPromptSubmit '"transcript_path":"","prompt":"hi"'; TP t1
+PT t1 UserPromptSubmit '"cwd":"x","prompt":"hi"'; TP t1
+PT t1 UserPromptSubmit '"transcript_path":null,"prompt":"hi"'; TP t1
+echo '--- pointer: transcript_path only inside tool_input — left as it was'
+PT t1 PreToolUse '"cwd":"x"' '{"command":"ls","transcript_path":"/home/u/.claude/projects/K/t1.jsonl"}'; TP t1
+echo '--- pointer: the path written into a prompt as text (escaped JSON) — left as it was'
+PT t1 UserPromptSubmit '"cwd":"x","prompt":"\"transcript_path\":\"/evil/t1.jsonl\""'; TP t1
+echo '--- pointer: a subagent of a fresh session, and garbage — no file at all'
+PT t3 PreToolUse '"transcript_path":"/home/u/.claude/projects/K/t3.jsonl","agent_id":"a1"' '{"command":"ls"}'; TP t3
+printf '{"session_id":"t4","transcript_path":"/k/t4.jsonl"' | bash "$H" --test; TP t4
+printf '{"session_id":"t4","transcript_path":"/k/t4.jsonl","hook_event_name":"UserPromptSubmit","prompt":"h' | bash "$H" --test; TP t4
+echo '--- pointer: a prompt that says go writes the pointer and nothing else — no approval, no armed run'
+PT t5 UserPromptSubmit '"transcript_path":"/home/u/.claude/projects/K/t5.jsonl","cwd":"'"$ESC"'","permission_mode":"default","prompt":"go"'; TP t5
+PT t5 UserPromptSubmit '"transcript_path":"/home/u/.claude/projects/K/t5.jsonl","cwd":"'"$ESC"'","prompt":"POLARIS decision D-1-abcd for plan p: go"'; A t5; AR t5
+echo "  t5 state files: $(cd "$S" && ls t5.* | tr '\n' ' ')"
+echo '--- pointer: the sourced _pg_hook writes it exactly as the standalone script does'
+IJ='{"session_id":"t6","transcript_path":"/home/u/.claude/projects/K/t6.jsonl","hook_event_name":"UserPromptSubmit","prompt":"hi"}'
+SR 'main-session prompt under --test' --test; TP t6
+# --- review round 1 (T-485): only a `..` COMPONENT refuses the path; a folder named like my..app is a name.
+echo '--- pointer: a folder named my..app — written'
+PT t7 UserPromptSubmit '"transcript_path":"/home/u/my..app/K/t7.jsonl","prompt":"hi"'; TP t7
+echo '--- pointer: a /../ component, a Windows \\..\\ component, a ..\\ start — left as it was'
+PT t7 UserPromptSubmit '"transcript_path":"/home/u/K/../t7.jsonl","prompt":"hi"'; TP t7
+PT t7 UserPromptSubmit '"transcript_path":"C:\\u\\..\\K\\t7.jsonl","prompt":"hi"'; TP t7
+PT t7 UserPromptSubmit '"transcript_path":"../K/t7.jsonl","prompt":"hi"'; TP t7
+echo '--- pointer: a ...name and a name.. folder are names — written'
+PT t7 UserPromptSubmit '"transcript_path":"/home/u/...k/a../t7.jsonl","prompt":"hi"'; TP t7

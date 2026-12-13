@@ -30,6 +30,7 @@ homepage
 homepage/universal-search-bar
 misc
 == 3. captures older than the branch base do not count: rc 1, task stays in active/ ==
+-- T-207 recorded cut: none --
 ✅ ownership clean: diff ⊆ files_owned
    no verify: commands on task (acceptance is manual)
 ⛔ handoff refused: T-207 changed a visual: path but .polaris/shots/ has fewer than 2 captures for T-207 newer than the branch base — run the shot: line from pack BEFORE and AFTER your edit, LOOK at both, then hand off

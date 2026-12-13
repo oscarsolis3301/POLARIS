@@ -42,6 +42,9 @@ REPLY=''
 HH_LAST=''
 HH_APPR='The plan'"'"'s approval covers this run: merges, needs and protected paths of its cards. Do not ask. Not covered? Set that card aside: bash ops/polaris defer --ask -m "<the question>" - the close lists it.'
 HH_SAY='The owner approved the plan and left. Do not ask. Take the recommended option and write it down as an assumed: line; if there is no safe default, park that one piece and finish the rest.'
+# one-decision.md § 5: the away step's answer to a closing risk question — never "take the recommended option"
+HH_RISK='The owner is away and this is a risk question: do not pick an option yourself and do not write an assumed: line for it. Park it as a decision: bash ops/polaris defer --ask -m "<the question>" --option <key>=<text> (2 to 5 options), set aside what depends on it, and finish the rest. The owner answers by typing in this chat; the close lists it.'
+HH_Q=''; HH_QL=''; HH_QS=''                  # _hh_lastq's memo: the final question, its line, y/n ('' = unread)
 # Value of "$1" from the JSON "$2" into REPLY. checkout-guard.sh's jstr — rc 1 on ANY irregularity —
 # plus one arm it does not need: a bare literal, `stop_hook_active` being a boolean.
 hh_jstr() {
@@ -134,7 +137,7 @@ hh_question() {
   [ -n "$1" ] && [ -f "$1" ] || return 1
   t="$(tail -400 "$1" 2>/dev/null | grep '"type":"assistant"' | grep '{"type":"text"' | tail -1)"
   [ -n "$t" ] || return 1
-  HH_LAST="$t"                                # kept for _hh_approval: no second read of the transcript
+  HH_LAST="$t"; HH_QS=''                      # kept for _hh_approval/_hh_risk: no second read of the transcript
   REPLY=stop                                  # the stop mark: a real stop, never bounced
   case "$t" in *'\n⛔'*|*'"text":"⛔'*) return 0;; esac
   REPLY=q                                     # a closing question: bounced once while work is left
@@ -151,8 +154,12 @@ hh_question() {
 # the verb, or work to land does. A rejected verb is passed over and the rest searched; after the
 # first lead, `or|and <verb>` is a verb of its own. No cap on passes: each one moves past its match,
 # and the 600 chars bound the work. Builtins only; nocasematch is bash 3.1+.
-_hh_approval() {
-  local s="$HH_LAST" a='"type":"text","text":"' pre re rc=1 m r v='(merge|land|approve|ship|push)'
+# _hh_lastq does the cutting once per read of the transcript (memo HH_QS): HH_QL = the closing line
+# without its `?`, HH_Q = its final question. rc 1 = no closing question (or a line over 200 KB).
+_hh_lastq() {
+  local s="$HH_LAST" a='"type":"text","text":"' pre
+  case "$HH_QS" in y) return 0;; n) return 1;; esac
+  HH_QS=n; HH_Q=''; HH_QL=''
   [ "${#s}" -gt 204800 ] && return 1
   case "$s" in *"$a"*) ;; *) return 1;; esac
   pre="${s%"$a"*}"; s="${s:${#pre}+${#a}}"     # the last text block, start to end of line
@@ -161,7 +168,14 @@ _hh_approval() {
   [ "${#s}" -gt 600 ] && s="${s:${#s}-600}"
   s="${s%\\n}"
   case "$s" in *\?) s="${s%\?}";; *) return 1;; esac
-  s="${s##*\\n}"; s="${s##*\? }"; s="${s##*! }"
+  s="${s##*\\n}"; HH_QL="$s"
+  s="${s##*\? }"; s="${s##*! }"; HH_Q="$s"; HH_QS=y
+  return 0
+}
+_hh_approval() {
+  local s pre re rc=1 m r v='(merge|land|approve|ship|push)'
+  _hh_lastq || return 1
+  s="$HH_Q"
   re='(^|[^a-z])(((may|can|could|shall|should) (i|we)( go ahead and| [a-z]+( and)?)?|ok(ay)? (to|if (i|we))|ready to|(permission|approval|go-ahead|green light) to) '"$v"'|((do|would) you (want|like)|want) me to (merge|land|approve|ship|push|proceed))'
   shopt -s nocasematch
   while [[ $s =~ $re ]]; do
@@ -203,6 +217,19 @@ _hh_obj() {
   [[ $t =~ $re ]] && return 0
   re='^ (into|to|onto|on) (main|master|origin|base|trunk|production|prod|staging|the [a-z0-9._/-]+ branch)([^a-z0-9-].*)?$'
   [[ $t =~ $re ]]
+}
+# Is the closing question a risk question? (one-decision.md § 5 as amended by one-decision-amend-T-486.md
+# § 1, the final pattern for both hooks) The pattern, verbatim, case-insensitive,
+# on the whole closing line (HH_QL, at most 600 chars), not only its last sentence: "This drops the old
+# table. Go ahead?" is a risk question, and a wider read can only park a question, never pick for one.
+# An approval question is the caller's to test FIRST (approve-once § 6 amendment keeps its text).
+_hh_risk() {
+  local re='(^|[^a-z])(merge|approv|schema|migrat|delet|drop|wipe|truncat|purg|erase|overwrit|rm -rf|database|not null|dependenc|secret|password|token|credential|\.env|api.?key|ssh|private key|production|prod([^a-z]|$)|deploy|publish|release|go live|ship([^a-z]|$)|land([^a-z]|$)|push|force.push|payment|billing|money|refund|charg|invoice|subscri|permission|account|sign.?in|login|auth([^a-z]|$)|authent|authoriz|oauth|sso([^a-z]|$)|2fa|mfa([^a-z]|$))' rc=1
+  _hh_lastq || return 1
+  shopt -s nocasematch
+  [[ $HH_QL =~ $re ]] && rc=0
+  shopt -u nocasematch
+  return "$rc"
 }
 # Is <ID> this session's own card? (approve-once-amend-T-448 § 2) $1 primary, $2 ID. Own = the builder
 # record <primary>/.polaris/agents/<ID>.tsv (review-gate.md § 12.2) has a row with this session id and
@@ -323,6 +350,12 @@ _hh_run() {
   case "${l1%% *}" in wait|stop) hh_emit allow:wait '';; esac
   hh_state "$d" last-event && ev="$REPLY"
   case "$l1" in "review "?*) _hh_own "$p" "${l1#review }" && hh_emit allow:own-review '';; esac
+  # a closing question: an approval question keeps its text (amendment, round 1); a risk question
+  # (one-decision § 5) gets the park-it text. Both count in run-blocks like any block, so the third
+  # identical one lets go as stalled and alerts the owner (amend-T-486 § 3)
+  if hh_question "$TP" && [ "$REPLY" = q ]; then
+    if _hh_approval "$p"; then ap=1; elif _hh_risk; then ap=2; fi
+  fi
   [ -d "$d" ] || mkdir -p "$d" 2>/dev/null
   if [ -f "$d/run-blocks" ]; then              # <event>TAB<l1>TAB<n>; the event may be empty, so no IFS split
     hh_state "$d" run-blocks; pv="${REPLY%%$'\t'*}"; pl="${REPLY#*$'\t'}"; pn="${pl#*$'\t'}"; pl="${pl%%$'\t'*}"
@@ -339,8 +372,10 @@ _hh_run() {
     hh_emit allow:stalled ''
   fi
   why="$HH_SAY Work left — next says $l1; do it."
-  # an approval question is never answered with "take the recommended option" (amendment, round 1)
-  hh_question "$TP" && [ "$REPLY" = q ] && _hh_approval "$p" && { why="$HH_APPR Work left - next says $l1; do it."; ap=1; }
+  # an approval question is never answered with "take the recommended option" (amendment, round 1),
+  # nor a risk question (one-decision § 5)
+  [ "$ap" = 1 ] && why="$HH_APPR Work left - next says $l1; do it."
+  [ "$ap" = 2 ] && why="$HH_RISK Work left — next says $l1; do it."
   re='"session_crons"[[:space:]]*:[[:space:]]*(\[.*)'
   if [[ $IN =~ $re ]]; then
     cr="${BASH_REMATCH[1]}"; cr="${cr%%\"background_tasks\"*}"
@@ -351,6 +386,7 @@ _hh_run() {
   fi
   case "$l1" in "review "?*) _hh_mark "$p" "${l1#review }"; why="$why$HH_RVW";; esac
   [ "$ap" = 1 ] && hh_emit block:approval "$why"
+  [ "$ap" = 2 ] && hh_emit block:risk "$why"
   hh_emit block:run "$why"
 }
 # SubagentStop (walk-away § 4.2), armed only: an own rc-less, live job whose cwd is under the
@@ -521,6 +557,9 @@ hh_stop() {
     case "$verb" in finish|tidy) hh_emit allow:question '';; esac   # the run's end: a question there is the close
     [ "$appr" = 1 ] && hh_emit block:approval "$HH_APPR Work left - next says $l1; do it."
     [ "$away" = 1 ] || { _hh_away && away=1; }
+    # away + a risk question (one-decision § 5): bounced on every stop exactly as block:away is (the
+    # harness cap is the backstop); its text names the way out: open the decision, finish the rest
+    [ "$away" = 1 ] && _hh_risk && hh_emit block:risk "$HH_RISK Work left - next says $l1; do it."
     [ "$away" = 1 ] && hh_emit block:away "The owner approved the plan and left. Do not ask. Take the recommended option and write it down as an assumed: line; if there is no safe default, park that one piece and finish the rest. Work left - next says $l1; do it."
     hh_emit block:question "Work left - next says $l1. The plan approval covers it; do it. A real product/approval question? ask again and you will be let through."
   fi

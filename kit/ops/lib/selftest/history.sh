@@ -385,7 +385,7 @@ drill_selfland() {
     # ---- T-089 selfland drill (ops/contracts/shared-checkout.md v2 §5) ----
     # `landing:` unset composes to self — DEFAULT IN CODE, because `update` never rewrites an
     # installed CONVENTIONS.md (the 6.0.0 lesson) — so a handoff CONTINUES into land, and the last
-    # lane out seals + finishes the wave. Hard stop no knob softens: risk: high never self-lands.
+    # lane out seals + finishes the wave. Hard stop no knob softens: risk: high is set aside unless covered.
     # landing: integrator restores the classic notice byte-for-byte.
     # FIXTURES DECLARE risk: EXPLICITLY — self_land fails CLOSED and refuses SILENTLY on a task
     # carrying no risk: frontmatter at all (T-088's recorded decision: unclassified cannot prove it
@@ -467,7 +467,9 @@ drill_selfland() {
     printf -- '---\nid: T-SL2\ntitle: self land high\ntype: feature\nscope: src\npoints: 1\nwsjf: 5\nrisk: high\nowner: null\nbranch: null\nstatus: ready\nfiles_owned:\n  - src/sl2.txt\nverify: []\n---\n' > ops/board/ready/T-SL2.md
     "$SELF" claim T-SL2 >/dev/null
     ( cd .polaris/wt/T-SL2 && echo sl2 > src/sl2.txt && git add -A && git commit -qm ok && "$SELF" handoff T-SL2 > "$T/sl2.out" 2>&1 ) || { cat "$T/sl2.out"; echo "SELFLAND HIGH RC FAIL (a refused self-land is still a clean handoff)"; exit 1; }
-    grep -q 'risk: high never self-lands — a human must approve the merge; task stays in review/' "$T/sl2.out" || { cat "$T/sl2.out"; echo "SELFLAND HIGH MSG FAIL (the pinned refusal must print ON ONE LINE)"; exit 1; }
+    # 7.4.0 approve-once § 4: the refusal is the set-aside line, with plan_covers' reason and — T-SL2 has
+    # no plan: — this card's own merge command in the remedy slot
+    grep -qF 'set aside: T-SL2 waits in review/ — risk: high and the plan did not approve merge; the rest goes on. The owner'"'"'s one yes for the plan: bash ops/polaris approve T-SL2 merge -m "<their words>"' "$T/sl2.out" || { cat "$T/sl2.out"; echo "SELFLAND HIGH MSG FAIL (the pinned set-aside line must print ON ONE LINE)"; exit 1; }
     [ -f ops/board/review/T-SL2.md ] || { echo "SELFLAND HIGH BOARD FAIL (the task must stay in review/)"; exit 1; }
     git log --format=%s main | grep -q '\[T-SL2\]$' && { echo "SELFLAND HIGH LAND FAIL (a refused self-land must land NOTHING)"; exit 1; }
     # (c) landing: integrator → byte-for-byte the classic handoff: the integrate notice, no

@@ -2,6 +2,8 @@
 # code (no `drain:` key, one leftover in ready/, everything else green → finish rc 0 with the
 # caveat line, not a pending one) and `release <ID> --to backlog` also parks an UNCLAIMED ready/
 # task, no lock or worktree touched, one board commit.
+# 7.4.0 no-dead-ends: drain: plan reads the run plan's approval set (§ 6, T-473) — an approval record on
+# the board with no run plan recorded makes nothing foreign: the leftover is still built.
 #
 # HERMETIC (ops/contracts/selftest-sharding.md): a throwaway repo under mktemp -d, the CLI run from
 # INSIDE it — polaris anchors to the fixture's own primary — so no live-board write can ever red
@@ -42,3 +44,8 @@ BPOST="$(git rev-parse -q --verify refs/heads/polaris/board 2>/dev/null)"; BPOST
 if [ "$BPRE" = "none" ]; then N="$(git rev-list --count "$BPOST" 2>/dev/null)"; else N="$(git rev-list --count "$BPRE..$BPOST" 2>/dev/null)"; fi
 echo "board commits made: $N"
 [ -d .polaris/wt/FIX-1 ] && echo "worktree: present" || echo "worktree: none"
+echo "== next — an approval record on the board, no run plan recorded =="
+mv ops/board/backlog/FIX-1.md ops/board/ready/FIX-1.md
+mkdir -p ops/board/approvals
+printf 'approved\t1700000000\tplan\t-\towner\t2026-12-13\tfixture\n' > ops/board/approvals/other.tsv
+( unset CLAUDE_CODE_SESSION_ID; bash "$KIT" next 2>&1 | sed -n 1p )

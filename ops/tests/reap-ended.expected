@@ -1,0 +1,16 @@
+== a. reap --dry-run lists the live job only ==
+would reap: job live: running with no watchdog and no verdict
+  live job alive
+  stranger of ended alive
+  stranger of ending alive
+  stranger of old alive
+== b. bg reap kills only the live job past its budget ==
+reaped: live
+  live job gone
+  stranger of ended alive
+  stranger of ending alive
+  stranger of old alive
+ended: rc 0 · overrun no
+ending: rc none · overrun no
+old: rc 0 · overrun no
+reap --dry-run after: 0
