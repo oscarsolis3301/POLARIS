@@ -1,10 +1,12 @@
-# CONTRACT: one-decision — decisions on the board; the owner's typed word answers; a relay is recorded, never a grant   (v3 — 2026-12-13)
+# CONTRACT: one-decision — decisions on the board; the owner's typed word answers; a relay is recorded, never a grant   (v4 — 2026-12-13)
 Owned by the Planner. Builders code against this and never invent beyond it.
 Append-only once any dependent task is claimed: breaking changes = new `## v4` section + a migration task.
 Plan: `C:\Users\oscar\.claude\plans\user-creation-multi-step-wizar-lovely-nest-of-49530d40-45ec-4f2d-a5ec-34507ef639c9.md`
 (owner-approved 2026-12-12, "POLARIS 7.4.0"), part G, wave 5 · `plan: one-decision`. Extends
 `approve-once.md` with its amendments and `review-gate.md` §§ 12-14. Where they disagree, this file wins.
-Status: v3, cut down after two security reads (v1 d942f655, v2 58ba8c95). It REPLACES v1/v2 whole
+Status: v4 = v3 (3dbe68b8, third security read) plus that read's five fixes (go word, shell route,
+the pointer, several open plan decisions and new sessions, the gate text). v3 was cut down after two
+security reads (v1 d942f655, v2 58ba8c95). It REPLACES v1/v2 whole
 (no card was filed on them) and it REPLACES the set-aside typed-go card T-437: approve-once § 7's
 hook-written typed-go mark is not built and nothing of it is reused here.
 
@@ -25,8 +27,10 @@ session mark are plain files) or costing the owner more work per lead and per ch
 ## 0. Words used here
 - **record**: one line of this session's transcript, parsed as one JSON object.
 - **transcript**: the file at the path the presence hook last received as `transcript_path` for this
-  session, written by the hook to `<state>/<sid>.transcript` (one line; `<state>` as `_presence_file`).
-  A readers' check: the path's last component must be `<sid>.jsonl`; otherwise no transcript (fail closed).
+  session, written by the hook to `<state>/<sid>.transcript` (one line; `<state>` as `_presence_file`)
+  ONLY from a payload with no `agent_id` whose `transcript_path`'s last component is `<sid>.jsonl` (a
+  subagent's payload never moves it). A readers' check: the path's last component must be `<sid>.jsonl`;
+  otherwise no transcript (fail closed).
   It is never derived from the project folder name.
 - **human record**: `"type":"user"`, `isCompactSummary` absent or false, `origin.kind == "human"`.
 - **relay record**: `"type":"user"`, `origin.kind == "peer"`, no `handback` (or `handback:false`),
@@ -63,8 +67,15 @@ answer<TAB><epoch><TAB><key><TAB><via: owner|origin.from><TAB><record timestamp>
 - `defer --ask -m "<question>" --option <key>=<text> --option <key>=<text> [--option …] [--plan <slug>]` → `choice`.
 - `defer --ask --plan <slug> -m "<question>" [<draft.md>…]` (no `--option`) → `plan` (cards of `<slug>` on
   the board and the drafts named make the `covers` rows; none at all → the single `nothing beyond…` line).
-- Output, exact: `asked: <DID> <question> — options: <key1>, <key2>[, …]; answer by typing: <the § 2 line with <key1>>`
-  (a `plan` decision adds `, or just: go`).
+- Output, exact: `asked: <DID> <question> — options: <key1>, <key2>[, …]; answer by typing: <the § 2 line with <key1>>`.
+  A `plan` decision prints instead, exact, then its `covers` lines indented by three spaces:
+  `asked: <DID> <question> — answer by typing: POLARIS decision <DID> for plan <slug>: go (or hold), or just go as your next message — go approves every card of plan <slug>, now and filed later in this session, as approving in plan mode does; listed below is what it covers today:`
+  The agent shows this text to the owner as the LAST lines of its message (§ 2's go-word rule).
+- `defer --ask --reopen <old DID>`: in a new session (a resumed or handed-off chat has a new `<sid>`),
+  re-opens an open decision of another session: a new `<DID>` with the same kind, slug, risk, question,
+  options and (plan) freshly computed `covers`, and on the old file an `answer` row with key `-`, via
+  `superseded`, words `superseded by <new DID>` (it closes the old one). Output: the § 1.1 line for the
+  new id. Refused when the old one is not open: `⛔ answer refused: <DID> is not an open decision`.
 - Plain `defer --ask -m "<question>"` is byte-unchanged (`.polaris/run/deferred.tsv`).
 - Usage error (rc 1, nothing written), exact:
   `usage: polaris defer --ask -m "the question" [--option <key>=<text> (2 to 5)] [--plan <slug> [<draft.md>…]]`
@@ -76,7 +87,21 @@ record's own message content (string or text blocks), trimmed of spaces, tabs an
 case-sensitive: `choice` → `POLARIS decision <DID>: <key>` · `plan` → `POLARIS decision <DID> for plan <slug>: <key>`
 (slug required, equal to the decision's). **The go word:** a human record whose WHOLE text, trimmed,
 lowercased, trailing `.` and `!` removed, is one of `go` `yes` `approved` `go ahead` `do it` answers
-`go` on the session's single open `plan` decision (two or more open → it answers none).
+`go` on an open `plan` decision ONLY when ALL hold, else only the full line answers it:
+(a) exactly one `plan` decision is open in this session, and this record is the FIRST human record
+    newer than that decision's opening;
+(b) the record its `parentUuid` names (followed through non-text records — tool results, hook lines,
+    meta lines — to the nearest `"type":"assistant"` record with text) is a main-session assistant
+    record (`isSidechain` absent or false) whose text contains this decision's `<DID>` AND the
+    `answer by typing: POLARIS decision <DID> for plan <slug>: go` line of § 1.1;
+(c) that assistant message asks no other question: the line holding `<DID>`'s answer-by-typing text,
+    or one of the `covers` lines printed after it, is part of the message's LAST block of non-empty
+    lines, and no other non-empty line of the message ends in `?` (after trimming spaces and `*`/`_`).
+Golden cases (each must answer nothing): `yes` typed after an unrelated question asked after the
+decision opened (fails a: not the first human record) · `yes` whose parent assistant message lacks the
+`<DID>` (fails b) · a parent from a sidechain (fails b) · a parent that ends "Shall I keep going?"
+after the decision text (fails c) · two plan decisions open (fails a). And `Go.` and `YES!` answer
+when a-c hold.
 The command searches the transcript BACK from the newest record to the decision's opening (a later
 record never hides an earlier answer) for the newest newer human or relay record carrying a line for
 that decision (or, for a plan decision, a human go word). With no `<DID>`: the session's single open
@@ -91,6 +116,7 @@ Refusals, first match, rc 1, nothing written, exact:
 2. not open (missing, malformed, answered): `⛔ answer refused: <DID> is not an open decision`
 3. opened in another session: `⛔ answer refused: <DID> was opened in another session — it is answered where it was asked`
 4. no `<DID>` and not exactly one open decision: `⛔ answer refused: <n> decisions are open here — name one: bash ops/polaris defer --answer <DID>`
+   (an open decision of another session: `⛔ answer refused: <DID> was opened in another session — re-open it here: bash ops/polaris defer --ask --reopen <DID>`, replacing refusal 3's text when the caller's session differs)
 5. no transcript, or no newer human or relay record carries a line: `⛔ answer refused: nothing typed in this chat answers <DID> since it was asked — type: <the § 2 line with <key1>>`
 6. the line names a key or slug the decision does not offer: `⛔ answer refused: the line names <key or slug>, which <DID> does not offer`
 One board commit `chore(board): answer <DID>` (or `chore(board): relay <DID>`), evt `answer <DID>` /
@@ -122,7 +148,9 @@ a plan record and never covers a card.
   `   decision open: <DID> — <question> (answer by typing: <the § 2 line with <key1>>)`
 - `finish` (qa.sh), per open decision, exact:
   `⛔ needs you: decision <DID> — <question> — type in this chat: <the § 2 line with <key1>>` (a `plan`
-  decision: `type in this chat: go`), followed, when it has `relay` rows, by
+  decision, when it is the only open plan decision: `type in this chat: go`; when two or more plan
+  decisions are open, each prints its full line `POLARIS decision <DID> for plan <slug>: go`; a decision
+  opened in another session adds `   in a new chat first: bash ops/polaris defer --ask --reopen <DID>`), followed, when it has `relay` rows, by
   `   relayed: "<words>" as relayed by <origin.from>` (the newest). A `plan` decision whose slug already
   has a record is listed as `decision <DID> — plan <slug> is already approved on record` (no ⛔).
 
@@ -146,19 +174,24 @@ Printed only in this repo (the kit's own project: `kit/ops/VERSION` exists), nev
   path whose last component ends `.jsonl` and that has the segment `projects` under a segment `.claude`,
   or that equals the path in `<state>/<sid>.transcript`, is refused, exact:
   `⛔ refused: session transcripts are written only by Claude Code`
-- review-guard.sh: a Bash/PowerShell command whose text contains `.jsonl` together with `.claude/projects`
-  or `.transcript`, and whose first word is not `cat`, `head`, `tail`, `grep`, `ls` or `wc`, is refused
-  with the same line. A script, a test helper, `python -c` or a path built at run time is NOT seen — the
-  purpose's honest limit.
-- presence-guard.sh writes `<state>/<sid>.transcript` from every payload carrying `transcript_path`
-  (builtins only); `<state>/` is already protected by review-gate § 14 rule 2.
+- review-guard.sh: the review guard's OWN write detection (`review-gate-amend-T-452.md` § 1, on
+  feat/T-452: redirect targets, the path arguments of commands that write files, `cd` tracking, quotes
+  and backslashes stripped, case ignored) is applied to two more targets: any `.jsonl` file under a
+  `projects` folder of a `.claude` (or `$CLAUDE_CONFIG_DIR`) folder, and `<state>/<sid>.transcript`.
+  A write to either is refused with the same line (so `cat <<'E' >> ~/.claude/projects/K/x.jsonl` and
+  `cd ~/.claude && echo … >> projects/K/x.jsonl` are refused). Reads stay allowed. A script, a test
+  helper, `python -c` or a path built at run time is NOT seen — the purpose's honest limit.
+- presence-guard.sh writes `<state>/<sid>.transcript` as § 0 says (builtins only); `<state>/` is
+  already protected by review-gate § 14 rule 2.
 
 ## 8. LEAD.md (new `kit/ops/roles/LEAD.md`, at most 12,000 bytes, one page, served by `role LEAD`)
 `##` sections: When you are the lead (you forward the owner's exact words and the list they cover; you
 never decide for him) · What a relay does in 7.4.0 (it is recorded on the led chat's decision with your
 session id; the led chat acts only within what it may already do — under its own plan, auto or hand
 approval the work goes on; a non-risk choice may be followed; a plan approval or a risk question waits
-for the owner's own word there, which is one typed word, `go`, in that chat) · The relay text (the § 2
+for the owner's own word there, which is one typed word, `go`, in that chat, right after the led
+chat's question; from the Remote Control phone client the full line, typed, may be refused until a card
+proves that client's record shape — it fails closed) · The relay text (the § 2
 line template, `owner's words:` line, and the covers list) · Server steps the owner does himself (one
 fresh numbered list per request; each step the exact command or click and a proof he can see; no
 secrets, hosts or names) · Ready-made texts (go, hold, a choice, three read-only questions, the note for
