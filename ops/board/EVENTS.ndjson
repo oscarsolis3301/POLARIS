@@ -2500,3 +2500,4 @@
 {"ts":1797157756,"ev":"grant","id":"T-445","who":"oscar@Dino","note":"ops/tests/approve-once.cmd"}
 {"ts":1797157759,"ev":"grant","id":"T-445","who":"oscar@Dino","note":"ops/tests/approve-once.expected"}
 {"ts":1797157762,"ev":"grant","id":"T-445","who":"oscar@Dino","note":"ops/tests/plan-approval-gates.cmd"}
+{"ts":1797157765,"ev":"grant","id":"T-445","who":"oscar@Dino","note":"ops/tests/plan-approval-gates.expected"}
