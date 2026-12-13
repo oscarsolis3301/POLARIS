@@ -166,7 +166,7 @@ _check_timer for anything timed; never write a second timer. Every function is `
 - [ ] Existing check goldens unchanged when nothing fails (the re-run-alone line appears only after a red golden).
 
 ## T-445 — landing asks the review gate, the reviewer records through audit --review, and the seal checks a clean copy and goes through only when the tree it merges is the tree that was tested
-points 8 · risk high · landed f01453ae (2026-12-13) · claimed 2026-12-13
+points 8 · risk high · landed f01453ae (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/lib/core.sh, kit/ops/lib/integrate.sh, kit/ops/lib/selftest/history.sh, ops/RULES.tsv, ops/contracts/review-gate-amend-T-445.md, ops/tests/approve-once.cmd, ops/tests/approve-once.expected, ops/tests/away-yes.cmd, ops/tests/away-yes.expected, ops/tests/plan-approval-gates.cmd, ops/tests/plan-approval-gates.expected, ops/tests/review-land.cmd, ops/tests/review-land.expected, ops/tests/rules-health.expected, ops/tests/seal-bounded.cmd, ops/tests/seal-bounded.expected, ops/tests/wave-baseline.cmd, ops/tests/wave-baseline.expected, ops/tests/wave-check.cmd, ops/tests/wave-check.expected, ops/tests/yes-lands.cmd, ops/tests/yes-lands.expected
 
 ### Why
@@ -553,6 +553,23 @@ A project's own test failed on the kit's awake-press.ps1, which carries 4 lines 
 - [ ] ps1-ascii lists every tracked kit/**/*.ps1 and finds no non-ASCII byte
 - [ ] the TIDY.md and CONVENTIONS.md lines say one bg wait call
 - [ ] awake-press.ps1 changes only in comment characters (git diff shows no code line changed)
+
+## T-483 — the close lists every open decision with the one line the owner types, and the relayed words with who relayed them
+points 3 · risk high · landed 41549310 (2026-12-13) · claimed 2026-12-13
+files touched: kit/ops/lib/qa.sh, ops/contracts/one-decision-amend-T-483.md, ops/tests/decision-close.cmd, ops/tests/decision-close.expected
+
+### Why
+Contract § 4 (finish) and § 6: each open decision gets one `⛔ needs you:` line with exactly what the
+owner types (`go` when it is the only open plan decision, the full line when there are several, the
+re-open command for another session's decision), the newest relayed words beneath it, an
+already-approved plan's decision without ⛔, and — in the kit's own repo only — the `parked for you:`
+line about the granting relay. qa.sh's record reader also accepts the `typed` source (§ 3). Your golden
+writes decision files and records itself (data shape only). risk: high because qa.sh reads the plan
+record.
+
+### Acceptance
+- [ ] decision-close: one, two and zero open plan decisions; a choice with a relay row; another session's decision; the parked line present only where kit/ops/VERSION exists.
+- [ ] finish-needs-you and finish-parked stay green unchanged (a fixture with no decisions prints nothing new).
 
 ## T-484 — next shows each open decision and the line that answers it
 points 1 · risk normal · landed 848f3d93 (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
