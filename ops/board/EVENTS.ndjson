@@ -2697,3 +2697,4 @@
 {"ts":1797194651,"ev":"new","id":"T-526","who":"oscar@Dino","note":"backlog","pts":1}
 {"ts":1797196521,"ev":"done","id":"T-520","who":"oscar@Dino","note":"","pts":1}
 {"ts":1797196532,"ev":"done","id":"T-513","who":"oscar@Dino","note":"","pts":2}
+{"ts":1797200287,"ev":"step-run","id":"release-741","who":"oscar@Dino","note":"1 done"}
