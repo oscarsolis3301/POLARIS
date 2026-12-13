@@ -1,12 +1,13 @@
-# SPRINT 32 — Kit gaps from the 2026-12-07 run          capacity: 13   dates: 2026-12-07–
+# SPRINT 33 — One yes runs the plan (POLARIS 7.4.0, wave 1)          capacity: 34   dates: 2026-12-12–
 
-Owner ask of 2026-12-07 ("fix kit and loose ends", approved while away): `unblock` moves a parked card
-back to ready/ through the ready gate (T-426) · a check never runs twice in one checkout and never
-outlives its caller (T-427) · `bg reap <name>` closes a job whose runner died so finish stops waiting
-(T-428) · the checkout guard judges the folder a git command really runs in, and branch delete gets
-an honest message (T-429). Plan `kit-gaps`, contract kit-gaps v1. Four independent cards, one wave.
-speed: projected about 20 min (target 60 min), about 1.5 h with release checks. No version bump,
-CHANGELOG or release this run — parked for the owner. Suite speed: measured, no bounded win → IDEAS.
+Owner ask of 2026-12-12 (plan "POLARIS 7.4.0: one yes runs the whole plan, and runs get faster",
+approved in plan mode): wave 1, parts A to E. The plan's approval is recorded once, by the first card
+filed for it, and covers every card of the plan whenever filed (T-434 record, T-435 predicate,
+T-436 approve --plan + handoff + end-to-end proof) · a typed go at the plan gate counts (T-437) · an
+approval question never ends a turn mid-run (T-438) · the gate and the close list what the yes covers
+(T-439, T-440) · every role file and doc says the same (T-441, T-442). Plan `approve-once`, contract
+approve-once v1. Nine cards, five lanes, two waves on the critical path; speed: projected about 54 min
+(target 60 min), about 88 min with release checks. Waves 2 to 6 are planned later.
 
 ## Burndown
 | date | done pts | remaining |
