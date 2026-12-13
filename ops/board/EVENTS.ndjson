@@ -2432,3 +2432,5 @@
 {"ts":1797154105,"ev":"note","id":"T-436","who":"oscar@Dino","note":""}
 {"ts":1797154109,"ev":"note","id":"T-436","who":"oscar@Dino","note":""}
 {"ts":1797154143,"ev":"claim","id":"T-478","who":"oscar@Dino","note":"","pts":2}
+{"ts":1797154244,"ev":"retire","id":"T-481","who":"oscar@Dino","note":"→ T-491"}
+{"ts":1797154246,"ev":"new","id":"T-491","who":"oscar@Dino","note":"ready","pts":13}
