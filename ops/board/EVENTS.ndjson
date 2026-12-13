@@ -2668,3 +2668,4 @@
 {"ts":1797192652,"ev":"step-add","id":"release-741","who":"oscar@Dino","note":"3 publish"}
 {"ts":1797192655,"ev":"step-add","id":"release-741","who":"oscar@Dino","note":"4 publish"}
 {"ts":1797192658,"ev":"unblock","id":"T-482","who":"oscar@Dino","note":"The owner said yes in the lead chat on 2026-12-13 ('Yes, both') to running the T-482 handoff after the 7.4.0 release and releasing it as 7.4.1."}
+{"ts":1797192785,"ev":"claim","id":"T-482","who":"oscar@Dino","note":"","pts":1}
