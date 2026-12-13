@@ -415,7 +415,11 @@ the wave's tip sha (say `already green`), or when the change set is docs, looks 
    the integration lease. Nothing merged, tagged or reported, the stamp not written; the cards stay
    landed in `review/`, so a fix card lands on the same wave and the next seal checks again.
 **`seal --no-check -m "why"`** — only for a red that is not the wave's code, never from a `feat/*`
-branch, never without the why: skip steps 1-6, say `wave check: skipped by hand — <why>`, and add one
+branch, never without the why: never run the whole `test:`, but still run the targeted checks — the
+`test_select:` lines for the wave's changed paths, else the SURFACES rows' own commands — and say
+`wave check: skipped by hand — <why>; the targeted checks still run (<n>)`. A red one keeps the wave
+open, as in step 6. When any check ran, the tree that merges must be the tree it tested: a moved tip
+is checked once more, and a second mismatch refuses the seal with nothing merged. Add one
 `{"ev":"wave-check-skipped","id":"integrate/<date>",…,"note":"<why>"}` line to the seal's board writes.
 `finish` still runs the whole suite.
 

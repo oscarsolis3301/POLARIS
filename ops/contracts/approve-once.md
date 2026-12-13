@@ -1,8 +1,7 @@
 # CONTRACT: approve-once — one yes runs the whole plan                    (v1 — 2026-12-12)
 Owned by the Planner. Builders code against this and never invent beyond it.
 Append-only once any dependent task is claimed: breaking changes = new `## v2` section + a migration task.
-Plan: `C:\Users\oscar\.claude\plans\user-creation-multi-step-wizar-lovely-nest-of-49530d40-45ec-4f2d-a5ec-34507ef639c9.md`
-(owner-approved 2026-12-12, "POLARIS 7.4.0: one yes runs the whole plan, and runs get faster"), wave 1,
+Plan: the owner-approved plan "POLARIS 7.4.0: one yes runs the whole plan" (2026-12-12), wave 1,
 parts A to E · `plan: approve-once`. Extends `one-yes.md` (§ 1 `approve --plan`, § 2 `plan_covers`),
 `away.md` (§ 2.3-2.4 presence, § 4 handoff), `never-stall.md` (§ 11 auto arming, § 14.1 release steps,
 § 17 held cards) and `ask-approval.md`. Where this file and those disagree, this file wins for 7.4.0.

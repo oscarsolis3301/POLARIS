@@ -1,8 +1,7 @@
 # CONTRACT: review-gate — a separate reviewer in place of the owner's click, and proof that matches what lands   (v1 — 2026-12-12)
 Owned by the Planner. Builders code against this and never invent beyond it.
 Append-only once any dependent task is claimed: breaking changes = new `## v2` section + a migration task.
-Plan: `C:\Users\oscar\.claude\plans\user-creation-multi-step-wizar-lovely-nest-of-49530d40-45ec-4f2d-a5ec-34507ef639c9.md`
-(owner-approved 2026-12-12, "POLARIS 7.4.0: one yes runs the whole plan, and runs get faster"), wave 2,
+Plan: the owner-approved plan "POLARIS 7.4.0: one yes runs the whole plan" (2026-12-12), wave 2,
 parts F and H · `plan: review-gate`. Builds ON `approve-once.md` (wave 1): where a line here names a
 wave-1 line, wave 1's text is the base and this file only adds. Reuses `smooth.md` § 3 (the wave
 check), `run-finish.md` (finish), `safe-landing.md` (self_land), `role-handover.md` (next),

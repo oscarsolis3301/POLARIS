@@ -70,7 +70,7 @@ ops/KEYS.tsv	path	-	installed copy — edit kit/ops/KEYS.tsv
 # The guard is unchanged: the file is still never hand-edited, and this widening added no rule. Count
 # corrected 2026-09-17 (T-162): it read "stays 16" long after the 2026-09-15 model ban made it 17, and
 # the ops/VISUAL.md row above makes it 18 — ops/tests/rules-health.expected pins the same number.
-ops/SURFACES.tsv	path	-	rows are written only by polaris done (a task's surface: list) or surfaces --scaffold --apply — edit the task, never this file
+ops/SURFACES.tsv	path	-	rows are written only by polaris done (a task's surface: list), surfaces --scaffold --apply, or the kit's own surfaces command (its scaffold and --remove forms) — edit the task, never this file
 # Model ban added 2026-09-15 (assistant, under invariant 11, on the owner's explicit and repeated instruction).
 # WHY: `model_strong: fable` sent ~12 subagents to Fable in ONE day — several over 300k tokens — because `route`
 # returns `strong` for every PLANNER/INIT/INTEGRATOR/EVOLVE/CONDUCTOR role and every task at 5pts or risk!=normal.
@@ -93,3 +93,8 @@ ops/board/approvals/	path	-	the plan record is the owner's yes — only polaris 
 # agent pass its own card's review. Only audit --review, handoff and finish write it, through shell redirects this
 # write-time guard never sees, so the rule costs the legitimate writers nothing.
 ops/board/reviews/	path	-	the review record decides whether a risk: high card lands — only audit --review, handoff and finish write it, never a hand edit
+# ops/board/decisions/ added 2026-12-13 (the Planner for plan one-decision, task T-490 — ops/contracts/one-decision.md § 1,
+# owner-approved plan "POLARIS 7.4.0: one yes runs the whole plan", 2026-12-12). WHY: a decision file records the owner's
+# typed answer and who relayed what; a hand-written line would forge either. Only `defer` writes it, through a shell
+# redirect this write-time guard never sees, so the rule costs the one legitimate writer nothing.
+ops/board/decisions/	path	-	decision files are written only by polaris defer — never a hand edit

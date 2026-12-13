@@ -1,0 +1,4 @@
+Edit D-1-abcd.tsv                            refused: decision files are written only by polaris defer
+Write D-2-wxyz.tsv                           refused: decision files are written only by polaris defer
+Write a card in ready/                       allowed
+the rule: path -
