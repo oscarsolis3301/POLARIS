@@ -1,0 +1,284 @@
+== 1. tag --dry-run: the checks pass, the commands are printed, nothing changes ==
+test stand-ins on: origin is a local path
+would run: bash <fix>/ci.sh ubuntu-latest   (for <s7>)
+would run: bash <fix>/ci.sh windows-latest   (for <s7>)
+would run: bash <fix>/ci.sh macos-latest   (for <s7>)
+would run: git tag -a v1.2.0 -m "POLARIS 1.2.0 — Small fixes" <s7>
+would run: git push origin refs/tags/v1.2.0
+would wait: up to 20 minutes for the release workflow to publish polaris-v5.zip on v1.2.0, asking: bash <fix>/digest.sh v1.2.0
+rc=0
+== 2. a real-looking remote address: the stand-ins are ignored ==
+test stand-ins ignored: origin is not a local path
+would run: bash tools/proof.sh --await ubuntu-latest   (for <s7>)
+would run: bash tools/proof.sh --await windows-latest   (for <s7>)
+would run: bash tools/proof.sh --await macos-latest   (for <s7>)
+would run: git tag -a v1.2.0 -m "POLARIS 1.2.0 — Small fixes" <s7>
+would run: git push origin refs/tags/v1.2.0
+would wait: up to 20 minutes for the release workflow to publish polaris-v5.zip on v1.2.0, asking: gh api repos/example/kit/releases/tags/v1.2.0 (the digest of polaris-v5.zip)
+rc=0
+-- a second push address that is a web address also turns them off --
+<fix>/origin.git
+https://example.invalid/kit.git
+test stand-ins ignored: origin is not a local path
+would run: bash tools/proof.sh --await ubuntu-latest   (for <s7>)
+would run: bash tools/proof.sh --await windows-latest   (for <s7>)
+would run: bash tools/proof.sh --await macos-latest   (for <s7>)
+would run: git tag -a v1.2.0 -m "POLARIS 1.2.0 — Small fixes" <s7>
+would run: git push origin refs/tags/v1.2.0
+would wait: up to 20 minutes for the release workflow to publish polaris-v5.zip on v1.2.0, asking: gh api repos/example/kit/releases/tags/v1.2.0 (the digest of polaris-v5.zip)
+rc=0
+== 4. refusal: the tree has changes ==
+test stand-ins on: origin is a local path
+⛔ release: the tree has changes — commit or stash them, then run this again
+rc=1
+== 5. refusal: the base is not pushed ==
+test stand-ins on: origin is a local path
+⛔ release: main here is not the main on origin — push main (or pull it), then run this again
+rc=1
+== 6. refusal: kit/ops/VERSION here is not the version on the base ==
+test stand-ins on: origin is a local path
+⛔ release: kit/ops/VERSION here says 1.3.0, but main says 1.2.0 — land the version change on main and push it, then run this again
+rc=1
+== 7. refusal: CHANGELOG.md has no heading for the version ==
+test stand-ins on: origin is a local path
+⛔ release: CHANGELOG.md on main has no heading for 1.3.0 — add the "## 1.3.0" entry, push it, then run this again
+rc=1
+== 8. refusal: CI is not green ==
+test stand-ins on: origin is a local path
+run: bash <fix>/ci.sh ubuntu-latest   (for <s7>)
+ci: ubuntu-latest green, asked at: changelog 1.3.0
+run: bash <fix>/ci.sh windows-latest   (for <s7>)
+ci: windows-latest green, asked at: changelog 1.3.0
+run: bash <fix>/ci.sh macos-latest   (for <s7>)
+ci: macos-latest red
+⛔ release: CI is not green on macos-latest for <s7> — fix it and prove it again (bash tools/proof.sh), then run this again
+rc=1
+== 9. refusal: the tag is already on another commit ==
+test stand-ins on: origin is a local path
+⛔ release: tag v1.3.0 is already on another commit (<s7>) here — a tag is never moved; bump the version for a new release
+rc=1
+== 10. tag for real: CI green on three systems, an annotated tag, only the tag pushed, the zip waited for ==
+test stand-ins on: origin is a local path
+run: bash <fix>/ci.sh ubuntu-latest   (for <s7>)
+ci: ubuntu-latest green, asked at: changelog 1.3.0
+run: bash <fix>/ci.sh windows-latest   (for <s7>)
+ci: windows-latest green, asked at: changelog 1.3.0
+run: bash <fix>/ci.sh macos-latest   (for <s7>)
+ci: macos-latest green, asked at: changelog 1.3.0
+run: git tag -a v1.3.0 -m "POLARIS 1.3.0 — One step at a time" <s7>
+run: git push origin refs/tags/v1.3.0
+waiting for the release workflow to publish polaris-v5.zip on v1.3.0
+✅ v1.3.0 is published: polaris-v5.zip, SHA-256 <sha256>
+rc=0
+tag type: tag · message: POLARIS 1.3.0 — One step at a time
+HEAD
+refs/heads/main
+refs/tags/v1.3.0
+refs/tags/v1.3.0^{}
+== 11. tag again: the tag is on this commit already, so it goes on to the wait ==
+test stand-ins on: origin is a local path
+tag v1.3.0 is already on origin, on this commit — CI is asked again, then the wait
+run: bash <fix>/ci.sh ubuntu-latest   (for <s7>)
+ci: ubuntu-latest green, asked at: changelog 1.3.0
+run: bash <fix>/ci.sh windows-latest   (for <s7>)
+ci: windows-latest green, asked at: changelog 1.3.0
+run: bash <fix>/ci.sh macos-latest   (for <s7>)
+ci: macos-latest green, asked at: changelog 1.3.0
+waiting for the release workflow to publish polaris-v5.zip on v1.3.0
+✅ v1.3.0 is published: polaris-v5.zip, SHA-256 <sha256>
+rc=0
+== 11a. dogfood --dry-run (the tag is here now): the commands are printed, nothing changes ==
+test stand-ins on: origin is a local path
+would run: bash <fix>/ci.sh ubuntu-latest   (for <s7>)
+would run: bash <fix>/ci.sh windows-latest   (for <s7>)
+would run: bash <fix>/ci.sh macos-latest   (for <s7>)
+would check: polaris-v5.zip is published on v1.3.0, asking: bash <fix>/digest.sh v1.3.0
+would run: bash <fix>/dogfood.sh
+would run: bash ops/polaris check --only cli-help --update
+would commit only the kit's footprint, the files the install retires, and ops/tests/cli-help.expected — any other changed file stops it, and the install's changes are put in a stash
+would run: git commit -m "chore(dogfood): refresh the installed copy from the published v1.3.0 zip; re-pin cli-help"
+would run: git push origin refs/heads/main
+rc=0
+tree: []
+== 11b. cache --dry-run (the tag is here now) ==
+test stand-ins on: origin is a local path
+kit store before: none
+would check: the published SHA-256 of polaris-v5.zip on v1.3.0, asking: bash <fix>/digest.sh v1.3.0
+would run: cp <fix>/polaris-v5.zip <temp>/polaris-v5.zip
+would check: the SHA-256 of <temp>/polaris-v5.zip is the published one
+would run: refresh_machine_kit <the kit of v1.3.0> file:///<temp>/polaris-v5.zip   (kit/ops/lib/admin.sh: the checked copy, never a second download)
+would check: the kit store holds the same SHA-256, and print its version — else every file the refresh writes is put back
+rc=0
+== 11c. refusal: the tag is on origin already but CI is not green — tag and dogfood both stop ==
+test stand-ins on: origin is a local path
+tag v1.3.0 is already on origin, on this commit — CI is asked again, then the wait
+run: bash <fix>/ci.sh ubuntu-latest   (for <s7>)
+ci: ubuntu-latest green, asked at: changelog 1.3.0
+run: bash <fix>/ci.sh windows-latest   (for <s7>)
+ci: windows-latest red
+⛔ release: CI is not green on windows-latest for <s7> — fix it and prove it again (bash tools/proof.sh), then run this again
+rc=1
+test stand-ins on: origin is a local path
+run: bash <fix>/ci.sh ubuntu-latest   (for <s7>)
+ci: ubuntu-latest green, asked at: changelog 1.3.0
+run: bash <fix>/ci.sh windows-latest   (for <s7>)
+ci: windows-latest red
+⛔ release: CI is not green on windows-latest for <s7> — fix it and prove it again (bash tools/proof.sh), then run this again
+rc=1
+== 12. refusal: dogfood before the zip is published ==
+test stand-ins on: origin is a local path
+run: bash <fix>/ci.sh ubuntu-latest   (for <s7>)
+ci: ubuntu-latest green, asked at: changelog 1.3.0
+run: bash <fix>/ci.sh windows-latest   (for <s7>)
+ci: windows-latest green, asked at: changelog 1.3.0
+run: bash <fix>/ci.sh macos-latest   (for <s7>)
+ci: macos-latest green, asked at: changelog 1.3.0
+⛔ release: polaris-v5.zip is not published on v1.3.0 yet — run bash tools/release.sh tag first
+rc=1
+== 12b. refusal: gh is not signed in — at once, before CI or the install ==
+test stand-ins on: origin is a local path
+⛔ release: gh is not signed in — sign in with gh auth login, then run this again
+rc=1
+test stand-ins on: origin is a local path
+tag v1.3.0 is already on origin, on this commit — CI is asked again, then the wait
+⛔ release: gh is not signed in — sign in with gh auth login, then run this again
+rc=1
+== 12c. refusal: the zip is on the release but GitHub shows no SHA-256 — at once, no 20-minute wait ==
+test stand-ins on: origin is a local path
+tag v1.3.0 is already on origin, on this commit — CI is asked again, then the wait
+run: bash <fix>/ci.sh ubuntu-latest   (for <s7>)
+ci: ubuntu-latest green, asked at: changelog 1.3.0
+run: bash <fix>/ci.sh windows-latest   (for <s7>)
+ci: windows-latest green, asked at: changelog 1.3.0
+run: bash <fix>/ci.sh macos-latest   (for <s7>)
+ci: macos-latest green, asked at: changelog 1.3.0
+waiting for the release workflow to publish polaris-v5.zip on v1.3.0
+⛔ release: polaris-v5.zip is on v1.3.0, but GitHub shows no SHA-256 for it — look at the release on GitHub, then run this again
+rc=1
+test stand-ins on: origin is a local path
+kit store before: none
+⛔ release: polaris-v5.zip is on v1.3.0, but GitHub shows no SHA-256 for it — look at the release on GitHub, then run this again
+rc=1
+== 12d. refusal: gh fails for another reason — its first error line, at once ==
+test stand-ins on: origin is a local path
+tag v1.3.0 is already on origin, on this commit — CI is asked again, then the wait
+run: bash <fix>/ci.sh ubuntu-latest   (for <s7>)
+ci: ubuntu-latest green, asked at: changelog 1.3.0
+run: bash <fix>/ci.sh windows-latest   (for <s7>)
+ci: windows-latest green, asked at: changelog 1.3.0
+run: bash <fix>/ci.sh macos-latest   (for <s7>)
+ci: macos-latest green, asked at: changelog 1.3.0
+waiting for the release workflow to publish polaris-v5.zip on v1.3.0
+⛔ release: GitHub did not answer about v1.3.0: HTTP 502: Bad Gateway (made-up) — fix that, then run this again
+rc=1
+== 13. refusal: the install adds a file and changes one outside the footprint: put in a stash, the tree stays clean ==
+test stand-ins on: origin is a local path
+run: bash <fix>/ci.sh ubuntu-latest   (for <s7>)
+ci: ubuntu-latest green, asked at: changelog 1.3.0
+run: bash <fix>/ci.sh windows-latest   (for <s7>)
+ci: windows-latest green, asked at: changelog 1.3.0
+run: bash <fix>/ci.sh macos-latest   (for <s7>)
+ci: macos-latest green, asked at: changelog 1.3.0
+✅ polaris-v5.zip is published on v1.3.0
+run: bash <fix>/dogfood.sh
+made-up install of 1.3.0
+run: bash ops/polaris check --only cli-help --update
+re-pinned cli-help
+⛔ release: these changed files are not the installed copy: ops/RULES.tsv notes.txt — nothing was committed; the install's changes are in the stash stash@{0} (look: git stash show -p stash@{0}, and new files: git show --stat stash@{0}^3 · drop: git stash drop stash@{0}); a file the install deletes on purpose belongs in RETIRED in tools/release.sh
+rc=1
+tree: []
+stash: release dogfood 1.3.0 refused
+  stashed: notes.txt
+  stashed: ops/RULES.tsv
+  stashed: ops/polaris
+  stashed: ops/tests/cli-help.expected
+-- run again: the same refusal, not "the tree has changes" --
+test stand-ins on: origin is a local path
+run: bash <fix>/ci.sh ubuntu-latest   (for <s7>)
+ci: ubuntu-latest green, asked at: changelog 1.3.0
+run: bash <fix>/ci.sh windows-latest   (for <s7>)
+ci: windows-latest green, asked at: changelog 1.3.0
+run: bash <fix>/ci.sh macos-latest   (for <s7>)
+ci: macos-latest green, asked at: changelog 1.3.0
+✅ polaris-v5.zip is published on v1.3.0
+run: bash <fix>/dogfood.sh
+made-up install of 1.3.0
+run: bash ops/polaris check --only cli-help --update
+re-pinned cli-help
+⛔ release: these changed files are not the installed copy: ops/RULES.tsv notes.txt — nothing was committed; the install's changes are in the stash stash@{0} (look: git stash show -p stash@{0}, and new files: git show --stat stash@{0}^3 · drop: git stash drop stash@{0}); a file the install deletes on purpose belongs in RETIRED in tools/release.sh
+rc=1
+tree: [] · stashes: 2
+== 14. dogfood for real: the install retires a file; it lists what it commits, commits only that, pushes the base ==
+test stand-ins on: origin is a local path
+run: bash <fix>/ci.sh ubuntu-latest   (for <s7>)
+ci: ubuntu-latest green, asked at: changelog 1.3.0
+run: bash <fix>/ci.sh windows-latest   (for <s7>)
+ci: windows-latest green, asked at: changelog 1.3.0
+run: bash <fix>/ci.sh macos-latest   (for <s7>)
+ci: macos-latest green, asked at: changelog 1.3.0
+✅ polaris-v5.zip is published on v1.3.0
+run: bash <fix>/dogfood.sh
+made-up install of 1.3.0
+run: bash ops/polaris check --only cli-help --update
+re-pinned cli-help
+will commit:
+  .claude/agents/polaris-runner.md
+  ops/polaris
+  ops/tests/cli-help.expected
+✅ committed: chore(dogfood): refresh the installed copy from the published v1.3.0 zip; re-pin cli-help
+run: git push origin refs/heads/main
+✅ pushed main
+rc=0
+  in the commit: D	.claude/agents/polaris-runner.md
+  in the commit: M	ops/polaris
+  in the commit: M	ops/tests/cli-help.expected
+origin has: chore(dogfood): refresh the installed copy from the published v1.3.0 zip; re-pin cli-help
+== 15. dogfood again: nothing to commit, nothing to push ==
+test stand-ins on: origin is a local path
+run: bash <fix>/ci.sh ubuntu-latest   (for <s7>)
+ci: ubuntu-latest green, asked at: changelog 1.3.0
+run: bash <fix>/ci.sh windows-latest   (for <s7>)
+ci: windows-latest green, asked at: changelog 1.3.0
+run: bash <fix>/ci.sh macos-latest   (for <s7>)
+ci: macos-latest green, asked at: changelog 1.3.0
+✅ polaris-v5.zip is published on v1.3.0
+run: bash <fix>/dogfood.sh
+made-up install of 1.3.0
+run: bash ops/polaris check --only cli-help --update
+re-pinned cli-help
+nothing to commit — the installed copy is already v1.3.0
+✅ main on origin already has it
+rc=0
+worktrees left: 1
+== 16. refusal: cache when the zip does not match the published SHA-256 ==
+test stand-ins on: origin is a local path
+kit store before: none
+run: cp <fix>/polaris-v5.zip <temp>/polaris-v5.zip
+⛔ release: the downloaded polaris-v5.zip does not match the published SHA-256 — nothing was changed; run this again later
+rc=1
+== 16b. refusal: cache when ops/VERSION names another SHA-256 for this version ==
+test stand-ins on: origin is a local path
+kit store before: none
+⛔ release: ops/VERSION names another SHA-256 for v1.3.0 than GitHub does — run bash tools/release.sh dogfood again, then this
+rc=1
+== 17. cache for real, then again ==
+test stand-ins on: origin is a local path
+kit store before: none
+run: cp <fix>/polaris-v5.zip <temp>/polaris-v5.zip
+✅ SHA-256 matches the published one
+run: refresh_machine_kit <the kit of v1.3.0> file:///<temp>/polaris-v5.zip
+✅ machine refreshed — every new install on this box now gets 1.3.0, offline
+kit store after: 1.3.0
+✅ the kit store holds v1.3.0
+rc=0
+test stand-ins on: origin is a local path
+kit store before: 1.3.0
+run: cp <fix>/polaris-v5.zip <temp>/polaris-v5.zip
+✅ SHA-256 matches the published one
+run: refresh_machine_kit <the kit of v1.3.0> file:///<temp>/polaris-v5.zip
+✅ machine refreshed — every new install on this box now gets 1.3.0, offline
+kit store after: 1.3.0
+✅ the kit store holds v1.3.0
+rc=0
+store has: SKILL.md
+store has: polaris-v5.zip
