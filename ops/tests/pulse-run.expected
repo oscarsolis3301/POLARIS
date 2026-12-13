@@ -113,3 +113,10 @@ rc 0
 - autonomy: standard — fixed for this run; autonomy: standard in ops/CONVENTIONS.md brings the stops back
 - lane cap: 3 lanes at once — fixed for this run (autolaunch_max: in ops/CONVENTIONS.md)
 rc 0
+== 7.4.0 one-decision: defer --ask with --option opens a decision, not a deferred.tsv row; a typed record covers in preflight ==
+asked: D-1-rrrr which colour? — options: red, blue; answer by typing: POLARIS decision D-1-rrrr: red
+rc 0
+deferred.tsv rows unchanged: yes
+T-P6 lines (typed record): 0
+-- an unknown source word is no record: T-P6 needs a yes again
+⛔ needs you: T-P6 has no yes for merge — bash ops/polaris approve --plan fix -m "why"

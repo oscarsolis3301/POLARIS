@@ -109,10 +109,11 @@ _presence_cmd() { # polaris presence — line 1 away|here, then ONE why: line. R
 
 # ---- the plan record (ops/contracts/approve-once.md § 1): ops/board/approvals/<slug>.tsv on the board
 # ref, TAB-separated, append-only. Line 1 is the one `approved` row, then `session` and `card` rows:
-#   approved<TAB><epoch><TAB>plan|auto|hand<TAB><sid or -><TAB><who><TAB><YYYY-MM-DD><TAB><words>
+#   approved<TAB><epoch><TAB>plan|auto|hand|typed<TAB><sid or -><TAB><who><TAB><YYYY-MM-DD><TAB><words>
 #   session<TAB><sid><TAB><YYYY-MM-DD>
 #   card<TAB><ID><TAB><sid or -><TAB><YYYY-MM-DD>
-# Only `new` (author.sh) and `approve --plan` (builder.sh) write it, through these helpers; the caller
+# Only `new` (author.sh), `approve --plan` (builder.sh) and `defer --answer` (pulse.sh, the owner's typed go,
+# one-decision § 3) write it, through these helpers; the caller
 # holds the board mutex and makes the board commit. Builtins only: no fork.
 
 _plan_record_path() { # _plan_record_path <slug> — prints $BOARD/approvals/<slug>.tsv; rc 1 on a bad slug
@@ -132,7 +133,7 @@ _plan_record_ok() { # _plan_record_ok <line> — rc 0 iff <line> is a well-forme
   done
   [ "$n" -eq 7 ] || return 1
   case "$e" in *[!0-9]*) return 1;; esac
-  case "$s" in plan|auto|hand) ;; *) return 1;; esac
+  case "$s" in plan|auto|hand|typed) ;; *) return 1;; esac   # typed: one-decision § 3, read as plan
   case "$i" in -) ;; *[!A-Za-z0-9_-]*) return 1;; esac
   case "$d" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;; *) return 1;; esac
   [ -n "$w$x" ]

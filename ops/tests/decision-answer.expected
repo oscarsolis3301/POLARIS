@@ -1,0 +1,136 @@
+== refusals before any transcript: feat/*, an unknown id, nothing open here ==
+⛔ answer refused on feat/T-9 — a builder never answers a decision
+rc 1
+⛔ answer refused: D-9-rrrr is not an open decision
+rc 1
+⛔ answer refused: 0 decisions are open here — name one: bash ops/polaris defer --answer <DID>
+rc 1
+== no pointer, a pointer naming another file, a pointer of two lines, a pointer to nothing: refusal 5 ==
+⛔ answer refused: nothing typed in this chat answers D-1-rrrr since it was asked — type: POLARIS decision D-1-rrrr: red
+rc 1
+⛔ answer refused: nothing typed in this chat answers D-1-rrrr since it was asked — type: POLARIS decision D-1-rrrr: red
+rc 1
+⛔ answer refused: nothing typed in this chat answers D-1-rrrr since it was asked — type: POLARIS decision D-1-rrrr: red
+rc 1
+⛔ answer refused: nothing typed in this chat answers D-1-rrrr since it was asked — type: POLARIS decision D-1-rrrr: red
+rc 1
+-- backslashes (the hook stores forward slashes only), an empty pointer: refusal 5
+⛔ answer refused: nothing typed in this chat answers D-1-rrrr since it was asked — type: POLARIS decision D-1-rrrr: red
+rc 1
+⛔ answer refused: nothing typed in this chat answers D-1-rrrr since it was asked — type: POLARIS decision D-1-rrrr: red
+rc 1
+== every record shape that is not the owner's answers nothing, each carrying the full line ==
+transcript lines: 24
+⛔ answer refused: nothing typed in this chat answers D-1-rrrr since it was asked — type: POLARIS decision D-1-rrrr: red
+rc 1
+rows: 0
+== the control: the same file plus one human record (text blocks, the line among other words) answers ==
+-- first, a newer line naming a key the decision does not offer: refusal 6, nothing written
+⛔ answer refused: the line names purple, which D-1-rrrr does not offer
+rc 1
+rows: 0
+answered: D-1-rrrr = red — "Thanks. Go with the drafted one." typed by the owner; act on option red
+rc 0
+answer|<epoch>|red|owner|2099-01-01T00:00:25.000Z|<date>|Thanks. Go with the drafted one.
+rows: 1
+board commit: chore(board): answer D-1-rrrr
+-- answered: a second --answer is refusal 2
+⛔ answer refused: D-1-rrrr is not an open decision
+rc 1
+== another session's decision: re-open text with a session, refusal 3 without; two open here: refusal 4 ==
+⛔ answer refused: D-2-rrrr was opened in another session — re-open it here: bash ops/polaris defer --ask --reopen D-2-rrrr
+rc 1
+⛔ answer refused: D-2-rrrr was opened in another session — it is answered where it was asked
+⛔ answer refused: 2 decisions are open here — name one: bash ops/polaris defer --answer <DID>
+rc 1
+-- a line for another decision answers nothing here
+⛔ answer refused: nothing typed in this chat answers D-2-rrrr since it was asked — type: POLARIS decision D-2-rrrr: red
+rc 1
+== a relayed line on a non-risk choice: relay row and answer row, as relayed by ==
+answered: D-3-rrrr = blue — "Owner says:" as relayed by bridge:session_01ABCdef; act on option blue
+rc 0
+relay|<epoch>|blue|bridge:session_01ABCdef|2099-01-01T00:00:01.000Z|<date>|Owner says:
+answer|<epoch>|blue|bridge:session_01ABCdef|2099-01-01T00:00:01.000Z|<date>|Owner says:
+rows: 2
+board commit: chore(board): answer D-3-rrrr
+== a relayed line on a risk choice: a relay row only, the decision stays open; again: nothing new ==
+yes
+relayed: D-4-rrrr = red — "POLARIS decision D-4-rrrr: red" as relayed by bridge:session_01ABCdef; recorded, not an approval — D-4-rrrr stays open for the owner's own word
+rc 0
+relayed: D-4-rrrr = red — "POLARIS decision D-4-rrrr: red" as relayed by bridge:session_01ABCdef; recorded, not an approval — D-4-rrrr stays open for the owner's own word
+rc 0
+relay|<epoch>|red|bridge:session_01ABCdef|2099-01-01T00:00:01.000Z|<date>|POLARIS decision D-4-rrrr: red
+rows: 1
+-- a human line answers it; it wins over a newer relay
+answered: D-4-rrrr = blue — "POLARIS decision D-4-rrrr: blue" typed by the owner; act on option blue
+rc 0
+relay|<epoch>|red|bridge:session_01ABCdef|2099-01-01T00:00:01.000Z|<date>|POLARIS decision D-4-rrrr: red
+answer|<epoch>|blue|owner|2099-01-01T00:00:02.000Z|<date>|POLARIS decision D-4-rrrr: blue
+rows: 2
+== a relayed go on a plan decision: recorded, never an approval, stays open ==
+relayed: D-5-rrrr = go — "POLARIS decision D-5-rrrr for plan walk: go" as relayed by bridge:session_01ABCdef; recorded, not an approval — D-5-rrrr stays open for the owner's own word
+rc 0
+relay|<epoch>|go|bridge:session_01ABCdef|2099-01-01T00:00:01.000Z|<date>|POLARIS decision D-5-rrrr for plan walk: go
+rows: 1
+approvals: 0
+-- a full line naming another plan: refusal 6
+⛔ answer refused: the line names other, which D-5-rrrr does not offer
+rc 1
+-- the full line with hold answers
+answered: D-5-rrrr = hold — "POLARIS decision D-5-rrrr for plan walk: hold" typed by the owner; plan walk held — its cards wait, the close lists them
+rc 0
+relay|<epoch>|go|bridge:session_01ABCdef|2099-01-01T00:00:01.000Z|<date>|POLARIS decision D-5-rrrr for plan walk: go
+answer|<epoch>|hold|owner|2099-01-01T00:00:03.000Z|<date>|POLARIS decision D-5-rrrr for plan walk: hold
+rows: 2
+== the go word: rules a, b and c ==
+-- yes after the gate is not a go word (refusal 5); go is never a choice's answer
+⛔ answer refused: nothing typed in this chat answers D-6-rrrr since it was asked — type: POLARIS decision D-6-rrrr for plan walk: go
+rc 1
+-- an unrelated question was asked and answered first (fails a)
+⛔ answer refused: nothing typed in this chat answers D-6-rrrr since it was asked — type: POLARIS decision D-6-rrrr for plan walk: go
+rc 1
+-- the parent lacks the id (fails b)
+⛔ answer refused: nothing typed in this chat answers D-6-rrrr since it was asked — type: POLARIS decision D-6-rrrr for plan walk: go
+rc 1
+-- the parent is a sidechain record (fails b)
+⛔ answer refused: nothing typed in this chat answers D-6-rrrr since it was asked — type: POLARIS decision D-6-rrrr for plan walk: go
+rc 1
+-- the parent ends with another question after the gate text (fails c)
+⛔ answer refused: nothing typed in this chat answers D-6-rrrr since it was asked — type: POLARIS decision D-6-rrrr for plan walk: go
+rc 1
+-- another question earlier in the message (fails c)
+⛔ answer refused: nothing typed in this chat answers D-6-rrrr since it was asked — type: POLARIS decision D-6-rrrr for plan walk: go
+rc 1
+-- the gate is not in the last block (fails c)
+⛔ answer refused: nothing typed in this chat answers D-6-rrrr since it was asked — type: POLARIS decision D-6-rrrr for plan walk: go
+rc 1
+-- two plan decisions open in this session (fails a)
+⛔ answer refused: nothing typed in this chat answers D-7-rrrr since it was asked — type: POLARIS decision D-7-rrrr for plan walk: go
+rc 1
+-- the window does not reach the opening (fails a): the go answers nothing
+window over the last two records only: yes
+⛔ answer refused: nothing typed in this chat answers D-7-rrrr since it was asked — type: POLARIS decision D-7-rrrr for plan walk: go
+rc 1
+-- the control: the same file read whole (no override) answers
+answered: D-7-rrrr = go — "go" typed by the owner; plan walk approved — the same as approving in plan mode
+rc 0
+-- Go. answers through a tool result, a hook line and a meta line
+answered: D-8-rrrr = go — "Go." typed by the owner; plan walk already has an approval on record — nothing more is recorded
+rc 0
+answer|<epoch>|go|owner|2099-01-01T00:00:05.000Z|<date>|Go.
+rows: 1
+-- GO AHEAD! answers
+answered: D-9-rrrr = go — "GO AHEAD!" typed by the owner; plan walk already has an approval on record — nothing more is recorded
+rc 0
+answer|<epoch>|go|owner|2099-01-01T00:00:02.000Z|<date>|GO AHEAD!
+rows: 1
+== review round 1: a bare go counts only while it is the newest human record (a later word retracts it) ==
+-- go, then "wait, stop": nothing answers (refusal 5)
+⛔ answer refused: nothing typed in this chat answers D-10-rrrr since it was asked — type: POLARIS decision D-10-rrrr for plan walk: go
+rc 1
+-- go, then a tool result and a hook line: still answers
+answered: D-10-rrrr = go — "go" typed by the owner; plan walk already has an approval on record — nothing more is recorded
+rc 0
+-- go, then a later relay: still answers
+answered: D-11-rrrr = go — "go" typed by the owner; plan walk already has an approval on record — nothing more is recorded
+rc 0
