@@ -1,3 +1,4 @@
+# 7.4.0 faster-lanes: every rc 0 path ends with the card map and the longest chain (faster-lanes.md § 1)
 # speed-plan — T-302 (ops/contracts/hour.md § 5): `polaris speed --plan <slug> [<draft.md>…]` prices a
 # plan. Cards = board tasks carrying `plan: <slug>` outside done/, plus every draft named; W = the longest
 # depends_on chain inside that set; L = the `lanes:` answer of § 4 (else min(C, 5)), capped at C; B and D

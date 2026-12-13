@@ -1,3 +1,4 @@
+# 7.4.0 faster-lanes: the new line says Haiku never runs; today's line R (the job runner) is rewritten to it (case 7b)
 # heal migrates ONE line of a repo's own CLAUDE.md (ops/contracts/minutes.md § 11.1, after speed.md § 2b),
 # and since 6.20.0 (walk-away.md § 8.3) the model line O ("Haiku is blocked" — the kit's job runner runs
 # on Haiku now) and the old 🚩 hand-off PAIR, which sent long command lists to the owner to paste.
@@ -37,7 +38,8 @@ OLD='- **Never name a model.** Fable and Haiku are forbidden outright; every spa
 OLDB='- **Never name a model.** Every spawn inherits the session; Haiku is blocked, and Fable runs only when the owner picks it.'
 OLDC='- **Never name a model** — every spawn inherits the session.'
 OLDO='- **Size every helper** — pass the model and effort `route` prints on each spawn; Haiku is blocked, and Fable runs only when the owner picks it.'
-NEW='- **Size every helper** — pass the model and effort `route` prints on each spawn; Haiku runs only the kit'"'"'s job runner, and Fable runs only when the owner picks it.'
+OLDR='- **Size every helper** — pass the model and effort `route` prints on each spawn; Haiku runs only the kit'"'"'s job runner, and Fable runs only when the owner picks it.'
+NEW='- **Size every helper** — pass the model and effort `route` prints on each spawn; Haiku never runs, and Fable runs only when the owner picks it.'
 H1='- **Long, mechanical, no judgement in it?** Hand it to the human with 🚩 and ONE paste-ready block:'
 H2='  one command per line, never `&&` (PowerShell has no chain operators), no placeholders.'
 N1='- **Long, mechanical, no judgement in it?** Run it yourself, detached: one command per line in a file, then'
@@ -116,6 +118,11 @@ H; C 'the second copy changed too, still with no line end'
 echo '== 7. the line O (6.13: "Haiku is blocked"): rewritten =='
 doc $'\n' "$OLDO" > "$R/CLAUDE.md"; doc $'\n' "$NEW" > "$FIX/want"; old
 H; W; C 'the old file with only that line changed'
+
+echo '== 7b. the line R (6.20: "Haiku runs only the kit'"'"'s job runner"), CRLF: rewritten, CRLF kept =='
+doc $'\r\n' "$OLDR" > "$R/CLAUDE.md"; doc $'\r\n' "$NEW" > "$FIX/want"; old
+H; W; C 'the CRLF file with only that line changed'
+grep -c -F -e 'job runner' "$R/CLAUDE.md" | sed 's/^/  job-runner lines: /'
 
 echo '== 8. the old hand-off pair (LF): both lines become the new pair, one note =='
 doc $'\n' "$NEW" "$H1" "$H2" > "$R/CLAUDE.md"; doc $'\n' "$NEW" > "$FIX/want"; old

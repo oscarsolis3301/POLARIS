@@ -1,3 +1,4 @@
+# 7.4.0 faster-lanes: the appended model line says Haiku never runs
 # `ops/DESIGN.md` is the bar a screen has to clear, and until 6.6.0 it was written by INIT and by
 # NOTHING else. INIT runs once, when a repo first adopts POLARIS — so every repo that already
 # existed updated to 6.6.0, received `ops/templates/DESIGN.md`, and never got the actual file that

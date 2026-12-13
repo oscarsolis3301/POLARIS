@@ -3,7 +3,7 @@
 healed: CLAUDE.md — the model line now says helpers are sized by route (your prose untouched)
   file: written
   bytes: the old file with only that line changed
-9:- **Size every helper** — pass the model and effort `route` prints on each spawn; Haiku runs only the kit's job runner, and Fable runs only when the owner picks it.
+9:- **Size every helper** — pass the model and effort `route` prints on each spawn; Haiku never runs, and Fable runs only when the owner picks it.
 == 2. a second heal is a no-op: no note, and the file is not even rewritten ==
   heal rc: 0
   file: not written
@@ -50,6 +50,12 @@ healed: CLAUDE.md — the model line now says helpers are sized by route (your p
 healed: CLAUDE.md — the model line now says helpers are sized by route (your prose untouched)
   file: written
   bytes: the old file with only that line changed
+== 7b. the line R (6.20: "Haiku runs only the kit's job runner"), CRLF: rewritten, CRLF kept ==
+  heal rc: 0
+healed: CLAUDE.md — the model line now says helpers are sized by route (your prose untouched)
+  file: written
+  bytes: the CRLF file with only that line changed
+  job-runner lines: 0
 == 8. the old hand-off pair (LF): both lines become the new pair, one note ==
   heal rc: 0
 healed: CLAUDE.md — the long-command lines now say run it yourself, detached (your prose untouched)
