@@ -2588,3 +2588,4 @@
 {"ts":1797167157,"ev":"amend","id":"T-494","who":"oscar@Dino","note":"deps +T-495"}
 {"ts":1797167219,"ev":"approve-plan","id":"release-740","who":"oscar@Dino","note":""}
 {"ts":1797167250,"ev":"claim","id":"T-495","who":"oscar@Dino","note":"","pts":5}
+{"ts":1797167454,"ev":"grant","id":"T-483","who":"oscar@Dino","note":"ops/contracts/one-decision-amend-T-483.md"}
