@@ -480,7 +480,7 @@ Two building blocks other cards of this wave use (contract § 2 and § 6). A car
 - [ ] fix-and-plan-set pins both and wave-fix-claim is re-pinned with the 7.4.0 header
 
 ## T-471 — landing takes a card's current tip when an older version landed, a fix card must land before the seal, a wave can be undone, sync closes every landed card, done runs twice safely, amend takes a ready card
-points 9 · risk high · landed 322a409b (2026-12-13) · claimed 2026-12-13
+points 9 · risk high · landed 322a409b (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/lib/integrate.sh, ops/contracts/no-dead-ends-amend-T-471.md, ops/tests/land-dead-ends.cmd, ops/tests/land-dead-ends.expected, ops/tests/landed-content.cmd, ops/tests/landed-content.expected
 
 ### Why
@@ -808,6 +808,35 @@ wrong thing. This card brings four places up to date. It changes words only, no 
 - [ ] the three contracts name the plan by its title and date, with no local path
 - [ ] section 6 of approve-once-amend-T-448.md gives 1260 seconds and the builder record limit, matching the code
 
+## T-494 — POLARIS 7.4.0 - the version and its changelog, written from every change since 7.3.1
+points 3 · risk high · landed 610dee6f (2026-12-13) · claimed 2026-12-13
+files touched: CHANGELOG.md, docs/spikes/fast-runs.md, kit/ops/VERSION
+
+### Why
+This is the release card for 7.4.0. The conductor starts it LAST, after every other card of this
+run has landed. Its builder stops at "ready for review" and does not hand off; the conductor takes
+it from there.
+
+1. Bump the version to 7.4.0 with `python kit/ops/pack.py --bump minor`. It changes only the
+   `version:` line of `kit/ops/VERSION`. Do not tag, push or publish anything. The tag, the proof,
+   the published zip, installing it back into this repo and the machine's kit store are release
+   steps the run takes after this card lands; they are not part of this card.
+2. Write the 7.4.0 entry at the top of `CHANGELOG.md`, in the same shape as the 7.3.1 entry. Write
+   it from the commits since the 7.3.1 release: every card landed in this run, plus the fixes built
+   on 2026-12-07 that were never released (lane refill, lane cap `max`, the flatline alarm,
+   `speed --session`, one check per checkout, `bg reap <name>`, `unblock`). Group them by theme, in
+   plain words. Put a short "what changes for you" list at the top; the conductor gives you that
+   list at kickoff.
+3. Add a new lessons section to `docs/spikes/fast-runs.md`. The conductor gives you its text at
+   kickoff. Add it as given.
+
+### Acceptance
+- [ ] kit/ops/VERSION says version: 7.4.0 and nothing else in it changed
+- [ ] CHANGELOG.md has a 7.4.0 entry at the top, grouped by theme, with the "what changes for you" list first
+- [ ] the entry names every card landed in this run and the 2026-12-07 fixes
+- [ ] docs/spikes/fast-runs.md has the new lessons section as the conductor gave it
+- [ ] nothing was tagged, pushed or published
+
 ## T-495 — the release steps are tracked, tested scripts - tools/release.sh tag, dogfood and cache, with a written recipe in docs/RELEASE.md
 points 5 · risk high · landed 71ee6f51 (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: docs/RELEASE.md, ops/tests/release-steps.cmd, ops/tests/release-steps.expected, tools/release.sh
@@ -860,7 +889,7 @@ No kit code, nothing under `.github/`, no new dependency: bash, git, python and 
 - [ ] docs/RELEASE.md gives the recipe, what each step changes or publishes, how to record the steps, and what to do on a half-done step
 
 ## T-496 — the old-words check reads its tab-split lines with the kit's tab variable, so startup-budget is green again
-points 1 · risk high · landed d0df5fd8 (2026-12-13) · claimed 2026-12-13
+points 1 · risk high · landed d0df5fd8 (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/lib/builder.sh
 
 ### Why
