@@ -1,3 +1,6 @@
+# 7.4.0 review-gate: the review guard (review-guard.sh, contract § 12) now runs first inside _cg_hook on every
+# JSON payload; the --test cases above it are untouched. Its last block proves the call order: a verdict
+# write with no builder record and a write to .polaris/agents/ are refused by checkout-guard.sh itself.
 # checkout-guard is the repo's one DENY hook — the mirror of readonly-allow's only-ever-ALLOWS
 # contract, in its own file on purpose. It refuses exactly one thing: a checkout-mutating git
 # invocation issued from the PRIMARY checkout. --test skips the JSON layer and prints
@@ -304,3 +307,12 @@ o="$(printf '{"cwd":"%s","tool_name":"Bash","tool_input":{"command":"git branch 
 printf 'branch json allow: [%s]\n' "$o"
 rm -rf "$BF"
 printf 'pinned-branch-lines: %s\n' "$(grep -c 'a branch can hold work no card has landed' "$H")"
+# --- 7.4.0 review-gate § 12.1: the review guard is called first (its own golden: review-guard) ---------
+RG="$(mktemp -d)"
+o="$(printf '{"session_id":"s","cwd":"%s","tool_name":"Bash","tool_input":{"command":"bash ops/polaris audit X-1 --review --clean"},"agent_id":"a","agent_type":"polaris-reviewer"}' "$RG" | bash "$H" 2>/dev/null)"
+r="${o#*permissionDecisionReason\":\"}"; printf 'review guard first: %s\n' "${r%%—*}"
+o="$(printf '{"session_id":"s","cwd":"%s","tool_name":"Bash","tool_input":{"command":"rm .polaris/agents/T-1.tsv"}}' "$RG" | bash "$H" 2>/dev/null)"
+r="${o#*permissionDecisionReason\":\"}"; printf 'agents dir: %s\n' "${r%%\"*}"
+o="$(printf '{"session_id":"s","cwd":"%s","tool_name":"Bash","tool_input":{"command":"bash ops/polaris status"}}' "$RG" | bash "$H" 2>&1)"
+printf 'a polaris call the guard does not judge: [%s]\n' "$o"
+rm -rf "$RG"
