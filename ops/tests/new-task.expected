@@ -112,6 +112,7 @@ status: ready
 ---
 event new ready 13
    advisory: orphan branch feat/T-099 — no task in any column (may hold unmerged work; never auto-cleared)
+   advisory: DEPENDENCY, NO SHARED FILE: T-052 depends_on T-050 — if it waits only on a data shape, put that shape on the contract and drop the dependency
 ✅ drift: board clean (overlap · ready gate · cruft · stale refs · doc overflow · telemetry · deps)
 == 7. a card owns its tests and guides (ops/contracts/smooth.md § 1.1)
 T-057 ready — nothing to wait for
@@ -136,8 +137,9 @@ T-059 files_owned:
 T-060 ready — nothing to wait for
 files that touch these cards' files and are not on files_owned — a builder that must change one returns NEEDS PATH in its first minute:
    T-060: 26 test files name omega
-   T-060: tests/test_alpha.py names alpha
+   T-060: tests/test_alpha.py names alpha — line 1: from src import alpha
    T-060: src/gamma.py uses alpha.py
+   resolve each one: re-cut the card to own the file, or write in the card's Notes why it stays off
 files_owned:
   - src/alpha.py
 replaces: [omega]

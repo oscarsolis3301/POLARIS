@@ -106,4 +106,10 @@ flatline: no output for 11m with 1 card(s) active — the owner was told
 == preflight --covers (7.4.0 approve-once § 5): the list of what the yes covers, rc 0; the checks above are unchanged ==
 ## What your yes covers
 - high risk: T-P2 — fixture T-P2
+- autonomy: trusted — fixed for this run; autonomy: standard in ops/CONVENTIONS.md brings the stops back
+- lane cap: 5 lanes at once — fixed for this run (autolaunch_max: in ops/CONVENTIONS.md)
+rc 0
+== preflight --covers (7.4.0 faster-lanes § 8): autonomy: standard and autolaunch_max: 3 show in the last two lines ==
+- autonomy: standard — fixed for this run; autonomy: standard in ops/CONVENTIONS.md brings the stops back
+- lane cap: 3 lanes at once — fixed for this run (autolaunch_max: in ops/CONVENTIONS.md)
 rc 0

@@ -13,6 +13,8 @@
 # section holds the same two paths, and it is the first section of the pack.
 # HERMETIC: one throwaway repo under mktemp -d, HOME, USERPROFILE and POLARIS_AWAKE_HOME faked, no
 # session id, the CLI run from INSIDE the fixture. No sha, time or absolute path is printed.
+# 7.4.0 faster-lanes: new's test line names the line of tests/test_alpha.py that holds alpha, and the
+# resolve line follows the block (faster-lanes.md § 3.2); pack's list is unchanged.
 unset CLAUDE_CODE_SESSION_ID
 KIT="$(pwd)/kit/ops/polaris"
 FIX="$(mktemp -d)"

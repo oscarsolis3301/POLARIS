@@ -6,6 +6,9 @@
 # Also: preflight's `has no yes for` check counts a card its plan's record (§ 1) lists as covered, and
 # a record whose line 1 is malformed is NO record.
 #
+# 7.4.0 faster-lanes: every --covers output ends with the two § 8 lines (autonomy, lane cap); the
+# missing-draft count of `- ` lines goes 10 -> 12 for them. Nothing else changed.
+#
 # HERMETIC: one throwaway repo with its own board and no remote, HOME/USERPROFILE faked.
 unset CLAUDE_CODE_SESSION_ID POLARIS_INT_TOKEN POLARIS_HEAVY_TOKEN POLARIS_HEAVY_WAIT
 KIT="$(pwd)/kit/ops/polaris"

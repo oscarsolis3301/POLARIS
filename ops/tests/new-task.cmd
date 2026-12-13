@@ -52,6 +52,9 @@
 #      3 commits, src/lone.txt with them in 1 (the 30-odd-file first commit is a mass edit and counts for
 #      nothing). A card owning pair.txt hears ONE stderr line naming mate.txt, 3 times; a card owning both
 #      hears nothing. Advice only: files_owned gains nothing. Every earlier card heard nothing. (2>&1)
+# 7.4.0 faster-lanes: case 3's T-052 waits on preset T-050 with no shared file, so the drift run after
+# case 6 prints the DEPENDENCY, NO SHARED FILE advisory (faster-lanes.md § 2.1); case 8's test line names
+# its pinned line and the resolve line follows the block (§ 3.2).
 # Then, over every call: the drafts byte-identical, SPRINT.md and main untouched, and every success
 # line held to the plain-voice bar with plain-voice.cmd's own alternation.
 FIX="$(mktemp -d)"

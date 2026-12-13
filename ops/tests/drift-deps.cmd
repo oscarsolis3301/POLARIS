@@ -5,6 +5,8 @@
 # in section order, the § 3 lines: CRUFT · CRUFT diverged (the branch walk) and DEP MISSING ·
 # DEP CYCLE (the one-pass awk), plus the ADVISORY orphan line that drift prints but never counts.
 # Then the orphan alone: the verdict stays "board clean" and --strict stays rc 0.
+# 7.4.0 faster-lanes: T-2 and T-3 depend on each other and share no file, so drift now also prints the
+# DEPENDENCY, NO SHARED FILE advisory for each (faster-lanes.md § 2.1) — printed, never counted.
 KIT="$(pwd)/kit/ops/polaris"
 FIX="$(mktemp -d)"
 trap 'rm -rf "$FIX"' EXIT

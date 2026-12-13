@@ -35,7 +35,7 @@ Every board mechanic is one command. You MUST use the script instead of hand-rol
 | `ops/polaris note <ID> -m "<line>"` | append ONE Notes line to a CLAIMED task in its own board commit — how a Builder records an `assumed:` default |
 | `ops/polaris amend <ID> --verify <n> -m "why" -- <cmd…>` | Integrator: replace, drop (`--drop`) or append (`--verify --add`) ONE `verify:` line of a CLAIMED task — the sibling of `grant`, which widens what a task may TOUCH where this corrects what it must PROVE. The case it exists for is a cross-lane golden owner handed a line that cannot pass until a sibling lands. Refuses on any `feat/*` branch (a Builder never rewrites its own gate) and refuses a bare full-suite command; a refusal mutates nothing, and the why lands on the task's record |
 | `ops/polaris amend <ID> --deps +<ID>\|-<ID> -m "why"` | add or drop ONE `depends_on` of a card in `backlog/`, `ready/`, `blocked/` or `active/` — never a hand edit. Refuses on any `feat/*` branch, without `-m`, beside `--verify`, for a task not on the board, the card itself, a dependency already there (or not there), and a `+` that would close a cycle. A `ready/` card gaining an unfinished dependency moves to `backlog/` in the same commit; dropping one never promotes (`promote` does). ONE board commit |
-| `ops/polaris audit / run-verify / kickback / done <ID>` | Integrator: check, re-check, bounce red work, land |
+| `ops/polaris audit / run-verify / kickback / done <ID>` | Integrator: check, re-check, bounce red work, land. `audit <ID> --review --show` / `--review --tree <id> …` is the REVIEWER's read and its one recorded round (`role REVIEWER`); a hook refuses the agent that built or handed off the card |
 | `ops/polaris land <ID>` · `land --express <ID>` | Integrator: squash a reviewed task into ONE commit on `integrate/<date>`. `--express` = one-pass small-change landing (land + full suite + seal + done in one session); refuses unless exactly one review task, `risk: normal`, `express:` ≠ off, `publish: direct` |
 | `ops/polaris seal [<date>]` | Integrator: before anything merges, the seal runs the wave check — the tests `ops/SURFACES.tsv` maps to what the wave changed, at every seal, and the whole `test:` for paths no row covers at most once per `wave_check:` minutes (default 60), and only while cards of the run are still to build (the last wave leaves it to `finish`) — and a red keeps `integrate/<date>` open, names the cards and records `wave-red` (silent when `test:` is unset). Then `publish: direct` — fold `integrate/<date>` into `<base>` with one `--no-ff` merge + tag `sprint/<n>` (a later seal MOVES the tag — the sprint's latest sealed checkpoint); `push: end` keeps both on this machine for `finish`, `push: wave` sends base and tag in ONE atomic push. `publish: pr` — push ONLY `integrate/<date>` + print the PR-create URL; the human merges it with a MERGE COMMIT; then `seal --sync` pulls `<base>`, verifies every `[<ID>]` landed, moves/creates the tag, deletes `integrate/<date>` both sides |
 | `ops/polaris seal --no-check -m "why"` | the recorded way past a red wave check that is not the wave's code (a broken runner, a flaky machine): the seal skips the check, says `wave check: skipped by hand — <why>` and records a `wave-check-skipped` event. Refused on any `feat/*` branch and without `-m`; `finish` still runs the whole suite |
@@ -169,9 +169,10 @@ integration lease IS the Integrator (Invariant 9): there is exactly one holder a
 taking it is what makes a session one. No check moves: verify/ownership/RULES still gate the
 handoff, `land` is still squash + audit, the full suite still runs once per wave, and the hard
 stops keep the classic path for a card the plan's yes does not cover: it waits in review/, set aside,
-and the close lists it with one command per plan. A covered `risk: high` card lands on the plan's yes.
-The landing tail can wait on a busy lease, so a session detaches it (`bg run ship-<ID>` + chunked
-`bg wait --max 120` — § LONG COMMANDS) and polls the rc; `landing: integrator` restores the classic
+and the close lists it with one command per plan. A covered `risk: high` card lands on the plan's yes
+and a clean review by a separate REVIEWER (`role REVIEWER`).
+The landing tail can wait on a busy lease, so a session detaches it (`bg run ship-<ID>` + one
+`bg wait ship-<ID>` call — § LONG COMMANDS) and polls the rc; `landing: integrator` restores the classic
 handoff byte-for-byte.
 
 **Handover is that chain's last link** (`handover:` in `ops/CONVENTIONS.md`, since 6.2.0; default
@@ -291,8 +292,9 @@ upload and tag, user-facing content and sending messages are settled before the 
 default-safe cannot answer → the question into the task's Notes, `release <ID> --to blocked -m
 "<question>"`, `notify-gate question <ID>`; the other lanes keep going. Here or away, a `risk: high`
 task of the approved plan merges on the plan's yes — recorded once by `new`, it covers every card of
-the plan, filed before or after the yes: its handoff prints an `approved:` line and the close names it
-(Invariant 9). A card the plan's yes did not cover is set aside, never asked about mid-run: it stays
+the plan, filed before or after the yes — once its latest review, by a separate `polaris-reviewer`
+agent, has nothing critical, high or medium open (Invariant 9). After `review_rounds` rounds with one
+still open it is set aside and the run goes on; low findings are listed at the close and filed as cards. A card the plan's yes did not cover is set aside, never asked about mid-run: it stays
 in `review/` and the close lists it. `finish` names each blocked task and why; with only uncovered
 work left, close on its `⛔ needs you: plan <slug> — …` line (one command per plan) — no 🎉 (away, `finish: parked` prints those lines itself,
 § AWAY RUNS). Every close says how long the run took and where
@@ -424,32 +426,29 @@ CI and `pack.py --dogfood` always run `full`, serially, and never read the stamp
 Three bands, and the band is a property of the MEASURED time, not of how important the command feels:
 1. **Under ~60s** — plain foreground call. No ceremony.
 2. **May take over a minute** — `bash ops/polaris watch -- <cmd>`: `bg run` + `bg wait --max 150` in
-   one call; still running → it prints the one `bg wait <n> --max 120` line to repeat. Never `&`, a
+   one call; still running → it prints the one `bg wait <n>` line to run next. Never `&`, a
    background call or a long tool timeout: the checkout guard refuses those (§ SIGNS OF WORK).
 3. **Past ~300s, or past the cap** — `ops/polaris bg run <key>` (a bare CONVENTIONS suite key: `test` ·
    `test_fast` · `lint` · `typecheck` · `build` · `uat` · `qa`, or `<name> -- <cmd…>`), then wait the
    way the table below names for where you are. `bg tail` reads the log without waiting.
 
 **Which wait, when** — the cheapest path first (a detached job and ONE wake-up costs about a seventh
-of polling it; the Haiku runner sits between):
+of polling it):
 
 | situation | path |
 |---|---|
 | any job measured or expected < 300 s | `bash ops/polaris watch -- <cmd>` (under ~60 s: plain foreground) |
 | top-level session, ≥ 300 s | `bg run <name> -- <cmd>` · ONE `bg wait <name> --done` with `run_in_background: true` · end the turn; the harness wakes it once; the rc file is the truth |
-| top-level, ≥ 300 s, no background wake-up in this harness, `runner:` not `off` | spawn the runner (`route --role RUNNER` prints `agent: polaris-runner`) with the job name |
-| builder subagent | collect in-turn with `bg wait <name> --max 120` while rc 2, or hand `running: <name>` up to the caller |
+| any session, a wait over a minute | one bg wait <name> call with the tool's longest timeout (600000 ms); rc 2 → call it again |
 | CI | `bg run proof-await -- bash tools/proof.sh --await macos-latest`, one backgrounded wait |
-| runner unavailable (Haiku refused or `runner: off`) | the chunked foreground `bg wait --max 540` |
 
 `bg wait` exits 0 green · 1 red · 2 still running (wait again) · 3 unknown · 4 timed out — the job ran
-past its budget and was killed, retried, killed again (§ AWAY RUNS). The runner only ever waits and
-reads the tail; the caller starts the job and names the command.
+past its budget and was killed, retried, killed again (§ AWAY RUNS). No helper is spawned to wait.
 
 - **SUBAGENT rule — never end a turn with a job still running.** You are told when your own
   background command ends only while you still exist; your existence ends with your turn, so a job
   you leave behind has nobody left to collect it and needs a conductor rescue (two of those last sprint). Poll INSIDE your
-  turn: chunked `bg wait` until it returns a verdict, then report.
+  turn: one `bg wait <name>` call (rc 2 → call it again) until it returns a verdict, then report.
 - **TOP-LEVEL rule** — the main session waits with ONE backgrounded `bg wait <name> --done`
   (`run_in_background: true`), because it is the one context a completion notification can wake.
 - **Invariant 4 is absolute either way.** `bg wait` must return 0 for YOUR suites BEFORE
@@ -530,7 +529,7 @@ unarmed, every command prints what it always did.
   `bash ops/polaris step add <slug> --kind prod|publish|content -m "<what>" [-- <cmd…>]` (`prod` and
   `publish` need a command; a `content` step without one is signed off by its approval). The plan
   shows them under `## Release steps this run will take`; the plan's yes (recorded by `new`, or
-  by hand with `approve --plan <slug>`) approves every row recorded by then (a later row waits); `finish` runs them in order (`step run <slug>`) after the
+  by hand with `approve --plan <slug>`) approves every row recorded by then (a later row waits); release steps recorded after a plan-mode yes are covered by that yes; they first show in the first progress line after filing and at `finish`, not at the gate; `finish` runs them in order (`step run <slug>`) after the
   suite is green and base is pushed, and stops at the first failure — `finish --no-steps` skips them,
   `step list` shows each row's state. An unapproved or failed row parks the run as one `⛔ needs you:`
   line. Auto-mode arming alone approves no step.

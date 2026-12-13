@@ -37,7 +37,7 @@ default name
 ✅ 'w-<epoch>' green — rc 0 in <t>
 rc=0
 ✅ bg: 'slow' started (pid <pid>) — log: <reg>/slow/log · collect: bash ops/polaris bg wait slow
-still running — bash ops/polaris bg wait slow --max 120
+still running — bash ops/polaris bg wait slow
 rc=2
 slow collected: rc=0
 hung: rc=4

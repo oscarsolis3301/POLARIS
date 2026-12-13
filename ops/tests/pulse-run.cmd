@@ -4,6 +4,8 @@
 # lists what needs a person before the run starts; `defer` parks a command for the close.
 #
 # 7.4.0 approve-once: one case added at the end (preflight --covers); every line above it is byte-unchanged.
+# 7.4.0 faster-lanes: --covers ends with the two § 8 lines (autonomy, lane cap); one case added at the
+# end (autonomy: standard, autolaunch_max: 3).
 #
 # HERMETIC: one throwaway repo with its own board and no remote, HOME/USERPROFILE faked, the armed file
 # written by hand (T-319's presence-guard writes it for real). No sha, time, path or pid is printed.
@@ -122,3 +124,6 @@ POLARIS_PULSE_NOW=1900000660 bash "$KIT" pulse --brief 2>&1 | grep '^flatline'
 rm -f "$RUN/flatline" ops/board/active/T-F1.md "$POLARIS_AWAKE_HOME/sessions/s1"
 echo '== preflight --covers (7.4.0 approve-once § 5): the list of what the yes covers, rc 0; the checks above are unchanged =='
 bash "$KIT" preflight fix --covers 2>&1; echo "rc $?"
+echo '== preflight --covers (7.4.0 faster-lanes § 8): autonomy: standard and autolaunch_max: 3 show in the last two lines =='
+printf 'base: main\nautonomy: standard\nautolaunch_max: 3\n' > ops/CONVENTIONS.md
+bash "$KIT" preflight fix --covers 2>&1 | tail -2; echo "rc ${PIPESTATUS[0]}"

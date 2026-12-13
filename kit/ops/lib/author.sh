@@ -226,11 +226,37 @@ _new_reach_block() { # _new_reach_block — § 1.3: ONE stderr block of what tou
   while [ "$i" -lt "$n" ]; do
     r="$(_card_reach "$BOARD/${_ncol[$i]}/${_nid[$i]}.md")"
     if [ -n "$r" ]; then
-      out="$out$(printf '%s\n' "$r" | awk -F'\t' -v id="${_nid[$i]}" '
+      # faster-lanes.md § 3.2: a one-file test line names the first line of that file (the primary's
+      # working tree) holding the name — trimmed, TAB as one space, cut to 80 characters with …. Bytes
+      # under LC_ALL=C; a UTF-8 continuation byte (128-191) is no character of its own, so the cut counts
+      # characters on every awk. Unreadable or no match → the line as before.
+      out="$out$(printf '%s\n' "$r" | POLARIS_PRIM="$PRIMARY" LC_ALL=C awk -F'\t' -v id="${_nid[$i]}" '
+        BEGIN { for (c = 128; c < 192; c++) cont[sprintf("%c", c)] = 1 }
+        function cut(s,   i, m, b) {
+          m = 0
+          for (i = 1; i <= length(s); i++) {
+            b = substr(s, i, 1)
+            if (!(b in cont) && ++m > 80) return substr(s, 1, i - 1) "\342\200\246"
+          }
+          return s
+        }
+        function pinned(p, nm,   f, line, l, got) {
+          f = ENVIRON["POLARIS_PRIM"] "/" p; l = 0; got = ""
+          while ((getline line < f) > 0) {
+            l++
+            if (index(line, nm)) {
+              sub(/\r$/, "", line); sub(/^[ \t]+/, "", line); sub(/[ \t]+$/, "", line); gsub(/\t/, " ", line)
+              got = " \342\200\224 line " l ": " cut(line); break
+            }
+          }
+          close(f)
+          return got
+        }
         function say(k, p, nm) {
           if (k == "test" && p ~ /^[0-9]+ test files$/) { sub(/ test files$/, "", p); return "   " id ": " p " test files name " nm }
           if (k == "uses" && p ~ /^[0-9]+ files$/) { sub(/ files$/, "", p); return "   " id ": " p " files use " nm }
-          return "   " id ": " p (k == "test" ? " names " : " uses ") nm
+          if (k == "test") return "   " id ": " p " names " nm pinned(p, nm)
+          return "   " id ": " p " uses " nm
         }
         NF >= 3 { print say($1, $2, $3) }')$_NL"
     fi
@@ -238,6 +264,7 @@ _new_reach_block() { # _new_reach_block — § 1.3: ONE stderr block of what tou
   done
   [ -n "$out" ] || return 0
   printf '%s\n%s' "files that touch these cards' files and are not on files_owned — a builder that must change one returns NEEDS PATH in its first minute:" "$out" >&2
+  printf '%s\n' "   resolve each one: re-cut the card to own the file, or write in the card's Notes why it stays off" >&2
   return 0
 }
 
@@ -451,6 +478,14 @@ _new_check() { # _new_check <i> <arg> — § 3 for ONE draft, in the contract's 
   _new_auto; _nxt[$1]="$_NX"
   _new_val contract "$p"
   [ -z "$_NV" ] || [ -f "$PRIMARY/$_NV" ] || die "new: $a: contract: $_NV does not exist"
+  # faster-lanes.md § 3.1: a quoted verify item runs as one word and fails — the first one refuses the draft
+  x=0
+  while IFS= read -r v; do [ -n "$v" ] || continue
+    x=$((x+1))
+    if v="$(_verify_quoted "$v")"; then die "new: $a: verify: line $x is quoted — write it unquoted: $v"; fi
+  done <<EOF
+$(fm_list verify "$p" 2>/dev/null || true)
+EOF
   _new_val id "$p"; v="$_NV"; x="${v#T-}"
   case "$v" in
     ''|XXX-000) v="";;

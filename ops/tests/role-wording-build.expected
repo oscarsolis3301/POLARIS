@@ -1,0 +1,25 @@
+== 1. the § 9 sentences ==
+found BUILDER.md: Changed or removed a printed line, a setting key or a doc li
+found BUILDER.md: Added a command to the CLI? Name it in kit/ops/bootstrap.py 
+found SOLO.md: Changed or removed a printed line, a setting key or a doc li
+found SOLO.md: Added a command to the CLI? Name it in kit/ops/bootstrap.py 
+found INTEGRATOR.md: Changed or removed a printed line, a setting key or a doc li
+found INTEGRATOR.md: Added a command to the CLI? Name it in kit/ops/bootstrap.py 
+found PROTOCOL.md: | any session, a wait over a minute | one bg wait <name> cal
+== 2. the retired words ==
+BUILDER.md --max 120: 0
+BUILDER.md --max 540: 0
+BUILDER.md polaris-runner: 0
+BUILDER.md route --role RUNNER: 0
+SOLO.md --max 120: 0
+SOLO.md --max 540: 0
+SOLO.md polaris-runner: 0
+SOLO.md route --role RUNNER: 0
+INTEGRATOR.md --max 120: 0
+INTEGRATOR.md --max 540: 0
+INTEGRATOR.md polaris-runner: 0
+INTEGRATOR.md route --role RUNNER: 0
+PROTOCOL.md --max 120: 0
+PROTOCOL.md --max 540: 0
+PROTOCOL.md polaris-runner: 0
+PROTOCOL.md route --role RUNNER: 0

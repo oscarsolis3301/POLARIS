@@ -1,0 +1,21 @@
+== 1. the advisories and the quoted verify lines
+⚠ [1] READY GATE: T-2 verify: line 2 is quoted — write it unquoted: bash ops/polaris doctor --fast
+⚠ [2] READY GATE: T-2 verify: line 4 is quoted — write it unquoted: true
+   advisory: DEPENDENCY, NO SHARED FILE: T-1 depends_on T-2 — if it waits only on a data shape, put that shape on the contract and drop the dependency
+   advisory: SHARED TEST FILE: T-3 and T-6 both own ops/tests/x.cmd — give each card its own test file
+   advisory: SHARED TEST FILE: T-4 and T-5 both own tests/foo_test.py — give each card its own test file
+2 finding(s).
+strict-rc=1
+== 2. T-2 unquoted: the advisories alone never count
+   advisory: DEPENDENCY, NO SHARED FILE: T-1 depends_on T-2 — if it waits only on a data shape, put that shape on the contract and drop the dependency
+   advisory: SHARED TEST FILE: T-3 and T-6 both own ops/tests/x.cmd — give each card its own test file
+   advisory: SHARED TEST FILE: T-4 and T-5 both own tests/foo_test.py — give each card its own test file
+✅ drift: board clean (overlap · ready gate · cruft · stale refs · doc overflow · telemetry · deps)
+strict-rc=0
+== 3. new refuses a quoted verify line
+rc=1 ⛔ new: .polaris/drafts/q.md: verify: line 2 is quoted — write it unquoted: bash ops/polaris check --only q | stdout empty | board identical
+== 4. the reach block names the pinned line, then the resolve line
+files that touch these cards' files and are not on files_owned — a builder that must change one returns NEEDS PATH in its first minute:
+   T-010: tests/beta.test.js names beta — line 2: const beta = "ébbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb…
+   T-010: tests/test_alpha.py names alpha — line 2: import alpha now
+   resolve each one: re-cut the card to own the file, or write in the card's Notes why it stays off

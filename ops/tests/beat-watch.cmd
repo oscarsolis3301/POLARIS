@@ -2,12 +2,14 @@
 #   a. usage errors: no -m, an empty text, a bad ID or job name, an unknown job — rc 1, nothing written
 #   b. beat <ID>: `<epoch>\t<text>` in .polaris/run/beat/<ID> (TAB/newline folded), the worktree beat touched
 #   c. beat --job <name>: the job's beat file, same format
-#   d. watch: green (rc 0), red (rc 1), still running (rc 2, the ONE `--max 120` line), a hung job
+#   d. watch: green (rc 0), red (rc 1), still running (rc 2, the ONE plain `bg wait <n>` line), a hung job
 #      sized by --idle (rc 4), and its usage errors (rc 1)
 #   e. long.tsv: a green run over 100 s (start/end written by hand) recorded once with its first three
 #      words; a second wait, a duplicate prefix, a short run and a kit command never
 #   z. cleans up after itself on every exit path: each job it started is killed (whole tree, by the
 #      kit's own _bgwatch_kill, never by name), the fifo is only opened read-write, the fixture goes.
+#
+# 7.4.0 faster-lanes: watch's still-running line is the plain `bash ops/polaris bg wait <n>` (no --max 120)
 #
 # HERMETIC: one throwaway repo under mktemp -d, HOME / USERPROFILE / CLAUDE_CONFIG_DIR faked, the
 # machine preferences layer off (POLARIS_PREFS=), the awake home and heavy folder inside the fixture.

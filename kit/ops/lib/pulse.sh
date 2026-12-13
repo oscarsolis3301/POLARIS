@@ -331,6 +331,14 @@ EOF
   return 0
 }
 
+_covers_settings() { # _covers_settings — faster-lanes § 8: the two settings a run cannot change, after the
+  # last `- ` line of `preflight --covers` (only there: the close's _fin_covered stays as it is).
+  # Effective autonomy (cfg autonomy trusted) and lane_cap (observe.sh, the number fleet --cap prints).
+  printf -- '- autonomy: %s — fixed for this run; autonomy: standard in ops/CONVENTIONS.md brings the stops back\n' "$(cfg autonomy trusted)"
+  printf -- '- lane cap: %s lanes at once — fixed for this run (autolaunch_max: in ops/CONVENTIONS.md)\n' "$(lane_cap)"
+  return 0
+}
+
 cmd_preflight() { # preflight <slug> [--covers [<draft.md>…]] — read-only: one line per mechanical check, `✅ <what>` or
   # `⛔ needs you: <what> — <the command or click>`; last line `preflight: clear` (rc 0) or
   # `preflight: <n> need you` (rc 1). Checks: origin answers (20 s) · gh signed in (only under
@@ -340,7 +348,7 @@ cmd_preflight() { # preflight <slug> [--covers [<draft.md>…]] — read-only: o
   local slug="${1:-}" need=0 r=0 pf="" files f id rk v sc want have miss n=0 pat rs kind rmsg nl='
 '
   case "$slug" in ''|*[!A-Za-z0-9._-]*) die "usage: polaris preflight <slug> — the plan's slug, as its cards' plan: names it";; esac
-  [ "${2:-}" = --covers ] && { shift 2; _covers_list "$slug" "$@"; return 0; }
+  [ "${2:-}" = --covers ] && { shift 2; _covers_list "$slug" "$@"; _covers_settings; return 0; }
   if git -C "$PRIMARY" remote get-url origin >/dev/null 2>&1; then
     GIT_TERMINAL_PROMPT=0 _pf_timed 20 git -C "$PRIMARY" ls-remote --heads origin || r=$?
     if [ "$r" -eq 0 ]; then printf '✅ origin answers\n'

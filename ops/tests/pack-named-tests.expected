@@ -3,8 +3,9 @@ T-001 ready — nothing to wait for
    T-001: owns tests/beta.* too — ops/SURFACES.tsv maps src/beta.sh to it
    T-001: owns src/CLAUDE.md too — the guide of a folder it adds a file to
 files that touch these cards' files and are not on files_owned — a builder that must change one returns NEEDS PATH in its first minute:
-   T-001: tests/test_alpha.py names alpha
+   T-001: tests/test_alpha.py names alpha — line 2: from src import alpha
    T-001: src/gamma.py uses alpha.py
+   resolve each one: re-cut the card to own the file, or write in the card's Notes why it stays off
 == 2. the board file gained exactly those two
   - src/alpha.py
   - src/beta.sh

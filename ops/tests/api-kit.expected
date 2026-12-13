@@ -765,6 +765,12 @@ kit/ops/roles/PLANNER.md	heading	Protocol
 kit/ops/roles/PLANNER.md	heading	ROLE: PLANNER — front-load all coordination
 kit/ops/roles/PLANNER.md	heading	Read first (and nothing else)
 kit/ops/roles/PLANNER.md	heading	Report (nothing else) — and mind the `voice:`
+kit/ops/roles/REVIEWER.md	heading	1. Read — one command names everything
+kit/ops/roles/REVIEWER.md	heading	2. Judge — what you verified yourself, nothing else
+kit/ops/roles/REVIEWER.md	heading	3. Record — exactly one round
+kit/ops/roles/REVIEWER.md	heading	4. What your round does
+kit/ops/roles/REVIEWER.md	heading	ROLE: REVIEWER — read a handed-off card, record one round, never build
+kit/ops/roles/REVIEWER.md	heading	Report (nothing else)
 kit/ops/roles/SOLO.md	heading	Context — ONE command
 kit/ops/roles/SOLO.md	heading	Entry — mechanical, not a judgement call
 kit/ops/roles/SOLO.md	heading	Hard limits — these end the session, not the gate
