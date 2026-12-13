@@ -1,0 +1,21 @@
+--- no decision: the output of a board with no decisions folder
+finish
+rc 0
+--- an empty folder, then only a closed decision and odd files: byte-unchanged
+same
+same
+--- two open decisions: two lines after line 1 (a choice and a plan), the closed one is not shown
+finish
+   decision open: D-5-eeee — Merge the change now? (answer by typing: POLARIS decision D-5-eeee: yes)
+   decision open: D-6-ffff — Approve plan my-plan? (answer by typing: POLARIS decision D-6-ffff for plan my-plan: go)
+rc 0
+--- oddly formed files are skipped silently: one option, bad id, bad kind, bad key, plan without go/hold, no slug
+finish
+   decision open: D-5-eeee — Merge the change now? (answer by typing: POLARIS decision D-5-eeee: yes)
+   decision open: D-6-ffff — Approve plan my-plan? (answer by typing: POLARIS decision D-6-ffff for plan my-plan: go)
+rc 0
+--- an unreadable file never fails next
+rc 0
+--- --do and --brief keep their shapes; --do shows the lines, --brief is not touched
+2
+0

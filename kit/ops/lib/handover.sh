@@ -854,6 +854,49 @@ EOF_EV
   return 0
 }
 
+_next_decisions() { # _next_decisions — one-decision.md § 4: a `   decision open:` line per open decision, in
+  # file order, after everything else. Builtins only: no folder, no forks, no lines. A file that is not
+  # a well-formed decision (§ 1), unreadable, or already answered is skipped silently; never fails.
+  local f did T=$'\t' line k a b kind slug sid risk q nopt keys key1 ans ok ln out=""
+  for f in "$BOARD/decisions/"D-*.tsv; do [ -f "$f" ] || continue
+    did="${f##*/}"; did="${did%.tsv}"
+    case "$did" in D-[0-9]*-????) ;; *) continue;; esac
+    k="${did#D-}"; case "${k%%-*}" in *[!0-9]*) continue;; esac
+    case "${k#*-}" in *-*|*[!a-z2-7]*) continue;; esac
+    nopt=0; keys=" "; key1=""; ans=0; ok=1; ln=0; kind=""; slug=""; q=""
+    { while IFS= read -r line || [ -n "$line" ]; do
+        line="${line%$'\r'}"; ln=$((ln + 1))
+        if [ "$ln" -eq 1 ]; then
+          IFS="$T" read -r k a b kind slug sid risk q <<< "$line"
+          [ "$k" = open ] || { ok=0; break; }
+          case "$a" in ''|*[!0-9]*) ok=0; break;; esac
+          case "$kind" in choice) ;; plan) { [ -n "$slug" ] && [ "$slug" != "-" ]; } || { ok=0; break; };; *) ok=0; break;; esac
+          case "$risk" in yes|no) ;; *) ok=0; break;; esac
+          { [ -n "$sid" ] && [ -n "$q" ]; } || { ok=0; break; }
+          continue
+        fi
+        case "$line" in
+          option"$T"*)
+            IFS="$T" read -r k a b <<< "$line"
+            case "$a" in ''|[!a-z0-9]*|*[!a-z0-9-]*) ok=0; break;; esac
+            [ "${#a}" -le 24 ] || { ok=0; break; }
+            case "$keys" in *" $a "*) ok=0; break;; esac
+            { [ -n "$b" ] && [ "${#b}" -le 120 ]; } || { ok=0; break; }
+            keys="$keys$a "; nopt=$((nopt + 1)); [ -n "$key1" ] || key1="$a";;
+          answer|answer"$T"*) ans=1;;
+        esac
+      done; } < "$f" 2>/dev/null || continue
+    { [ "$ok" -eq 1 ] && [ "$ans" -eq 0 ] && [ "$nopt" -ge 2 ] && [ "$nopt" -le 5 ] && [ "$ln" -ge 1 ]; } || continue
+    if [ "$kind" = plan ]; then
+      case "$keys" in " go hold "|" hold go ") ;; *) continue;; esac
+      out="$out   decision open: $did — $q (answer by typing: POLARIS decision $did for plan $slug: go)"$'\n'
+    else
+      out="$out   decision open: $did — $q (answer by typing: POLARIS decision $did: $key1)"$'\n'
+    fi
+  done
+  [ -z "$out" ] || printf '%s' "$out"
+  return 0
+}
 cmd_next() { # next [--do|--brief] — dispatch. Bare: the route, read-only. --do: promote under the
   # board lock, then the FRESH route on line 1 (a verb under every flag, so a caller never parses),
   # the promote notes (`promoted:` · `held:` · `nothing to promote`), and `drift` as the audit any
@@ -863,7 +906,7 @@ cmd_next() { # next [--do|--brief] — dispatch. Bare: the route, read-only. --d
   case "${1:-}" in
     # bare: the route, then every `held:` line the promote scan wrote — after the row's own notes,
     # so line 2 stays the row's note for the hook. Rows 0 and 1 never scan, so they print none.
-    '')      NX_HELD=""; next_route; [ -n "$NX_HELD" ] && printf '%s' "$NX_HELD";;
+    '')      NX_HELD=""; next_route; [ -n "$NX_HELD" ] && printf '%s' "$NX_HELD"; _next_decisions;;
     --brief) next_brief;;
     --do)
       next_promote --do || true
@@ -871,6 +914,7 @@ cmd_next() { # next [--do|--brief] — dispatch. Bare: the route, read-only. --d
       next_route
       if [ -n "$promoted" ]; then note "promoted: $promoted"; else note "nothing to promote"; fi
       [ -n "$held" ] && printf '%s' "$held"
+      _next_decisions
       [ -n "$promoted" ] && ( cmd_drift ) 2>&1 | sed 's/^/   /'
       ;;
     *) die "usage: polaris next [--do|--brief]";;
