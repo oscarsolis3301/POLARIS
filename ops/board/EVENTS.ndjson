@@ -2253,3 +2253,7 @@
 {"ts":1797146382,"ev":"handoff","id":"T-438","who":"oscar@Dino","note":""}
 {"ts":1797146382,"ev":"hold","id":"T-438","who":"oscar@Dino","note":""}
 {"ts":1797146445,"ev":"grant","id":"T-443","who":"oscar@Dino","note":"ops/tests/api-kit.expected"}
+{"ts":1797146448,"ev":"retire","id":"T-451","who":"oscar@Dino","note":"→ T-452"}
+{"ts":1797146449,"ev":"retire","id":"T-447","who":"oscar@Dino","note":"→ T-453"}
+{"ts":1797146449,"ev":"new","id":"T-452","who":"oscar@Dino","note":"ready","pts":8}
+{"ts":1797146450,"ev":"new","id":"T-453","who":"oscar@Dino","note":"backlog","pts":8}
