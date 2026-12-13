@@ -1,7 +1,24 @@
 # Sprint 33 — One yes runs the plan (POLARIS 7.4.0, wave 1) (2026-12-12–)
 
+## T-435 — a card counts as approved when its plan's approval is on record, whenever the card was filed and whether the owner is here or away
+points 3 · risk high · landed e8a78513 (2026-12-12) · claimed 2026-12-12
+files touched: kit/ops/lib/ownership.sh, ops/contracts/approve-once-amend-T-435.md, ops/tests/approve-once-covers.cmd, ops/tests/approve-once-covers.expected, ops/tests/plan-approval-gates.cmd, ops/tests/plan-approval-gates.expected
+
+### Why
+`plan_covers` is the one question every landing path asks (self_land, next_landable, land --express,
+speed). Today it only accepts an `approved:` entry stamped on the card, so a card filed after
+`approve --plan` ran is never covered. Teach it the plan record (contract § 3): a card listed in its
+plan's record has every needed scope covered (merge for risk: high, need:<v> per needs:). Old stamped
+entries keep working. Presence is not read. Teach `ask_approval_covers` the same, so the ready gate,
+drift, next --do, the guard hook and rule_scan_path accept a protected path of a covered card. Read
+the record file with your own awk (format in § 1) — do not call presence.sh helpers, so this card
+builds beside T-434. Re-pin plan-approval-gates where its cases now pass through the record.
+
+### Acceptance
+- [ ] New golden approve-once-covers: record-listed risk: high + needs: [schema] card → rc 0; same card not listed → rc 1 with the § 3 reason; `autonomy: standard` → rc 1 `autonomy: standard`; a 7.3.1 stamped card → rc 0; a malformed record (bad line 1, bad slug) → treated as none; an `ask` scope of a listed card is accepted by ask_approval_covers.
+
 ## T-438 — a session can no longer end its turn on an approval question while the plan has work left; the Stop hook says to set that card aside and carry on
-points 3 · risk high · landed 7ed8e079 (2026-12-12) · claimed 2026-12-12
+points 3 · risk high · landed 7ed8e079 (2026-12-12) · claimed 2026-12-12 → done 2026-12-12
 files touched: kit/ops/hooks/handover-hook.sh, ops/contracts/approve-once.md, ops/tests/stop-approval.cmd, ops/tests/stop-approval.expected
 
 ### Why
@@ -18,7 +35,7 @@ when `q=1`.
 - [ ] stop-question, stop-away, handover-stop re-pinned only where the new reason or tail shows.
 
 ## T-439 — the plan gate lists exactly what the owner's yes covers - high-risk cards, schema, new dependencies, deletions, protected paths, outside steps and affected accounts
-points 6 · risk normal · landed 8e00c4db (2026-12-12) · claimed 2026-12-12
+points 6 · risk normal · landed 8e00c4db (2026-12-12) · claimed 2026-12-12 → done 2026-12-12
 files touched: kit/ops/lib/pulse.sh, kit/ops/lib/qa.sh, kit/ops/templates/TASK.md, ops/tests/approve-once-close.cmd, ops/tests/approve-once-close.expected, ops/tests/approve-once-list.cmd, ops/tests/approve-once-list.expected, ops/tests/finish-needs-you.cmd, ops/tests/finish-needs-you.expected, ops/tests/pulse-run.cmd, ops/tests/pulse-run.expected
 
 ### Why
@@ -34,7 +51,7 @@ plan's record as covered (read the record format of § 1 yourself; do not call p
 - [ ] preflight without --covers is byte-unchanged for a board with no record (pulse-run).
 
 ## T-441 — the conductor and planner role files say one yes covers the plan - risk and needs set before the gate, the covered list shown, nothing asked mid-run
-points 3 · risk normal · landed adf1f7e9 (2026-12-12) · claimed 2026-12-12
+points 3 · risk normal · landed adf1f7e9 (2026-12-12) · claimed 2026-12-12 → done 2026-12-12
 files touched: kit/ops/roles/CONDUCTOR.md, kit/ops/roles/PLANNER.md
 
 ### Why
@@ -52,7 +69,7 @@ the record `new` writes. No markdown heading may change (api-kit pins headings).
 - [ ] Both files agree with kit/CLAUDE.md and BUILDER.md as T-442 leaves them (same terms: plan record, covered, set aside).
 
 ## T-442 — every other role file and the kit's CLAUDE.md, PROTOCOL.md and MANUAL.md say the same thing about one yes for the plan
-points 3 · risk normal · landed 0cc328e2 (2026-12-12) · claimed 2026-12-12
+points 3 · risk normal · landed 0cc328e2 (2026-12-12) · claimed 2026-12-12 → done 2026-12-12
 files touched: kit/.claude/output-styles/polaris.md, kit/CLAUDE.md, kit/ops/MANUAL.md, kit/ops/PROTOCOL.md, kit/ops/dashboard.py, kit/ops/roles/BUILDER.md, kit/ops/roles/INIT.md, kit/ops/roles/INTEGRATOR.md, kit/ops/roles/SOLO.md, kit/ops/roles/TIDY.md
 
 ### Why
@@ -69,8 +86,26 @@ plan's yes". Headings stay unchanged; you own api-kit.expected only in case one 
 ### Acceptance
 - [ ] grep over kit/ for "ALWAYS ask", "still relayed" and "human approves merge" finds nothing outside CHANGELOG history.
 
+## T-443 — the review lib - a high-risk card's review is recorded round by round, and a card with a medium or worse finding open, a stale review or no review cannot pass the gate
+points 8 · risk high · landed 5cc836c9 (2026-12-13) · claimed 2026-12-12
+files touched: kit/ops/KEYS.tsv, kit/ops/lib/review.sh, ops/contracts/review-gate-amend-T-443.md, ops/tests/api-kit.cmd, ops/tests/api-kit.expected, ops/tests/review-record.cmd, ops/tests/review-record.expected
+
+### Why
+Part F replaces the owner's click on a high-risk merge with a separate reviewer. Every other card in
+this wave asks one question - may this card land? - and needs one place that records a review and
+answers it. This card builds that place as a NEW module, kit/ops/lib/review.sh, so it touches no
+wave-1 file and starts now. It is not added to the loader list: callers load it with the one line in
+contract § 0. Its golden sources kit/ops/lib/core.sh and review.sh directly in a fixture board (no
+loader needed for the lib itself). Move a card review/ → active/ the way cmd_kickback does
+(integrate.sh) - copy the mechanics, do not edit integrate.sh. KEYS.tsv gains three rows, scope repo,
+so cfg's machine allowlist in core.sh does not change.
+
+### Acceptance
+- [ ] New golden review-record: a clean round; an open round (card to active/, Notes lines); set-aside at review_rounds (held: yes); round 2 refused when an earlier finding is not re-checked; --fixed refused with no negative-control note; refused from a feat/* branch and on a card not in review/; the gate's six reasons in order; a stale tree; an unreadable record fails closed; the approve review override; lows listed and filed once (a second call files nothing).
+- [ ] doctor --fast green; keys-drift and cfg-layers unchanged (if a golden pins the KEYS rows or the absent-key list, own it or hand back naming it).
+
 ## T-444 — proof helpers - checks can run in a clean copy of the exact commit, the tested tree is recorded, a new failure is re-run alone once, and a check's last line can be printed
-points 5 · risk normal · landed 95d88cfe (2026-12-12) · claimed 2026-12-12
+points 5 · risk normal · landed 95d88cfe (2026-12-12) · claimed 2026-12-12 → done 2026-12-12
 files touched: kit/ops/lib/check.sh, kit/ops/lib/workspace.sh, ops/tests/check-parallel.cmd, ops/tests/check-parallel.expected, ops/tests/proof-copy.cmd, ops/tests/proof-copy.expected
 
 ### Why
