@@ -2333,3 +2333,4 @@
 {"ts":1797149606,"ev":"handoff","id":"T-434","who":"oscar@Dino","note":""}
 {"ts":1797149606,"ev":"hold","id":"T-434","who":"oscar@Dino","note":""}
 {"ts":1797149649,"ev":"grant","id":"T-448","who":"oscar@Dino","note":"ops/contracts/approve-once-amend-T-448.md"}
+{"ts":1797149679,"ev":"claim","id":"T-449","who":"oscar@Dino","note":"","pts":3}
