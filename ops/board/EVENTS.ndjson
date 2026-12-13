@@ -2687,3 +2687,4 @@
 {"ts":1797194224,"ev":"away-yes","id":"T-520","who":"oscar@Dino","note":""}
 {"ts":1797194372,"ev":"handoff","id":"T-513","who":"oscar@Dino","note":""}
 {"ts":1797194373,"ev":"all-review","id":"T-513","who":"oscar@Dino","note":"last lane landed — board is all review"}
+{"ts":1797194406,"ev":"review","id":"T-513","who":"oscar@Dino","note":"clean"}
