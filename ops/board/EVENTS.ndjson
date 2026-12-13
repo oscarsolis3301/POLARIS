@@ -2567,3 +2567,4 @@
 {"ts":1797163632,"ev":"note","id":"T-462","who":"oscar@Dino","note":""}
 {"ts":1797163969,"ev":"grant","id":"T-462","who":"oscar@Dino","note":"ops/tests/review-handoff.expected"}
 {"ts":1797163972,"ev":"amend","id":"T-462","who":"oscar@Dino","note":"verify[3]"}
+{"ts":1797163975,"ev":"grant","id":"T-476","who":"oscar@Dino","note":"kit/ops/lib/selftest/policy.sh"}
