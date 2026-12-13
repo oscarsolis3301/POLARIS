@@ -2211,3 +2211,4 @@
 {"ts":1797145080,"ev":"approve-plan","id":"approve-once","who":"oscar@Dino","note":""}
 {"ts":1797145156,"ev":"fold","id":"T-439","who":"oscar@Dino","note":"T-440"}
 {"ts":1797145258,"ev":"claim","id":"T-439","who":"oscar@Dino","note":"","pts":6}
+{"ts":1797145261,"ev":"claim","id":"T-434","who":"oscar@Dino","note":"","pts":5}
