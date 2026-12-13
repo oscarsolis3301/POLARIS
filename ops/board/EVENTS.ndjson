@@ -2493,3 +2493,4 @@
 {"ts":1797157667,"ev":"done","id":"T-488","who":"oscar@Dino","note":"","pts":3}
 {"ts":1797157680,"ev":"done","id":"T-436","who":"oscar@Dino","note":"","pts":8}
 {"ts":1797157737,"ev":"grant","id":"T-445","who":"oscar@Dino","note":"ops/tests/yes-lands.cmd"}
+{"ts":1797157740,"ev":"handoff","id":"T-474","who":"oscar@Dino","note":""}
