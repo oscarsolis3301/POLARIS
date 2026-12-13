@@ -661,7 +661,7 @@ MANUAL.md is on T-436 now; the claim gate keeps the two apart.
 - [ ] relay-wording: the old sentence appears nowhere under kit/; the replacement appears in the four places; the CLAUDE.md line is present.
 
 ## T-490 — in this repo a hand edit of a decision file on the board is refused
-points 1 · risk normal · landed 5e34d534 (2026-12-13) · claimed 2026-12-13
+points 1 · risk normal · landed 5e34d534 (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: ops/RULES.tsv, ops/tests/decision-rules.cmd, ops/tests/decision-rules.expected, ops/tests/rules-health.cmd, ops/tests/rules-health.expected
 
 ### Why
@@ -719,7 +719,7 @@ line is exact. Note: T-487 (wave 5) also lists hook-budget.*, and the ready gate
 - [ ] Reviewer's rule (amendment § 6): refusing a call that holds BOTH things is by design. A finding is only: a plain route that gets something through, a refusal of a call that does not hold both, or a time-out on ordinary input.
 
 ## T-493 — the docs and contracts say what landed in 7.4.0 - a relayed yes grants nothing, a waived seal still runs its targeted checks, no local plan paths, and the review mark limits are the real numbers
-points 3 · risk normal · landed c790908b (2026-12-13) · claimed 2026-12-13
+points 3 · risk normal · landed c790908b (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: docs/spikes/fast-runs.md, kit/ops/MANUAL.md, kit/ops/PROTOCOL.md, ops/contracts/approve-once-amend-T-448.md, ops/contracts/approve-once.md, ops/contracts/one-decision.md, ops/contracts/review-gate.md
 
 ### Why
@@ -753,3 +753,54 @@ wrong thing. This card brings four places up to date. It changes words only, no 
 - [ ] no sentence in MANUAL.md or PROTOCOL.md says a high-risk card lands at handoff
 - [ ] the three contracts name the plan by its title and date, with no local path
 - [ ] section 6 of approve-once-amend-T-448.md gives 1260 seconds and the builder record limit, matching the code
+
+## T-495 — the release steps are tracked, tested scripts - tools/release.sh tag, dogfood and cache, with a written recipe in docs/RELEASE.md
+points 5 · risk high · landed 71ee6f51 (2026-12-13) · claimed 2026-12-13
+files touched: docs/RELEASE.md, ops/tests/release-steps.cmd, ops/tests/release-steps.expected, tools/release.sh
+
+### Why
+The last two releases ran their tag, dogfood and cache steps from throwaway scripts that are now
+gone, and there is no written recipe. The step that publishes a version to every installed kit must
+be reviewed code. This card writes it. Its builder stops at "ready for review" and does not hand off.
+
+Read first: `ops/board/steps/v731.tsv` (on the board branch: `git show polaris/board:ops/board/steps/v731.tsv`),
+`tools/proof.sh`, `kit/ops/pack.py` (`--dogfood`), the release workflow under `.github/` (read only,
+never edit), and `refresh_machine_kit` in `kit/ops/lib/admin.sh`.
+
+No kit code, nothing under `.github/`, no new dependency: bash, git, python and the `gh` CLI only.
+
+1. `bash tools/release.sh tag|dogfood|cache [--dry-run]`. The version comes from `kit/ops/VERSION`.
+   Each part is safe to run twice. Each refusal is one plain line that names the fix.
+   - `tag`: refuses unless the tree is clean, local base equals the pushed base, `kit/ops/VERSION` on
+     that commit is the version being tagged, `CHANGELOG.md` has that version's heading, and the CI
+     run on all three systems for that exact commit is green. Reuse `tools/proof.sh`'s own check; do
+     not write a second one. Then create the tag the same way v7.3.1 was made (check whether that tag
+     is annotated or light, and match it), push only that tag, wait for the release workflow to
+     publish the zip, and confirm the asset is there. A tag that already exists on the same commit is
+     fine: go on to the wait. A tag on another commit is a refusal. Never force-push, never move a tag.
+   - `dogfood`: refuses unless the published zip for that version exists. Installs it with
+     `python kit/ops/pack.py --dogfood`, re-pins `ops/tests/cli-help.expected` with the kit's own
+     update command, commits those files only, and pushes the base. Refuses if anything else would be
+     in the commit.
+   - `cache`: checks the published zip's SHA-256 against the published digest, then refreshes this
+     machine's kit store with the kit's own `refresh_machine_kit`, and prints the store's version
+     before and after.
+   - `--dry-run` prints every command it would run and changes nothing, on every part.
+2. `docs/RELEASE.md`: the recipe in order (the version and changelog card, `finish`, the proof on
+   three systems, tag, dogfood, cache); what each step changes, pushes or publishes; how the steps
+   are recorded for a plan (`step add <slug> --kind publish -m "<what>" -- bash tools/release.sh <part>`);
+   and what to do when a step fails halfway.
+3. The golden `release-steps`: a fixture repo with a local bare remote. Show `tag --dry-run`,
+   `dogfood --dry-run` and `cache --dry-run` printing their commands. Show each refusal once: dirty
+   tree, base not pushed, version mismatch, no changelog heading, CI not green, tag on another commit.
+   Run `tag` for real against the local remote, with the CI check and the zip wait replaced by the
+   fixture's stand-ins. Those stand-ins may only take effect when the remote is a local path (not a
+   URL), so they can never be a way around the checks in a real release. Say this rule in the script
+   and in docs/RELEASE.md.
+
+### Acceptance
+- [ ] tools/release.sh has tag, dogfood and cache, each with --dry-run that changes nothing
+- [ ] every refusal named above prints one plain line with the fix, shown in the golden
+- [ ] tag never force-pushes or moves a tag; a tag already on the same commit goes on to the wait
+- [ ] the test stand-ins work only when the remote is a local path
+- [ ] docs/RELEASE.md gives the recipe, what each step changes or publishes, how to record the steps, and what to do on a half-done step
