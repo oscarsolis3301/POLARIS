@@ -8,6 +8,9 @@
 # `1 waiting to land` (only the gated one is left out), no push · 3 a held: yes card with no approval
 # and a needs: card → two needs-you lines (merge, need:<v>), rc 0 · 4 armed with the same gated card →
 # the armed `finish: parked` ending, no needs-you line.
+# 7.4.0 approve-once: the uncovered cards of one plan (T-1, T-4 of plan walk) now share ONE
+# `⛔ needs you: plan walk — <n> card(s) set aside: … — approve --plan walk` line (contract § 6); the
+# held card T-3 keeps its own per-card line.
 #
 # HERMETIC: a throwaway repo + bare origin under mktemp -d, fake HOME/USERPROFILE, POLARIS_PREFS= off,
 # the heavy-slot dir inside the fixture, no session id, no test: key, no sha/time/path printed.

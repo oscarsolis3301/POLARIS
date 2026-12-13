@@ -1,0 +1,12 @@
+== 1. two uncovered cards of plan walk, a held card, a card with no plan — one line for walk ==
+rc=0
+⛔ needs you: plan walk — 2 card(s) set aside: T-1 (risk: high and the plan did not approve merge), T-2 (needs: stripe and the plan did not approve need:stripe) — bash ops/polaris approve --plan walk -m "<the owner's words>"
+needs you: T-3 — held: yes and no approval recorded — bash ops/polaris approve T-3 merge -m "<the owner's words>"
+needs you: T-4 — risk: high and the plan did not approve merge — bash ops/polaris approve T-4 merge -m "<the owner's words>"
+== 2. a malformed record for walk: nothing under this run's yes covered ==
+rc=0
+== 3. a valid record for walk: the covered list, once ==
+rc=0
+this run's yes covered:
+## What your yes covers
+- high risk: T-5 — card T-5

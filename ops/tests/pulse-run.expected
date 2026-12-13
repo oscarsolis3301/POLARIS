@@ -103,3 +103,7 @@ rc 1
 == pulse --brief (arc-speed § 7): a flatline whose beat is no longer the newest prints nothing; a standing one prints its line ==
 flatline lines: 0
 flatline: no output for 11m with 1 card(s) active — the owner was told
+== preflight --covers (7.4.0 approve-once § 5): the list of what the yes covers, rc 0; the checks above are unchanged ==
+## What your yes covers
+- high risk: T-P2 — fixture T-P2
+rc 0

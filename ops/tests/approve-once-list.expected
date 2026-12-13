@@ -1,0 +1,37 @@
+== no card of the plan at all: the one nothing line ==
+## What your yes covers
+- nothing beyond ordinary code changes
+rc 0
+== only ordinary cards: the one nothing line ==
+## What your yes covers
+- nothing beyond ordinary code changes
+rc 0
+== board cards + one draft + release steps: the § 5 lines, in order ==
+## What your yes covers
+- high risk: T-A3 — fixture T-A3
+- high risk: T-A4 — fixture T-A4
+- high risk: wizard.md — fixture XXX-000
+- schema change: T-A2 — fixture T-A2
+- new dependency: T-A2 — fixture T-A2
+- new dependency: wizard.md — fixture XXX-000
+- deletion: T-A3 — fixture T-A3
+- protected path: db/ — T-A2
+- step outside the repo: prod — migrate the database
+- step outside the repo: publish — the release tag
+- accounts and systems: T-A3 — the App Store account
+- accounts and systems: T-A4 — Stripe, the prod database
+rc 0
+read-only: yes
+== a missing draft adds nothing; rc 0 ==
+10
+rc 0
+== preflight: no record — the high-risk cards have no yes ==
+⛔ needs you: T-A3 has no yes for merge, need:delete — bash ops/polaris approve --plan fix -m "why"
+preflight: 1 need you
+== a malformed record (line 1 is not an approved row) is no record ==
+⛔ needs you: T-A3 has no yes for merge, need:delete — bash ops/polaris approve --plan fix -m "why"
+preflight: 1 need you
+== a valid record listing T-A3: it counts as covered; preflight clear ==
+✅ plan fix: 2 card(s) — nothing in it waits on a yes
+preflight: clear
+rc 0
