@@ -10,3 +10,5 @@ rc=0
 this run's yes covered:
 ## What your yes covers
 - high risk: T-5 — card T-5
+== 4. a valid record whose rows are dated another day: not this run, no block and no heading ==
+rc=0

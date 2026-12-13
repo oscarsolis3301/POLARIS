@@ -421,14 +421,19 @@ EOT
   return 0
 }
 
-_review_lows_raw() { # _review_lows_raw [<slug>] — `<ID> <FID> <where> <text> <round> <plan>` (TAB) per open
-  # low finding of every card with a readable record (of plan <slug> when given), record-file order.
+_review_lows_raw() { # _review_lows_raw [--landed] [<slug>] — `<ID> <FID> <where> <text> <round> <plan>` (TAB)
+  # per open low finding of every card with a readable record (of plan <slug> when given), record-file
+  # order. --landed (amend-T-453 § 10): only cards whose file is exactly $BOARD/done/<ID>.md — a card
+  # still under review may fix or withdraw the finding next round. Without it: every column, as before.
   # A record that does not read is skipped: lows are display and backlog work, never a gate.
+  local landed=""
+  [ "${1:-}" = --landed ] && { landed=1; shift; }
   local slug="${1:-}" p id tf pl f rn sev st where text
   for p in "$BOARD"/reviews/*.tsv; do
     [ -f "$p" ] || continue
     id="${p##*/}"; id="${id%.tsv}"
     _review_id_ok "$id" || continue
+    [ -z "$landed" ] || [ -f "$BOARD/done/$id.md" ] || continue
     pl=""; tf="$(_review_card "$id")" && { pl="$(fm_get plan "$tf" 2>/dev/null)" || pl=""; }
     [ -z "$slug" ] || [ "$pl" = "$slug" ] || continue
     _review_last "$id" || continue
@@ -443,23 +448,23 @@ EOT
   return 0
 }
 
-_review_lows() { # _review_lows [<slug>] — one line per open low finding (§ 1.1): <ID> <FID> <where> <text>
+_review_lows() { # _review_lows [--landed] [<slug>] — one line per open low finding (§ 1.1): <ID> <FID> <where> <text>
   local id f where text rn pl
   while IFS="$_RV_TAB" read -r id f where text rn pl; do
     [ -n "$id" ] || continue
     printf '%s\t%s\t%s\t%s\n' "$id" "$f" "$where" "$text"
   done <<EOT
-$(_review_lows_raw "${1:-}")
+$(_review_lows_raw "$@")
 EOT
   return 0
 }
 
-_review_file_lows() { # _review_file_lows [<slug>] — § 6: each open low finding becomes ONE backlog card,
+_review_file_lows() { # _review_file_lows [--landed] [<slug>] — § 6: each open low finding becomes ONE backlog card,
   # and its record gains `mark <FID> <n> filed <T-ID>`, so a second call files nothing. The caller holds
   # the board mutex and makes the board commit. Prints one line per filed card (assumed on the card,
   # conductor-confirmed): <ID><TAB><FID><TAB><where><TAB><text><TAB><T-ID>.
   local rows id f where text rn pl top=0 v g nid path p last tt
-  rows="$(_review_lows_raw "${1:-}")"
+  rows="$(_review_lows_raw "$@")"
   [ -n "$rows" ] || return 0
   for g in "$BOARD"/*/T-*.md; do
     [ -e "$g" ] || continue

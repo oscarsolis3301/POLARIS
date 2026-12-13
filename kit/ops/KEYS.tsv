@@ -104,4 +104,4 @@ pace	7.1.0	fast	independent ready tasks (disjoint files, no depends_on between t
 wave_baseline	7.2.0	on	a wave-check command that fails is run once more on the base (scratch worktree, cached per base commit) and only failures the base does not already have make the wave red; off judges the wave on its own output		repo
 review_rounds	7.4.0	3	a risk: high card gets 3 review rounds; after the third with a medium or worse finding open it is set aside and the run goes on		repo
 proof_copy	7.4.0	clean	the seal check and the close-out suite run in a clean copy of the tested commit; inplace runs them in the checkout as before 7.4.0		repo
-proof_setup	7.4.0	<cmd>	nothing runs in the clean copy before the suite; set it when tests need installed packages (for example npm ci)		repo
+proof_setup	7.4.0	<cmd>	when unset, the clean copy runs the project's bootstrap: before the suite, as a builder's worktree does; set it to run something else there		repo
