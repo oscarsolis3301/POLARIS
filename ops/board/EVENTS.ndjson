@@ -2528,3 +2528,4 @@
 {"ts":1797158485,"ev":"promote","id":"T-461","who":"oscar@Dino","note":"deps done: T-492","pts":5}
 {"ts":1797158565,"ev":"claim","id":"T-454","who":"oscar@Dino","note":"","pts":3}
 {"ts":1797158572,"ev":"claim","id":"T-461","who":"oscar@Dino","note":"","pts":5}
+{"ts":1797158643,"ev":"handoff","id":"T-491","who":"oscar@Dino","note":""}
