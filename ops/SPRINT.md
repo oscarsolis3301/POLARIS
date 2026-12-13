@@ -21,6 +21,7 @@ approve-once v1. Nine cards, five lanes, two waves on the critical path; speed: 
 | 2026-12-13 | 5 | 94 |
 | 2026-12-13 | 26 | 116 |
 | 2026-12-13 | 6 | 107 |
+| 2026-12-13 | 29 | 107 |
 
 # SPRINT 31 — Never stall (7.1.0)          capacity: 60   dates: 2026-11-30–
 
