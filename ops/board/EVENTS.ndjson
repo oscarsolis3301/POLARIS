@@ -2660,3 +2660,4 @@
 {"ts":1797181199,"ev":"step-add","id":"release-740","who":"oscar@Dino","note":"4 publish"}
 {"ts":1797181242,"ev":"approve-plan","id":"release-740","who":"oscar@Dino","note":""}
 {"ts":1797192016,"ev":"step-run","id":"release-740","who":"oscar@Dino","note":"1 done"}
+{"ts":1797192318,"ev":"step-run","id":"release-740","who":"oscar@Dino","note":"2 done"}
