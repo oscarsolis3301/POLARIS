@@ -43,7 +43,7 @@ points 8 · risk high · landed 796fff51 (2026-12-13) · claimed 2026-12-13 → 
 files touched: kit/ops/MANUAL.md, kit/ops/lib/builder.sh, kit/ops/lib/ownership.sh, kit/ops/lib/selftest/history.sh, kit/ops/polaris, ops/tests/approve-once.cmd, ops/tests/approve-once.expected, ops/tests/away-yes.cmd, ops/tests/away-yes.expected, ops/tests/builder-cmds.cmd, ops/tests/builder-cmds.expected, ops/tests/plan-approval.cmd, ops/tests/plan-approval.expected, ops/tests/step-run.cmd, ops/tests/step-run.expected, ops/tests/yes-lands.cmd, ops/tests/yes-lands.expected
 
 ### Why
-This is the Sonoba fix itself: a finished risk: high card with a migration sat unmerged although the
+This is the fix the plan was written for: a finished risk: high card with a migration sat unmerged although the
 owner had approved the plan. `cmd_approve_plan` (builder.sh) stamps only the cards that exist when
 it runs, and `_handoff_away_yes` stamps a card only when the session counts as away, and in auto mode
 only for merge. Change approve --plan to write the plan record through T-434's `_plan_record_*`
@@ -308,7 +308,7 @@ files touched: kit/ops/lib/author.sh, kit/ops/lib/drift.sh, ops/tests/drift-deps
 
 ### Why
 Finish time is set by the longest chain, and a `depends_on` between two cards that share no file
-makes a card wait for nothing more than a data shape (ARC sign-in, mass-resolve). Two open cards
+makes a card wait for nothing more than a data shape (a product run's sign-in plan, mass-resolve). Two open cards
 owning one test file land one at a time. Two cards were blocked on 2026-12-07 because their verify
 lines were written in quotes. drift now says so for the first two (advisories, contract § 2.1, § 2.2),
 and a quoted verify line is refused when `new` files the card and flagged by drift's ready gate
@@ -332,7 +332,7 @@ points 5 · risk normal · landed a08b4cdc (2026-12-13) · claimed 2026-12-13 �
 files touched: kit/ops/lib/admin.sh, ops/tests/agent-lists.cmd, ops/tests/agent-lists.expected, ops/tests/card-map.cmd, ops/tests/card-map.expected, ops/tests/heal-design.cmd, ops/tests/heal-design.expected, ops/tests/heal-model-line.cmd, ops/tests/heal-model-line.expected, ops/tests/speed-plan.cmd, ops/tests/speed-plan.expected, ops/tests/update-pending.cmd
 
 ### Why
-ARC sign-in took 3 h 01 min against its own 5.3 h projection because the plan was read by lane
+One product run took 3 h 01 min against its own 5.3 h projection because the plan was read by lane
 count, not by its longest chain. `speed --plan <slug>` now prints the card map (contract § 1): each
 card, each dependency marked same-files or contract-only, and the longest chain, so the planner's
 report shows what really sets the finish time. Two smaller admin.sh changes ride here because this
@@ -357,7 +357,7 @@ files touched: kit/ops/bootstrap.py, kit/ops/lib/builder.sh, kit/ops/polaris, op
 
 ### Why
 Two close-outs of about 17 minutes each were lost on 2026-12-12 (T-431, T-432) because a card changed
-a printed line that a golden elsewhere still pinned, and an old word cost ARC's early wave-1 PR. The
+a printed line that a golden elsewhere still pinned, and an old word cost a product run its early wave-1 PR. The
 setup-narrow golden caught a new command with no pre-approval decision only at the close-out.
 handoff now catches both on the card's own branch, before the card leaves active/ (contract § 4,
 § 5): it searches the repo for the old words the card removed and lists every file outside the card
