@@ -1,0 +1,121 @@
+== § 11 one fully-applied branch; two real divergences; one applied but checked out in a worktree ==
+⚠ [1] CRUFT: feat/T-5 carries commits not in main, but every change on it is already in main (same patches) — nothing to inspect: git branch -D feat/T-5
+⚠ [2] CRUFT diverged: feat/T-6 carries commits not in main — inspect: git log main..feat/T-6 (never auto-deleted)
+⚠ [3] CRUFT diverged: feat/T-7 carries commits not in main — inspect: git log main..feat/T-7 (never auto-deleted)
+⚠ [4] CRUFT diverged: feat/T-8 carries commits not in main — inspect: git log main..feat/T-8 (never auto-deleted)
+-- the finding deletes nothing --
+feat/T-5
+feat/T-6
+feat/T-7
+feat/T-8
+== § 12 rules in the worktree: its own file, the new row seen, the deleted one gone ==
+rules: reading this worktree's ops/RULES.tsv
+docs/                        path     -                        a rule this card adds
+✅ 1 rule(s), all healthy
+rc 0
+== § 12 rules in the primary: the primary file, no reading line ==
+secret/                      path     -                        a fixture danger zone
+✅ 1 rule(s), all healthy
+rc 0
+== § 12 the guard gate in the worktree still denies secret/ (the primary rule) ==
+⛔ RULES deny: secret/x.txt — a fixture danger zone
+rc 1
+== § 12 verify in the worktree still refuses a change under secret/ ==
+⛔ RULES deny: secret/x.txt — a fixture danger zone
+⛔ RULES violation — see lines above. These block even inside files_owned.
+rc 1
+== § 12 weakened, not deleted: the rule narrowed to a path nothing touches — still enforced ==
+rules: reading this worktree's ops/RULES.tsv
+secret/never/                path     -                        a fixture danger zone
+✅ 2 rule(s), all healthy
+rc 0
+⛔ RULES deny: secret/x.txt — a fixture danger zone
+rc 1
+== § 12 a worktree with no ops/RULES.tsv says so, and which file it read ==
+rules: this worktree has no ops/RULES.tsv — reading the primary checkout's ops/RULES.tsv
+secret/                      path     -                        a fixture danger zone
+✅ 1 rule(s), all healthy
+rc 0
+== § 10 surfaces: a `-` row with test_select: unset gets the advisory, per row ==
+   advisory: SURFACES: src/ has no command and test_select: is unset — give the row cmd: or remove it (surfaces --remove)
+   advisory: SURFACES: src/* has no command and test_select: is unset — give the row cmd: or remove it (surfaces --remove)
+✅ 4 surface row(s), all healthy · 2 warning(s)
+rc 0
+== § 10 --remove refuses: no -m · an empty -m · a worktree · a feat branch · off main · no such row ==
+⛔ surfaces --remove needs -m "why"
+rc 1
+⛔ surfaces --remove needs -m "why"
+rc 1
+⛔ surfaces --remove runs from the primary checkout
+rc 1
+⛔ surfaces --remove runs from the primary checkout
+rc 1
+⛔ surfaces --remove runs on main — the primary checkout is on release
+rc 1
+⛔ surfaces --remove: no row for lib/
+rc 1
+⛔ surfaces --remove: no row for src/a*
+rc 1
+== § 10 --remove refuses over uncommitted edits to the map ==
+⛔ surfaces --remove: ops/SURFACES.tsv has uncommitted changes — commit or drop them first
+rc 1
+== § 10 --remove refuses while a card is in flight (a task lock exists): nothing written ==
+⛔ surfaces --remove: cards in flight (T-2 T-4) — a row is removed only between cards, when no task is claimed; nothing written — release or land those cards, or bash ops/polaris sweep --fix for a lock with no card
+rc 1
+ops/SURFACES.tsv: byte-identical
+events: 0
+== § 10 --remove src/: exactly the two rows whose surface IS src/ — not src/*, not src/api/ ==
+✅ surfaces: removed 2 row(s) for src/
+rc 0
+src/*	tests/	-	star
+src/api/	tests/api/	pytest tests/api/	api
+ops/RULES.tsv: byte-identical
+-- committed in the primary, with the why and who --
+docs(surfaces): remove src/
+
+Why: the folder moved to another stack
+Removed-by: <who>
+Removed rows:
+src/	tests/	-	broad
+src/	tests/unit/	pytest tests/unit/	broad unit
+
+tree clean: yes
+-- the board event --
+id=- note=src/ — the folder moved to another stack
+== § 10 after the removal: surfaces and drift ==
+   advisory: SURFACES: src/* has no command and test_select: is unset — give the row cmd: or remove it (surfaces --remove)
+✅ 2 surface row(s), all healthy · 1 warning(s)
+rc 0
+   advisory: SURFACES REMOVED: src/ by <who> at <when> UTC — the folder moved to another stack (its stale-tests gate is off until a row maps it again)
+✅ drift: board clean (overlap · ready gate · cruft · stale refs · doc overflow · telemetry · deps)
+== § 10 a why with a leading # and a newline: kept verbatim in the commit, one line in the event ==
+✅ surfaces: removed 1 row(s) for src/api/
+rc 0
+docs(surfaces): remove src/api/
+
+Why: # moved out
+# a second line that begins with #, kept
+Removed-by: <who>
+Removed rows:
+src/api/	tests/api/	pytest tests/api/	api
+
+   advisory: SURFACES REMOVED: src/ by <who> at <when> UTC — the folder moved to another stack (its stale-tests gate is off until a row maps it again)
+   advisory: SURFACES REMOVED: src/api/ by <who> at <when> UTC — # moved out # a second line that begins with #, kept (its stale-tests gate is off until a row maps it again)
+✅ drift: board clean (overlap · ready gate · cruft · stale refs · doc overflow · telemetry · deps)
+== § 10 the window is keyed on commits: a forged stamp and a scrubbed EVENTS file hide nothing ==
+   advisory: SURFACES REMOVED: src/ by <who> at <when> UTC — the folder moved to another stack (its stale-tests gate is off until a row maps it again)
+   advisory: SURFACES REMOVED: src/api/ by <who> at <when> UTC — # moved out # a second line that begins with #, kept (its stale-tests gate is off until a row maps it again)
+✅ drift: board clean (overlap · ready gate · cruft · stale refs · doc overflow · telemetry · deps)
+== § 10 a finish after the removals (its stamp names the commit they are in) closes the window ==
+✅ drift: board clean (overlap · ready gate · cruft · stale refs · doc overflow · telemetry · deps)
+== § 10 --apply skips a proposal row whose cmd is `-`; a row with a command is written ==
+src/b/	tests/b/	pytest tests/b/	b [scaffold]
+== § 7 the first finish after a removal prints it in the close ==
+rc=0
+finish: run complete
+   advisory: SURFACES REMOVED: src/ by <who> at <when> UTC — the folder moved (its stale-tests gate is off until a row maps it again)
+SURFACES REMOVED lines: 1
+== § 7 a second finish does not print it again ==
+rc=0
+finish: run complete
+SURFACES REMOVED lines: 0

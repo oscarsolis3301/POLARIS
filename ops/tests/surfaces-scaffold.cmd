@@ -13,6 +13,9 @@
 # its own files — the engine's list is `git ls-files` — and the CLI run from INSIDE it: polaris
 # anchors to the worktree-list primary, which becomes the fixture. The live board, the real map and
 # the real CONVENTIONS never enter; running this twice from any board state is byte-identical.
+# 7.4.0 no-dead-ends: --apply writes every row with its derived command, never `-` (§ 10) — 1b counts them,
+# and case 6 runs a COPY of the kit whose engine leaves one row's command blank: that row is said as a skip,
+# counted in the skip tally, and never written (amend-T-476 § 6) — the old code wrote it as `-`.
 KIT="$(pwd)/kit/ops/polaris"
 FIX="$(mktemp -d)"
 trap 'rm -rf "$FIX"' EXIT
@@ -42,7 +45,7 @@ mk py
   printf 'voice: standard\ntest: pytest -q\n' > ops/CONVENTIONS.md
 ) >/dev/null 2>&1
 ci py
-cp -R "$FIX/py" "$FIX/pystub"; cp -R "$FIX/py" "$FIX/pylive"; cp -R "$FIX/py" "$FIX/pyfeat"   # fresh copies, pre-apply
+cp -R "$FIX/py" "$FIX/py6"; cp -R "$FIX/py" "$FIX/pystub";cp -R "$FIX/py" "$FIX/pylive"; cp -R "$FIX/py" "$FIX/pyfeat"   # fresh copies, pre-apply
 cp "$FIX/py/ops/SURFACES.tsv" "$FIX/map0"; cp "$FIX/py/ops/CONVENTIONS.md" "$FIX/conv0"
 echo '== 1a pytest --scaffold: the runner, four rows, two skips, and nothing written =='
 S py --scaffold
@@ -51,6 +54,7 @@ same "$FIX/conv0" "$FIX/py/ops/CONVENTIONS.md" 'ops/CONVENTIONS.md'
 echo '== 1b --scaffold --apply: four [scaffold] rows, test_select: appended, nothing committed =='
 S py --scaffold --apply
 rows py
+echo "rows written with cmd -: $(rows py | awk -F '\t' '$3 == "-" || $3 == ""' | grep -c '')"
 echo '-- ops/CONVENTIONS.md after --'
 cat "$FIX/py/ops/CONVENTIONS.md"
 echo '-- git status: written, not committed --'
@@ -115,3 +119,15 @@ mk br
 ci br
 echo '== 5 breadth: src/ over 200 paths is skipped, nothing proposed =='
 S br --scaffold
+
+# ---- 6. an engine row with no command (amend-T-476 § 6) — a COPY of the kit, its engine overridden to
+#         propose one `-` row beside a complete one; case 1's fixture, copied before any apply.
+cp -R "$(dirname "$KIT")" "$FIX/kit6"
+cat >> "$FIX/kit6/lib/surfaces.sh" <<'OVR'
+surfaces_proposal() { printf 'RUNNER\tpytest\tpytest {tests}\nROW\tsrc/db/\ttests/db/\t-\tdb tests\nROW\tsrc/api/\ttests/api/\tpytest tests/api/\tapi tests\n'; }
+OVR
+K6() { ( cd "$FIX/py6" && bash "$FIX/kit6/polaris" surfaces "$@" 2>&1 ); printf 'rc %s\n' "$?"; }
+echo '== 6 a proposed row with cmd - is a counted skip and never written =='
+K6 --scaffold
+K6 --scaffold --apply | tail -3
+rows py6

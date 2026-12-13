@@ -9,6 +9,8 @@
 # fixture's own primary — so no live-board write can ever red this golden. Every qa below runs on a
 # CLEAN tree (clean=yes pins it): a dirty tree withholds the stamp on its own, and a no-stamp line
 # would then prove nothing. Nothing printed carries a sha, a path, a time or a user.
+# 7.4.0 no-dead-ends: T-9's unlanded commit now carries a real change (src/nine.txt) — since § 11 a branch
+# whose every change is already in main reads differently, so the divergence here must be a real one.
 KIT="$(pwd)/kit/ops/polaris"
 FIX="$(mktemp -d)"
 trap 'rm -rf "$FIX"' EXIT
@@ -23,7 +25,10 @@ trap 'rm -rf "$FIX"' EXIT
   git add -A; git commit -qm board
   # T-9 is done but its branch carries a commit nobody merged: CRUFT diverged, which qa never
   # clears — so it stays red across both qa runs below. Plumbing only: the tree never moves.
-  git branch -f feat/T-9 "$(git commit-tree "$(git rev-parse 'main^{tree}')" -p main -m 'feat: T-9 unlanded')"
+  b9="$(echo nine | git hash-object -w --stdin)"
+  GIT_INDEX_FILE="$FIX/idx9" git read-tree main
+  GIT_INDEX_FILE="$FIX/idx9" git update-index --add --cacheinfo "100644,$b9,src/nine.txt"
+  git branch -f feat/T-9 "$(git commit-tree "$(GIT_INDEX_FILE="$FIX/idx9" git write-tree)" -p main -m 'feat: T-9 unlanded')"
   printf -- '---\nid: T-9\npoints: 1\nstatus: done\n---\n' > ops/board/done/T-9.md
 ) >/dev/null 2>&1
 cd "$FIX/repo"
