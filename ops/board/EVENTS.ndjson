@@ -2250,3 +2250,5 @@
 {"ts":1797146284,"ev":"grant","id":"T-437","who":"oscar@Dino","note":"ops/contracts/approve-once-amend-T-437.md"}
 {"ts":1797146371,"ev":"claim","id":"T-444","who":"oscar@Dino","note":"","pts":5}
 {"ts":1797146376,"ev":"note","id":"T-438","who":"oscar@Dino","note":""}
+{"ts":1797146382,"ev":"handoff","id":"T-438","who":"oscar@Dino","note":""}
+{"ts":1797146382,"ev":"hold","id":"T-438","who":"oscar@Dino","note":""}
