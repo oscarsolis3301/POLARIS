@@ -62,7 +62,7 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
   claim [ID]                     lock + ready→active + worktree  (no ID = top wsjf; skips locked)
   resume [ID]                    re-enter an already-claimed active task (crash/kickback/new session)
   verify [ID]                    diff ⊆ files_owned + run verify: commands (in worktree)
-  handoff [ID] [--saw "<what the after shot shows>"] [--no-before "<why>"] [--hold]
+  handoff [ID] [--saw "<what the after shot shows>"] [--no-before "<why>"] [--hold] [--ack-old "<path>: <why>"]
                                  verify + push + active→review   (lock stays). A task that changed a
                                  visual: path needs TWO captures newer than the branch base and one
                                  --saw line, which becomes the caption filed beside the pictures;
@@ -381,7 +381,7 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  run a long command safely: bg run + bg wait in one call (wait up to
                                  --max, default 150 s; name w-<epoch>), exits with bg wait's code
                                  (0 green · 1 red · 2 running · 3 unknown · 4 hung/timed out); still
-                                 running → ONE line: still running — bash ops/polaris bg wait <n> --max 120
+                                 running → ONE line: still running — bash ops/polaris bg wait <n>
   finish [--force]               is the RUN over? The LAST command of every lane. Nothing building,
                                  nothing waiting to land, ready/ drained per drain:, no unmerged
                                  integrate/<date>, no orphan lock, clean tree on base, qa green.

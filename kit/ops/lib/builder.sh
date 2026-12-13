@@ -282,7 +282,7 @@ cmd_verify() {
   guide_stale_hint "$tf" HEAD
 }
 
-cmd_handoff() { # handoff [ID] [--saw "<text>"] [--no-before "<why>"] [--hold]
+cmd_handoff() { # handoff [ID] [--saw "<text>"] [--no-before "<why>"] [--hold] [--ack-old "<path>: <why>"]…
   # The FIRST non-flag argument is the ID and both flags take a value, in any order, before or after
   # it (ops/contracts/visual-check.md § v2.7). Until 6.6.0 this line was `local id="${1:-}"` with no
   # parsing at all, so `handoff --saw "…"` read as a task literally named `--saw`. Ten call sites
@@ -294,10 +294,20 @@ cmd_handoff() { # handoff [ID] [--saw "<text>"] [--no-before "<why>"] [--hold]
   # before-shot is visible rather than silent.
   # `--hold` (smooth.md § 5.3) stops at review/: the card is stamped `held: yes` and nothing lands it
   # by itself — not self_land, not next's integrate row, not a sibling's seal — until a typed land.
-  local id="" saw="" nobefore="" need=2 hold=""
-  local uho='usage: polaris handoff [ID] [--saw "<what the after shot shows>"] [--no-before "<why there was nothing to photograph>"] [--hold]'
+  # `--ack-old "<path>: <why>"` (faster-lanes § 4, repeatable) keeps a listed file's old words on
+  # purpose; the why is text only — written to Notes, never run — and clears no other gate.
+  local id="" saw="" nobefore="" need=2 hold="" ackp ackw
+  _OW_ACKS=""
+  local uho='usage: polaris handoff [ID] [--saw "<what the after shot shows>"] [--no-before "<why there was nothing to photograph>"] [--hold] [--ack-old "<path>: <why>"]'
   while [ $# -gt 0 ]; do case "$1" in
     --hold)      hold=1; shift;;
+    --ack-old)   ackp="${2:-}"; [ $# -ge 2 ] && shift 2 || shift
+                 case "$ackp" in *": "*) ackw="${ackp#*: }"; ackp="${ackp%%: *}";; *) ackw="";; esac
+                 case "$ackp$ackw" in *"
+"*|*"	"*) ackw="";; esac
+                 [ -n "$ackp" ] && [ -n "$ackw" ] || die "--ack-old needs \"<path>: <why>\" — $uho"
+                 _OW_ACKS="$_OW_ACKS$ackp	$ackw
+";;
     --saw)       saw="${2:-}"; [ $# -ge 2 ] && shift 2 || shift;;
     --no-before) nobefore="${2:-}"; [ $# -ge 2 ] && shift 2 || shift
                  [ -n "$nobefore" ] || die "--no-before needs the reason — it is what the caption shows in place of the before-shot. $uho"
@@ -311,6 +321,12 @@ cmd_handoff() { # handoff [ID] [--saw "<text>"] [--no-before "<why>"] [--hold]
   git diff --quiet && git diff --cached --quiet || die "uncommitted changes — commit on feat/$id first"
   check_ownership "$tf" "feat/$id"
   check_rules "feat/$id" "$id"     # ID threaded: an `ask` rule cleared by <ID>'s approved: list
+  # faster-lanes § 4 and § 5: two checks that can only refuse, before the verify commands and before
+  # any board write — old words this card changed still in files it does not own; a new CLI command
+  # that bootstrap.py neither pre-approves nor excludes.
+  _OW_KEPT=""; _OW_LEFT=""
+  _handoff_old_words "$id" "$tf" || exit 1
+  _handoff_new_verbs "$id" || exit 1
   # Verify once (minutes.md § 12): the verify COMMANDS are skipped only when the stamp names this
   # exact HEAD, its list fingerprint matches the task file's verify list now, and the tree is clean
   # — the same code, proven by the same list. Ownership and rules (which carries the surfaces and
@@ -381,6 +397,14 @@ cmd_handoff() { # handoff [ID] [--saw "<text>"] [--no-before "<why>"] [--hold]
     # ride the same board commit, and land merges the local branch.
     printf -- '- ⚠ push failed at handoff — feat/%s is local-only; land merges the local branch\n' "$id" >> "$BOARD/review/$id.md"
     evt push-fail "$id" "feat/$id local-only after 3 push attempts"
+  fi
+  if [ -n "$_OW_KEPT" ]; then
+    printf '%s' "$_OW_KEPT" | while IFS= read -r ackp; do
+      [ -n "$ackp" ] && printf -- '- old words kept: %s\n' "$ackp" >> "$BOARD/review/$id.md"
+    done
+  fi
+  if [ -n "$_OW_LEFT" ]; then        # amend-T-462 § 1b: the advisory's paths, at most 10 lines
+    printf '%s' "$_OW_LEFT" | awk 'NF { k++; if (k <= 10) print "- old words left: " $0 } END { if (k > 10) printf "- (+%d more)\n", k - 10 }' >> "$BOARD/review/$id.md"
   fi
   evt handoff "$id"
   if [ -n "$hold" ]; then
@@ -455,11 +479,209 @@ _handoff_review_stamp() { # _handoff_review_stamp <ID> <taskfile> — review-gat
   [ "$(fm_get risk "$tf" 2>/dev/null || true)" = "high" ] || return 0
   declare -F _review_gate >/dev/null 2>&1 || . "$OPS_DIR/lib/review.sh" 2>/dev/null || true
   declare -F _review_last >/dev/null 2>&1 || return 0
+  # T-462 (review of the gate, addition 2): a card whose review already passes — a clean round of the
+  # tree handed off — is not asked for another round; stamp and line only when the gate fails.
+  if declare -F _review_gate >/dev/null 2>&1 && _review_gate "$tf" >/dev/null 2>&1; then return 0; fi
   _review_last "$id" || true       # rc 2 = unreadable: display only here, the gate fails closed on it
   case "${_RV_N:-}" in ''|*[!0-9]*) _RV_N=0;; esac
   n=$((_RV_N + 1))
   fm_stamp review "pending $n" "$tf"
   rvl="review: $id needs a separate reviewer before it lands (round $n of $(_review_rounds)) — conductor: spawn a REVIEWER (bash ops/polaris route --role REVIEWER); no subagent tool: bash ops/polaris next names it"
+  return 0
+}
+
+_ow_phrases() { # _ow_phrases — faster-lanes § 4: reads `git diff -U0` on stdin (run from the worktree's
+  # top, so a changed path is also a readable path), prints the count of changed phrases on line 1 and
+  # then at most 40 of them, one per line, in diff order. Pure text: nothing it reads is run. A binary
+  # file has no -/+ lines in a diff, so it is never read; the new copy of a file is read only when one
+  # of its removed lines gave a phrase. Lengths count characters (UTF-8 continuation bytes skipped).
+  LC_ALL=C awk '
+    function clen(s,  t, n) { t = s; n = gsub(/[\200-\277]/, "", t); return length(s) - n }
+    function trim(s) { sub(/^[ \t\r]+/, "", s); sub(/[ \t\r]+$/, "", s); return s }
+    function add(p, kind, fld) {
+      if ((F SUBSEP p) in seen) return
+      seen[F SUBSEP p] = 1; nc++; C[nc] = p; CF[nc] = F; CK[nc] = kind; CD[nc] = fld; want[F] = 1
+    }
+    function pieces(b,  n, a, i, p) {
+      gsub(/\$\{[^}]*\}/, "\001", b); gsub(/\$\([^)]*\)/, "\001", b)
+      gsub(/\$[A-Za-z_][A-Za-z0-9_]*/, "\001", b); gsub(/\$[0-9@*#?!$-]/, "\001", b)
+      gsub(/%[-+ #0]*[0-9*]*(\.[0-9*]*)?[a-zA-Z%]/, "\001", b); gsub(/\\./, "\001", b)
+      n = split(b, a, "\001")
+      for (i = 1; i <= n; i++) { p = trim(a[i]); if (clen(p) >= 16 && index(p, " ")) add(p, "t", "") }
+    }
+    function lits(s,  i, j, L, c, d, q, b) {
+      i = 1; L = length(s)
+      while (i <= L) {
+        c = substr(s, i, 1)
+        if (c != "\"" && c != "\047") { i++; continue }
+        q = c; j = i + 1; b = ""
+        while (j <= L) {
+          d = substr(s, j, 1)
+          if (q == "\"" && d == "\\" && j < L) { b = b d substr(s, j + 1, 1); j += 2; continue }
+          if (d == q) break
+          b = b d; j++
+        }
+        if (j > L) return
+        pieces(b); i = j + 1
+      }
+    }
+    /^diff --git / { hunk = 0; F = ""; skip = 1; next }
+    !hunk && /^--- / { p = substr($0, 5); sub(/^a\//, "", p); if (p != "/dev/null") F = p; next }
+    !hunk && /^\+\+\+ / { p = substr($0, 5); sub(/^b\//, "", p); if (p != "/dev/null") F = p
+                         skip = (F == "" || index(F, "ops/tests/") == 1 || index(F, "kit/ops/lib/selftest/") == 1)
+                         next }
+    /^@@/ { hunk = 1; next }
+    !hunk { next }
+    /^\+/ { ADD = ADD substr($0, 2) "\n"; next }
+    !/^-/ || skip { next }
+    { s = substr($0, 2) }
+    F ~ /\.md$/ {
+      s = trim(s)
+      if (substr(s, 1, 2) == "- " || substr(s, 1, 2) == "* " || substr(s, 1, 2) == "> ") s = substr(s, 3)
+      else if (s ~ /^#+ /) sub(/^#+ /, "", s)
+      s = trim(s)
+      if (clen(s) >= 24) add(s, "m", "")
+      next
+    }
+    F ~ /\.tsv$/ {
+      t = index(s, "\t"); f = (t ? substr(s, 1, t - 1) : s); sub(/\r$/, "", f)
+      if (clen(f) >= 3) add(f ":", "v", f)
+      next
+    }
+    s ~ /(^|[^A-Za-z0-9_])(printf|say|note|die|finding|echo|warn)([^A-Za-z0-9_]|$)/ || index(s, "print(") { lits(s) }
+    END {
+      for (k = 1; k <= nc; k++) {
+        f = CF[k]
+        if (!(f in got)) {
+          got[f] = 1; NEW[f] = ""
+          while ((getline ln < f) > 0) { NEW[f] = NEW[f] ln "\n" }
+          close(f)
+        }
+        p = C[k]
+        if (index(ADD, p) || index(NEW[f], p)) continue
+        if (CK[k] == "v" && (substr(NEW[f], 1, length(CD[k])) == CD[k] || index(NEW[f], "\n" CD[k]))) continue
+        if (p in kept) continue
+        kept[p] = 1; n++; O[n] = p
+      }
+      print n + 0
+      for (k = 1; k <= n && k <= 40; k++) print O[k]
+    }'
+}
+
+_handoff_old_words() { # _handoff_old_words <ID> <taskfile> — faster-lanes § 4 (+ amend-T-462), called by
+  # cmd_handoff after check_rules and before the verify commands, so a refusal is rc 1 before any board
+  # write. Reads handoff's _OW_ACKS (`<path>TAB<why>` lines); sets _OW_KEPT and _OW_LEFT (`<path>:<line>
+  # — <phrase>` lines), the Notes lines handoff writes at the move to review/. In the kit's own project
+  # (kit/ops/polaris exists) a listed path refuses; in any other repo the same list is an advisory and
+  # the handoff goes on (amend-T-462 § 1b). The phrases go to git grep in a file (-F -f): searched as
+  # fixed text, never run, never an option; a search that errors is said once and never blocks.
+  local id="$1" tf="$2" top cut mb list n p kit="" owned ctr hits path ln ph pat why o refuse="" kept="" nl='
+' pf of ef grc
+  _OW_KEPT=""; _OW_LEFT=""
+  top="$(git rev-parse --show-toplevel 2>/dev/null)" || return 0
+  cut="$(_cut_of "$id")"
+  mb="$(git -C "$top" merge-base "$cut" HEAD 2>/dev/null)" || return 0
+  list="$(cd "$top" && git -c core.quotepath=off diff -U0 --no-renames --no-color --no-ext-diff --no-textconv "$mb" HEAD -- 2>/dev/null | _ow_phrases)" || return 0
+  n="$(printf '%s\n' "$list" | head -1)"
+  case "$n" in ''|0|*[!0-9]*) return 0;; esac
+  [ -f "$top/kit/ops/polaris" ] && kit=1
+  ctr="$(fm_get contract "$tf" 2>/dev/null || true)"
+  pf="$(mktemp)"; of="$(mktemp)"; ef="$(mktemp)"
+  printf '%s\n' "$list" | sed 1d | grep -v '^$' > "$pf" || true
+  if [ ! -s "$pf" ]; then rm -f "$pf" "$of" "$ef"; return 0; fi
+  # Never searched (coordinator 2026-12-13, in place of § 4's "except ops/contracts/"): history —
+  # ops/contracts/, plans/, docs/, CHANGELOG.md, ops/board/ — and .polaris/; in the kit's own project
+  # also the installed copies an install refreshes: ops/ except ops/tests/, .claude/, the root CLAUDE.md.
+  grc=0
+  ( cd "$top" && git -c core.quotepath=off grep -n -I -F -f "$pf" -- . ':(exclude)ops/board' ':(exclude)docs' \
+    ':(exclude).polaris' ':(exclude)CHANGELOG.md' ':(exclude)ops/contracts' ':(exclude)plans' ${ctr:+":(exclude)$ctr"} ) \
+    > "$of" 2> "$ef" || grc=$?
+  if [ "$grc" -gt 1 ]; then
+    printf '   ⚠ handoff %s: the old-words search could not run — %s\n' "$id" "$(head -1 "$ef" | tr -d '\r')"
+    rm -f "$pf" "$of" "$ef"; return 0
+  fi
+  hits="$(OW_PH="$(cat "$pf")" LC_ALL=C awk -v kit="$kit" '
+      BEGIN { np = split(ENVIRON["OW_PH"], P, "\n") }
+      { if (!match($0, /:[0-9]+:/)) next
+        path = substr($0, 1, RSTART - 1); ln = substr($0, RSTART + 1, RLENGTH - 2); t = substr($0, RSTART + RLENGTH)
+        if (path in done) next
+        if (kit && ((index(path, "ops/") == 1 && index(path, "ops/tests/") != 1) || index(path, ".claude/") == 1 || path == "CLAUDE.md")) next
+        for (k = 1; k <= np; k++) if (P[k] != "" && index(t, P[k])) break
+        if (k > np) next
+        done[path] = 1; print path "\t" ln "\t" P[k] }' "$of" | LC_ALL=C sort -t "$(printf '\t')" -k1,1)"
+  rm -f "$pf" "$of" "$ef"
+  [ -n "$hits" ] || return 0
+  owned="$(fm_list files_owned "$tf" 2>/dev/null || true)"
+  while IFS="$(printf '\t')" read -r path ln ph; do
+    [ -n "$path" ] || continue
+    o=""
+    while IFS= read -r pat; do [ -n "$pat" ] && match_one "$path" "$pat" && { o=1; break; }; done <<EOF
+$owned
+EOF
+    [ -z "$o" ] || continue
+    why="$(printf '%s\n' "$_OW_ACKS" | OW_P="$path" awk -F '\t' '$1 == ENVIRON["OW_P"] { print substr($0, length($1) + 2); exit }')"
+    if [ -n "$why" ]; then kept="$kept$path — $why$nl"; continue; fi
+    ph="$(printf '%s' "$ph" | LC_ALL=C awk '{ o = ""; c = 0
+      for (i = 1; i <= length($0); i++) { b = substr($0, i, 1); if (b !~ /[\200-\277]/) { c++; if (c > 60) break }; o = o b }
+      if (c > 60) o = o "…"; printf "%s", o }')"
+    refuse="$refuse$path:$ln — $ph$nl"
+  done <<EOF
+$hits
+EOF
+  if [ -n "$refuse" ]; then
+    if [ -n "$kit" ]; then
+      {
+        printf '⛔ handoff %s: old words this card changed are still in files it does not own:\n' "$id"
+        printf '%s' "$refuse" | sed 's/^/   /'
+        [ "$n" -le 40 ] || printf '   (searched the first 40 of %s changed phrases)\n' "$n"
+        printf '   own each one (hand back: NEEDS PATH <path>) or keep it on purpose: bash ops/polaris handoff %s --ack-old "<path>: <why it keeps the old words>"\n' "$id"
+      } >&2
+      return 1
+    fi
+    printf '⚠ handoff %s: old words this card changed are still in files it does not own — check them:\n' "$id"
+    printf '%s' "$refuse" | sed 's/^/   /'
+    [ "$n" -le 40 ] || printf '   (searched the first 40 of %s changed phrases)\n' "$n"
+    printf '   own each one (hand back: NEEDS PATH <path>) or keep it on purpose: bash ops/polaris handoff %s --ack-old "<path>: <why it keeps the old words>"\n' "$id"
+    _OW_LEFT="$refuse"
+  fi
+  while IFS= read -r p; do [ -n "$p" ] && printf 'old words kept: %s\n' "$p"; done <<EOF
+$kept
+EOF
+  _OW_KEPT="$kept"
+  return 0
+}
+
+_ow_narrow() { # _ow_narrow <tuple> <bootstrap.py text> — the quoted entries of `<tuple> = (` … `)`, one per line
+  printf '%s\n' "$2" | awk -v t="$1" '
+    !on && index($0, t " = (") == 1 { on = 1; $0 = substr($0, length(t) + 5) }
+    !on { next }
+    { s = $0; sub(/#.*$/, "", s)
+      while (match(s, /"[^"]*"/)) { print substr(s, RSTART + 1, RLENGTH - 2); s = substr(s, RSTART + RLENGTH) }
+      if (index($0, ")")) exit }'
+}
+
+_handoff_new_verbs() { # _handoff_new_verbs <ID> — faster-lanes § 5: a dispatch arm kit/ops/polaris gained on
+  # this card must be named in HEAD's bootstrap.py, in _NARROW_VERBS or _NARROW_EXCLUDED. Reads git only;
+  # rc 1 (stderr) on the first new verb named in neither. Never touches what setup writes.
+  local id="$1" top cut mb v bs ok e
+  top="$(git rev-parse --show-toplevel 2>/dev/null)" || return 0
+  cut="$(_cut_of "$id")"
+  mb="$(git -C "$top" merge-base "$cut" HEAD 2>/dev/null)" || return 0
+  git -C "$top" diff --quiet "$mb" HEAD -- kit/ops/polaris 2>/dev/null && return 0
+  bs="$(git -C "$top" show HEAD:kit/ops/bootstrap.py 2>/dev/null)" || return 0
+  for v in $(git -C "$top" show HEAD:kit/ops/polaris 2>/dev/null | grep -oE '^  [a-z][a-z-]*\)' | sed 's/^  //; s/)$//' | LC_ALL=C sort -u); do
+    git -C "$top" show "$mb:kit/ops/polaris" 2>/dev/null | grep -qE "^  $v\\)" && continue
+    ok=""
+    while IFS= read -r e; do
+      case "$e" in "$v"|"$v "*) ok=1; break;; esac
+    done <<EOF
+$(_ow_narrow _NARROW_VERBS "$bs")
+EOF
+    [ -n "$ok" ] || _ow_narrow _NARROW_EXCLUDED "$bs" | grep -qxF -e "$v" || {
+      printf '⛔ handoff %s: kit/ops/polaris dispatches a new command '"'"'%s'"'"' — kit/ops/bootstrap.py must name it in _NARROW_VERBS (pre-approved) or _NARROW_EXCLUDED (not pre-approved), with the why in the comment above them\n' "$id" "$v" >&2
+      return 1
+    }
+  done
   return 0
 }
 
@@ -557,11 +779,12 @@ self_land() { # self_land <ID> <notice> — T-088 (ops/contracts/shared-checkout
   # never the handoff's, which a refused or failed land would leave claiming a yes that landed nothing.
   if [ "$lrc" -eq 0 ] && [ -n "${_SL_YES_LINE:-}" ]; then
     printf '%s\n' "$_SL_YES_LINE"
-    mutex_on
-    evt away-yes "$id"
-    board_commit "chore(board): away-yes $id"
-    sync_board
-    mutex_off              # the EXIT trap stays: int_on armed on_die for the lease still held
+    # T-462 (review of the gate, addition 3): the card has landed, so a failed event commit must not
+    # stop the seal tail below. A subshell: its die ends only itself, its on_die frees only the board
+    # mutex (INT_TOOK=0 there — the lease this frame holds is never released by it).
+    if ! ( INT_TOOK=0; mutex_on; evt away-yes "$id"; board_commit "chore(board): away-yes $id"; sync_board; mutex_off ); then
+      note "⚠ the away-yes event of $id was not committed — $id landed; the rest goes on"
+    fi
   fi
   _SL_YES_LINE=""
   if [ "$lrc" -ne 0 ]; then
@@ -752,6 +975,12 @@ EOF
     landed_sha "$tid" HEAD >/dev/null 2>&1 && continue
     landed_sha "$tid" >/dev/null 2>&1 && continue
     plan_covers "$f" >/dev/null 2>&1 || continue
+    # T-462 (review of the gate, addition 1): a gated card whose review does not pass waits for a
+    # reviewer, not for this wave — it never holds the seal back (a missing review lib: the same).
+    if [ "$(fm_get risk "$f" 2>/dev/null || true)" = "high" ]; then
+      declare -F _review_gate >/dev/null 2>&1 || . "$OPS_DIR/lib/review.sh" 2>/dev/null || true
+      declare -F _review_gate >/dev/null 2>&1 && _review_gate "$f" >/dev/null 2>&1 || continue
+    fi
     beat_live "$tid" || continue
     return 1
   done

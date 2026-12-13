@@ -7,6 +7,8 @@
 # `Bash(<c>)` matches exactly `<c>`. A second --setup changes no byte; run by an agent (CLAUDECODE=1)
 # it is refused and writes nothing. Last: every verb the CLI dispatches is either pre-approved or one
 # of the named exclusions — a new verb reds this line until bootstrap.py decides about it.
+# 7.4.0 faster-lanes: the exclusions are read from bootstrap.py's _NARROW_EXCLUDED, not a hard-coded case.
+# 7.4.0 faster-lanes (T-462 review): every _NARROW_EXCLUDED verb is probed, both spellings, for "no allow rule".
 # HERMETIC: one mktemp -d; HOME, USERPROFILE, CLAUDE_CONFIG_DIR, POLARIS_AWAKE_HOME are fakes,
 # POLARIS_PREFS= (machine layer off), PYTHONIOENCODING=utf-8, python output through tr -d '\r'.
 W="$(pwd)"
@@ -49,8 +51,8 @@ echo "   rc=$rc · settings.json: $(cmp -s "$F/seed" "$S" && echo byte-identical
 echo '== --setup run by the owner =='
 rc=0; ( cd "$F" && CLAUDECODE= "$PY" "$F/polaris-v5.zip" --setup ) > "$F/o1" 2>&1 || rc=$?
 echo "   rc=$rc"
-"$PY" - "$S" <<'PY' | tr -d '\r'
-import json, sys
+"$PY" - "$S" "$W/kit/ops/bootstrap.py" <<'PY' | tr -d '\r'
+import ast, json, sys
 allow = json.load(open(sys.argv[1], encoding="utf-8"))["permissions"]["allow"]
 def match(rule, cmd):
     if not (rule.startswith("Bash(") and rule.endswith(")")):
@@ -68,6 +70,14 @@ for cmd in ("bash ops/polaris bg run x -- rm -rf x", "bash ops/polaris watch -- 
             "bash ops/polaris bg tail x"):
     hit = [r for r in allow if match(r, cmd)]
     print("   %-42s %s" % (cmd, "allowed by " + " ".join(hit) if hit else "no allow rule"))
+excluded = []
+for n in ast.parse(open(sys.argv[2], encoding="utf-8").read()).body:
+    if isinstance(n, ast.Assign) and any(getattr(t, "id", "") == "_NARROW_EXCLUDED" for t in n.targets):
+        excluded = list(ast.literal_eval(n.value))
+for verb in excluded:   # every excluded verb, both spellings, must reach no allow rule
+    for cmd in ("bash ops/polaris %s x" % verb, "ops/polaris %s x" % verb):
+        hit = [r for r in allow if match(r, cmd)]
+        print("   excluded %-33s %s" % (cmd, "allowed by " + " ".join(hit) if hit else "no allow rule"))
 for rule in ("Bash(bash ops/polaris:*)", "Bash(ops/polaris:*)"):
     print("   old %-28s %s" % (rule, "STILL THERE" if rule in allow else "gone"))
 for rule in ("Bash(make:*)", "Bash(bash ops/polaris status:*)"):
@@ -83,11 +93,15 @@ rc=0; ( cd "$F" && CLAUDECODE= "$PY" "$F/polaris-v5.zip" --setup ) > "$F/o2" 2>&
 echo "   rc=$rc · settings.json: $(cmp -s "$F/after1" "$S" && echo byte-identical || echo CHANGED)"
 
 echo '== every dispatched verb is decided =='
-# the CLI's dispatch arms (`  <verb>)` at two spaces) minus the named exclusions and the internal `_`
-# verbs; what is left must each have its `Bash(bash ops/polaris <verb>:*)` rule
+# the CLI's dispatch arms (`  <verb>)` at two spaces) minus bootstrap.py's _NARROW_EXCLUDED and the
+# internal `_` verbs; what is left must each have its `Bash(bash ops/polaris <verb>:*)` rule
+excluded="$("$PY" -c 'import ast, sys
+for n in ast.parse(open(sys.argv[1], encoding="utf-8").read()).body:
+    if isinstance(n, ast.Assign) and any(getattr(t, "id", "") == "_NARROW_EXCLUDED" for t in n.targets):
+        print(" ".join(ast.literal_eval(n.value)))' "$W/kit/ops/bootstrap.py" | tr -d '\r')"
 undecided=""
 for v in $(grep -oE '^  [a-z][a-z-]*\)' "$W/kit/ops/polaris" | sed 's/^  //; s/)$//' | sort -u); do
-  case "$v" in bg|watch|approve|unblock|uninstall|reap|step) continue ;; esac
+  case " $excluded " in *" $v "*) continue ;; esac
   grep -qF "\"Bash(bash ops/polaris $v:*)\"" "$S" || undecided="$undecided $v"
 done
 echo "   dispatched, neither pre-approved nor excluded:${undecided:- none}"

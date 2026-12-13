@@ -1,0 +1,126 @@
+installed: yes
+== 1. a reworded printed line, a removed doc line and a removed settings row: refused, card stays
+  handoff rc=1
+  | ⛔ handoff T-001: old words this card changed are still in files it does not own:
+  |    ops/tests/keys.expected:1 — old_key:
+  |    ops/tests/md.expected:1 — The lane waits for the reviewer before it lands.
+  |    ops/tests/pin.expected:2 — the widget is ready for its close-out
+  |    own each one (hand back: NEEDS PATH <path>) or keep it on purpose: bash ops/polaris handoff T-001 --ack-old "<path>: <why it keeps the old words>"
+  column: active · stdout lines: 1
+  a malformed --ack-old:
+  handoff rc=1
+  | ⛔ --ack-old needs "<path>: <why>" — usage: polaris handoff [ID] [--saw "<what the after shot shows>"] [--no-before "<why there was nothing to photograph>"] [--hold] [--ack-old "<path>: <why>"]
+  one path acknowledged, two still listed:
+  handoff rc=1
+  | ⛔ handoff T-001: old words this card changed are still in files it does not own:
+  |    ops/tests/keys.expected:1 — old_key:
+  |    ops/tests/md.expected:1 — The lane waits for the reviewer before it lands.
+  |    own each one (hand back: NEEDS PATH <path>) or keep it on purpose: bash ops/polaris handoff T-001 --ack-old "<path>: <why it keeps the old words>"
+  column: active
+  every listed path acknowledged (and one ack for a path never listed, ignored):
+  handoff rc=0
+  | old words kept: ops/tests/keys.expected — the key's history
+  | old words kept: ops/tests/md.expected — an old doc golden
+  | old words kept: ops/tests/pin.expected — pins the line on purpose
+  | check: verify[1] — rc 0 — ok
+  |    ⚠ map_delta is blank but this adds new top-level path(s): src — if it changes the map, set map_delta on the task so MAP.md stays current (polaris done applies it)
+  column: review
+  notes: - old words kept: ops/tests/keys.expected — the key's history
+  notes: - old words kept: ops/tests/md.expected — an old doc golden
+  notes: - old words kept: ops/tests/pin.expected — pins the line on purpose
+== 2. a moved line is not listed
+  handoff rc=0
+  | check: verify[1] — rc 0 — ok
+  column: review · refusal lines: 0
+== 3. no changed phrase: nothing printed
+  handoff rc=0
+  | check: verify[1] — rc 0 — ok
+  column: review · stderr lines: 0
+== 3b. a phrase left only in history and installed copies (ops/contracts/, plans/, docs/, CHANGELOG.md,
+      ops/ outside ops/tests/, .claude/, the root CLAUDE.md): nothing printed
+  handoff rc=0
+  | check: verify[1] — rc 0 — ok
+  column: review · stderr lines: 0
+== 4. 41 changed phrases: only the first 40 are searched, and it says so
+  handoff rc=1
+  | ⛔ handoff T-004: old words this card changed are still in files it does not own:
+  |    ops/tests/many.expected:1 — numbered phrase number 1 here
+  |    (searched the first 40 of 41 changed phrases)
+  |    own each one (hand back: NEEDS PATH <path>) or keep it on purpose: bash ops/polaris handoff T-004 --ack-old "<path>: <why it keeps the old words>"
+  column: active
+== 5. a new dispatch arm: refused until bootstrap.py names it
+  handoff rc=1
+  | ⛔ handoff T-005: kit/ops/polaris dispatches a new command 'frob' — kit/ops/bootstrap.py must name it in _NARROW_VERBS (pre-approved) or _NARROW_EXCLUDED (not pre-approved), with the why in the comment above them
+  column: active
+  frob pre-approved (as 'frob wait'), zap still in neither:
+  handoff rc=1
+  | ⛔ handoff T-005: kit/ops/polaris dispatches a new command 'zap' — kit/ops/bootstrap.py must name it in _NARROW_VERBS (pre-approved) or _NARROW_EXCLUDED (not pre-approved), with the why in the comment above them
+  column: active
+  zap excluded:
+  handoff rc=0
+  | check: verify[1] — rc 0 — ok
+  column: review
+== 6. addition 2: a clean review of the tree handed off is not asked for again
+  handoff rc=0
+  | check: verify[1] — rc 0 — ok
+  |    ⚠ map_delta is blank but this adds new top-level path(s): r1 — if it changes the map, set map_delta on the task so MAP.md stays current (polaris done applies it)
+  stamp: 
+  no review yet: stamped and asked for, as before
+  handoff rc=0
+  | check: verify[1] — rc 0 — ok
+  |    ⚠ map_delta is blank but this adds new top-level path(s): r2 — if it changes the map, set map_delta on the task so MAP.md stays current (polaris done applies it)
+  | review: T-008 needs a separate reviewer before it lands (round 1 of 3) — conductor: spawn a REVIEWER (bash ops/polaris route --role REVIEWER); no subagent tool: bash ops/polaris next names it
+  stamp: pending 1
+== 7. addition 3: the away-yes event commit fails after the land — what follows still runs
+  handoff rc=0
+  | ⛔ board commit failed: chore(board): away-yes T-009 (injected)
+  | check: verify[1] — rc 0 — ok
+  |    ⚠ map_delta is blank but this adds new top-level path(s): y1 — if it changes the map, set map_delta on the task so MAP.md stays current (polaris done applies it)
+  | ✅ landed T-009 on integrate/DATE — chore(y1): change y1 [T-009]
+  | approved: T-009 lands on plan py's approval (risk: high) — the close names it
+  |    ⚠ the away-yes event of T-009 was not committed — T-009 landed; the rest goes on
+  |    T-009 landed on the wave — mid-wave lands never seal; the last lane out seals
+  column: review · away-yes events: 1
+== 8. addition 1: a gated card waiting for its review does not hold the last lane's seal back
+  handoff rc=0
+  | check: verify[1] — rc 0 — ok
+  |    ⚠ map_delta is blank but this adds new top-level path(s): s1 — if it changes the map, set map_delta on the task so MAP.md stays current (polaris done applies it)
+  | review: T-011 needs a separate reviewer before it lands (round 1 of 3) — conductor: spawn a REVIEWER (bash ops/polaris route --role REVIEWER); no subagent tool: bash ops/polaris next names it
+  | review: T-011 waits in review/ — no review yet (round 1 of 3); the rest goes on
+  handoff rc=0
+  | check: verify[1] — rc 0 — ok
+  |    ⚠ map_delta is blank but this adds new top-level path(s): s2 — if it changes the map, set map_delta on the task so MAP.md stays current (polaris done applies it)
+  | ✅ landed T-012 on integrate/DATE — chore(s2): change s2 [T-012]
+  | ✅ T-012 landed — the wave seals as its own job: seal-DATE
+  seal job collected
+  T-011: review · T-012: done
+== 9. a product repo (no kit/ops/polaris): the same finding is an advisory, the handoff goes on
+  the whole-word cases: only console.warn( and die give a phrase
+  handoff rc=0
+  | ⚠ handoff T-001: old words this card changed are still in files it does not own — check them:
+  |    t/4.txt:1 — the cache is cold and will refill
+  |    t/5.txt:1 — the config file could not be read
+  |    own each one (hand back: NEEDS PATH <path>) or keep it on purpose: bash ops/polaris handoff T-001 --ack-old "<path>: <why it keeps the old words>"
+  | check: verify[1] — rc 0 — ok
+  column: review
+  notes: - old words left: t/4.txt:1 — the cache is cold and will refill
+  notes: - old words left: t/5.txt:1 — the config file could not be read
+  twelve files hold one phrase, one acknowledged: Notes keep 10 left lines, then (+n more), and the kept line
+  handoff rc=0
+  | ⚠ handoff T-002: old words this card changed are still in files it does not own — check them:
+  |    t/m10.txt:1 — a shared message that twelve files pin
+  |    t/m11.txt:1 — a shared message that twelve files pin
+  | check: verify[1] — rc 0 — ok
+  column: review
+  notes: - old words kept: t/m1.txt — the first file keeps it on purpose
+  notes: - old words left: t/m10.txt:1 — a shared message that twelve files pin
+  notes: - old words left: t/m11.txt:1 — a shared message that twelve files pin
+  notes: - old words left: t/m12.txt:1 — a shared message that twelve files pin
+  notes: - old words left: t/m2.txt:1 — a shared message that twelve files pin
+  notes: - old words left: t/m3.txt:1 — a shared message that twelve files pin
+  notes: - old words left: t/m4.txt:1 — a shared message that twelve files pin
+  notes: - old words left: t/m5.txt:1 — a shared message that twelve files pin
+  notes: - old words left: t/m6.txt:1 — a shared message that twelve files pin
+  notes: - old words left: t/m7.txt:1 — a shared message that twelve files pin
+  notes: - old words left: t/m8.txt:1 — a shared message that twelve files pin
+  notes: - (+1 more)
