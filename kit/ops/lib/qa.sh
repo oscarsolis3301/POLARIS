@@ -420,8 +420,10 @@ EOF
     if ! grep -q '^⚠' "$out" || grep '^⚠' "$out" | grep -qv '^⚠ \[[0-9]*\] CRUFT'; then hred=1; fi
   fi
   # minutes.md § 7: the doc-overflow notes (MAP deltas, LEARNED bullets) are advice — drift never
-  # counts them, so they can never red qa or withhold the stamp; qa only passes them on.
-  grep -E '^   advisory: (MAP|LEARNED): ' "$out" || true
+  # counts them, so they can never red qa or withhold the stamp; qa only passes them on. The test-map
+  # removals since the last finish too (no-dead-ends-amend-T-476 § 7): the close shows each one
+  # before that finish's stamp moves past it.
+  grep -E '^   advisory: (MAP|LEARNED|SURFACES REMOVED): ' "$out" || true
   if ( cmd_doctor ) >"$out" 2>&1; then
     say "doctor — env OK"
   else
@@ -1336,7 +1338,9 @@ EOF
     # clean copy of $BASE and records the tree as `finish`; never --full. Its proof lines are passed on.
     fin_q0="$(date +%s)"
     fin_rc=0; ( cmd_qa ${force:+--force} --clean --label finish ) >"$out" 2>&1 || fin_rc=1
-    grep -E '^(suite: |check: |re-run alone: |tested: tree )' "$out" || true
+    # no-dead-ends-amend-T-476 § 7: and the test-map removals since the last finish, before this
+    # finish's stamp moves past them
+    grep -E '^(suite: |check: |re-run alone: |tested: tree |   advisory: SURFACES REMOVED: )' "$out" || true
     grep -qE '^tested: tree [0-9a-f]+ recorded for finish$' "$out" && fin_tested=1
     if [ "$fin_rc" -eq 0 ]; then
       # Say what was proven (test-surfaces.md § 6): the stamp's scope — full, or scoped to the

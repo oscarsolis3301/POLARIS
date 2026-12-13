@@ -27,6 +27,7 @@ src/api/	tests/api/	pytest tests/api/	api tests [scaffold]
 src/common/a.py	tests/common/test_a.py	pytest tests/common/test_a.py	a [scaffold]
 src/db/	tests/db/	pytest tests/db/	db tests [scaffold]
 src/util.py	tests/test_util.py	pytest tests/test_util.py	util [scaffold]
+rows written with cmd -: 0
 -- ops/CONVENTIONS.md after --
 voice: standard
 test: pytest -q
@@ -104,3 +105,14 @@ SURFACE                      TESTS                        CMD
    ⚠ skipped: src/ — surface matches 252 paths (>200)
    nothing to propose — 1 pairing(s) skipped, listed above
 rc 0
+== 6 a proposed row with cmd - is a counted skip and never written ==
+   runner: pytest — test_select: pytest {tests}
+SURFACE                      TESTS                        CMD
+   ⚠ skipped: src/db/ — no command derived (a row is never written with cmd -)
+src/api/                     tests/api/                   pytest tests/api/
+✅ 1 row(s) proposed · 1 skipped — write them: ops/polaris surfaces --scaffold --apply
+rc 0
+✅ 1 row(s) written to ops/SURFACES.tsv · test_select: set
+   review, then commit ops/SURFACES.tsv ops/CONVENTIONS.md — nothing was committed for you
+rc 0
+src/api/	tests/api/	pytest tests/api/	api tests [scaffold]

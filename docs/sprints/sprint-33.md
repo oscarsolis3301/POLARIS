@@ -368,7 +368,7 @@ test and pins watch's line.
 - [ ] watch prints `still running — bash ops/polaris bg wait <n>`; bg-collect pins both; beat-watch re-pinned with the 7.4.0 header.
 
 ## T-465 — the job-watcher helper is dropped - its agent file goes, model-guard loses its Haiku hole, route and the Stop hook name the one collect command, its two settings are marked retired
-points 8 · risk high · landed 8aef5398 (2026-12-13) · claimed 2026-12-13
+points 8 · risk high · landed 8aef5398 (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/.claude/agents/polaris-runner.md, kit/ops/KEYS.tsv, kit/ops/hooks/handover-hook.sh, kit/ops/hooks/model-guard.sh, kit/ops/install.sh, kit/ops/lib/route.sh, ops/tests/collect-one.cmd, ops/tests/collect-one.expected, ops/tests/handover-stop.cmd, ops/tests/handover-stop.expected, ops/tests/model-guard-v2.cmd, ops/tests/model-guard-v2.expected, ops/tests/route-tier.cmd, ops/tests/route-tier.expected, ops/tests/runner-path.cmd, ops/tests/runner-path.expected, ops/tests/update-arms.cmd, ops/tests/update-arms.expected
 
 ### Why
@@ -463,6 +463,20 @@ Three changes to new (author.sh). The approval record's two low review findings 
 - [ ] § 16 a note draft goes to done/ with its line and is never claimable
 - [ ] new-note-card pins it all, new-task and approve-once-record re-pinned with the 7.4.0 header
 
+## T-476 — test-map rows carry their own command and can be removed, the leftover-branch finding says when nothing is lost, and rules health in a worktree reads the worktree's own file
+points 5 · risk high · landed 70df1f54 (2026-12-13) · claimed 2026-12-13
+files touched: kit/ops/lib/drift.sh, kit/ops/lib/qa.sh, kit/ops/lib/selftest/policy.sh, ops/contracts/no-dead-ends-amend-T-476.md, ops/tests/drift-dead-ends.cmd, ops/tests/drift-dead-ends.expected, ops/tests/drift-deps.cmd, ops/tests/qa-stamp.cmd, ops/tests/surfaces-scaffold.cmd, ops/tests/surfaces-scaffold.expected
+
+### Why
+Three drift.sh fixes (contract § 10 to § 12). A project's test map ran the wrong runner on a folder because its rows carried no command, and a stale row could not be removed by any command. A leftover feat branch whose every change was already in main read as diverged, so someone had to investigate. A card that adds an ops/RULES.tsv row could not prove rules health from its worktree, because the check read the primary's file. Dependencies: T-460 is same-files (drift.sh, drift-deps.*). drift-deps and qa-stamp pin the CRUFT lines; surfaces-scaffold pins --apply's rows.
+
+### Acceptance
+- [ ] scaffold rows carry their command
+- [ ] the § 10 remove lines and advisory
+- [ ] the § 11 finding for a fully-applied branch, CRUFT diverged kept for real divergence
+- [ ] the § 12 line and the worktree's file read, enforcement unchanged
+- [ ] drift-dead-ends pins it all, drift-deps, qa-stamp and surfaces-scaffold re-pinned with the 7.4.0 header
+
 ## T-478 — the picture check compares a card against its own base, not against main with the wave's other cards in it
 points 2 · risk normal · landed bd238e6b (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/lib/visual.sh, ops/tests/shots-base.cmd, ops/tests/shots-base.expected, ops/tests/shots-gallery.cmd, ops/tests/shots-gallery.expected
@@ -542,7 +556,7 @@ T-465 also owns this file; the claim gate keeps the two from building at once.
 - [ ] stop-risk: away, a closing "Should I drop the old table?" → the § 5 text; "Which colour?" → today's text; an approval question → the § 6 amendment text.
 
 ## T-487 — the hooks refuse the plain routes to writing a session transcript or its pointer - redirects, file-writing commands, cd tricks and the Write and Edit tools
-points 3 · risk high · landed 66fb23c7 (2026-12-13) · claimed 2026-12-13
+points 3 · risk high · landed 66fb23c7 (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/hooks/ownership-guard.sh, kit/ops/hooks/review-guard.sh, ops/tests/hook-budget.cmd, ops/tests/hook-budget.expected, ops/tests/ownership-primary.cmd, ops/tests/ownership-primary.expected, ops/tests/transcript-guard.cmd, ops/tests/transcript-guard.expected
 
 ### Why

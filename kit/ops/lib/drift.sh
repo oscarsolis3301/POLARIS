@@ -99,6 +99,29 @@ _test_path() { # _test_path <entry> — faster-lanes.md § 2.2: does a files_own
   esac
   return 1
 }
+_cruft_applied() { # _cruft_applied <ID> <base-tree> — no-dead-ends.md § 11: rc 0 iff a not-tip-landed feat/<ID>
+  # holds NOTHING $BASE lacks, compared by CONTENT, never by names or dates. Two proofs, both required,
+  # the cheap one first (amend-T-476 § 3: cherry patch-ids every base commit since the fork):
+  # 1. merging feat/<ID> into $BASE changes nothing: `git merge-tree --write-tree` exits 0 and its
+  #    tree is <base-tree> ($BASE^{tree}, read ONCE by the caller);
+  # 2. `git cherry $BASE feat/<ID>` prints at least one line and only `-` lines — every commit's patch
+  #    (patch-id) is already in $BASE (the contract's test). Proof 2 alone is fooled by a patch $BASE
+  #    took and later reverted (the patch-id still matches, the change is gone); a conflict, an old git
+  #    without --write-tree, an empty <base-tree> or any error → rc 1, and drift keeps CRUFT diverged.
+  # Moves no ref and deletes nothing (merge-tree only adds unreferenced objects) — the finding names
+  # the delete for a person to run.
+  local id="$1" bt="${2:-}" ch mt
+  [ -n "$bt" ] || return 1
+  mt="$(git -C "$PRIMARY" merge-tree --write-tree "$BASE" "feat/$id" 2>/dev/null)" || return 1
+  mt="${mt%%
+*}"
+  [ "$mt" = "$bt" ] || return 1
+  ch="$(git -C "$PRIMARY" cherry "$BASE" "feat/$id" 2>/dev/null)" || return 1
+  [ -n "$ch" ] || return 1
+  case "$ch" in "+"*|*"
++"*) return 1;; esac
+  return 0
+}
 _drift_lanes() { # _drift_lanes — faster-lanes.md § 2.1-2.2: the two advisories over the open cards (backlog ·
   # ready · active · review, glob order inside each). ONE awk pass reads files_owned and depends_on (as
   # dep_ids reads them); the pairwise walk is pure `case` (pat_overlap). Printed with note, never counted.
@@ -417,11 +440,30 @@ EOF
   # unmerged work, so nothing may clear it, and a new red class would red `qa` in every install that
   # carries a legacy stray the moment it updates. It is printed so the stray is seen — nothing more.
   local crefs; crefs="$(git -C "$PRIMARY" for-each-ref --format='%(refname)' 'refs/heads/feat/*' 2>/dev/null || true)"
+  # amend-T-476 § 2-3, read lazily and ONCE per drift, only when a done card's branch is not tip-landed:
+  # the branches checked out in any worktree (one of those keeps CRUFT diverged — its worktree may hold
+  # uncommitted work, and `git branch -D` on it fails) and $BASE's tree for _cruft_applied.
+  local cwt="" cbt="" cread=0 cout=0
   for f in $crefs; do
     id="${f#refs/heads/feat/}"
     if [ -f "$BOARD/done/$id.md" ]; then
       if ! feat_tip_landed "$id"; then
-        finding "CRUFT diverged: feat/$id carries commits not in $BASE — inspect: git log $BASE..feat/$id (never auto-deleted)"
+        if [ "$cread" -eq 0 ]; then
+          cread=1
+          cwt="$(git -C "$PRIMARY" worktree list --porcelain 2>/dev/null | sed -n 's/^branch //p')"
+          cbt="$(git -C "$PRIMARY" rev-parse -q --verify "$BASE^{tree}" 2>/dev/null || true)"
+        fi
+        cout=0
+        case "
+$cwt
+" in *"
+refs/heads/feat/$id
+"*) cout=1;; esac
+        if [ "$cout" -eq 0 ] && _cruft_applied "$id" "$cbt"; then
+          finding "CRUFT: feat/$id carries commits not in $BASE, but every change on it is already in $BASE (same patches) — nothing to inspect: git branch -D feat/$id"
+        else
+          finding "CRUFT diverged: feat/$id carries commits not in $BASE — inspect: git log $BASE..feat/$id (never auto-deleted)"
+        fi
       elif [ -d "$GCD/worktrees/$id" ] && beat_live "$id"; then
         : # waiting — the lane that landed it is still inside its own worktree; `sweep` lists the LIVE worktree and drift says nothing
       elif [ -d "$GCD/worktrees/$id" ] && _wt_stood_in "$id"; then
@@ -577,13 +619,31 @@ EOF
   done
   # 12) plan shapes that cost lanes (faster-lanes.md § 2.1-2.2): ADVISORY, as 9)-11)
   _drift_lanes
+  # 13) test-map rows removed since the last finish (amend-T-476 § 1b): ADVISORY, as 9)-12)
+  _surfaces_removed
   if [ "$n" -eq 0 ]; then say "drift: board clean (overlap · ready gate · cruft · stale refs · doc overflow · telemetry · deps)"
   else printf '%d finding(s).\n' "$n"; [ "$strict" = "--strict" ] && exit 1; fi
   return 0
 }
 
 cmd_rules() { # list + health-check ops/RULES.tsv
-  if ! rules_lines | grep -q .; then note "no rules yet — ops/RULES.tsv (INIT seeds danger zones; EVOLVE proposes more)"; return 0; fi
+  # no-dead-ends.md § 12: run inside a LINKED worktree whose tree has ops/RULES.tsv, the health check
+  # reads THAT file, so a card that adds a rule sees its own row before it lands. The HEALTH CHECK
+  # ONLY: the text is read into a local here — $RULES and rules_lines' memo are never touched, so the
+  # guard, check_rules, verify, handoff and land keep reading the primary's file, unchanged.
+  local src top
+  top="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+  if [ -n "$top" ] && [ "$top" != "$PRIMARY" ] && [ -f "$top/ops/RULES.tsv" ]; then
+    printf "rules: reading this worktree's ops/RULES.tsv\n"
+    src="$(tr -d '\r' < "$top/ops/RULES.tsv" | grep -v '^[[:space:]]*#' | grep -v '^[[:space:]]*$' || true)"
+  elif [ -n "$top" ] && [ "$top" != "$PRIMARY" ]; then
+    # amend-T-476 § 4: never a silent fall-back — say which file this health check read
+    printf "rules: this worktree has no ops/RULES.tsv — reading the primary checkout's ops/RULES.tsv\n"
+    src="$(rules_lines)"
+  else
+    src="$(rules_lines)"
+  fi
+  if [ -z "$src" ]; then note "no rules yet — ops/RULES.tsv (INIT seeds danger zones; EVOLVE proposes more)"; return 0; fi
   local scope kind pat msg n=0 bad=0
   printf '%-28s %-8s %-24s %s\n' 'SCOPE' 'KIND' 'PATTERN' 'MESSAGE'
   while IFS="$POLARIS_TAB" read -r scope kind pat msg; do
@@ -598,7 +658,7 @@ cmd_rules() { # list + health-check ops/RULES.tsv
       [ "$rc" -eq 2 ] && { bad=1; printf '   ⛔ pattern does not compile (grep -E)\n'; }
     fi
   done <<EOF
-$(rules_lines)
+$src
 EOF
   [ "$bad" -eq 0 ] && say "$n rule(s), all healthy" || die "rules health check failed — fix ops/RULES.tsv"
 }
@@ -665,6 +725,7 @@ cmd_surfaces() { # surfaces [--scaffold [--apply]] — list + health-check ops/S
   # watching nobody would notice — so the ambiguous pairings are said aloud as skips, never guessed.
   # The `git ls-files` below is the caller's ONE fork, handed to the engine as a file, never a pipe.
   local u="usage: polaris surfaces [--scaffold [--apply]]" mode=""
+  if [ "${1:-}" = --remove ]; then shift; _surfaces_remove "$@"; return $?; fi
   if [ $# -gt 0 ]; then
     [ "$1" = --scaffold ] || die "$u"
     case "$#:${2:-}" in 1:) mode=scaffold;; 2:--apply) mode=apply;; *) die "$u";; esac
@@ -686,7 +747,11 @@ cmd_surfaces() { # surfaces [--scaffold [--apply]] — list + health-check ops/S
       case "$kind" in
         NORUNNER) note "$what. Map rows by hand: a task's surface: items (bash ops/polaris role PLANNER, step 5b)"; rm -f "$prop"; return 0;;
         RUNNER)   note "runner: $what — test_select: $why"; printf '%-28s %-28s %s\n' SURFACE TESTS CMD;;
-        ROW)      n=$((n + 1)); printf '%-28s %-28s %s\n' "$what" "$why" "$cmd";;
+        ROW)      case "$cmd" in
+                    ''|-) # amend-T-476 § 6: never written (surfaces_apply skips it too), so counted as a skip
+                          s=$((s + 1)); printf '   ⚠ skipped: %s — no command derived (a row is never written with cmd -)\n' "$what";;
+                    *)    n=$((n + 1)); printf '%-28s %-28s %s\n' "$what" "$why" "$cmd";;
+                  esac;;
         SKIP)     s=$((s + 1)); printf '   ⚠ skipped: %s — %s\n' "$what" "$why";;
       esac
     done < "$prop"
@@ -728,9 +793,147 @@ EOF
   done <<EOF
 $health
 EOF
+  # no-dead-ends.md § 10: a `-` row with no test_select: runs nothing scoped — say how out, per row
+  while IFS="$POLARIS_TAB" read -r kind rn surf reason; do
+    if [ "$kind" = W ] && [ "$reason" = "cmd is - but test_select: is unset" ]; then
+      note "advisory: SURFACES: $surf has no command and test_select: is unset — give the row cmd: or remove it (surfaces --remove)"
+    fi
+  done <<EOF
+$health
+EOF
   [ "$e" -eq 0 ] || die "$n surface row(s), $e unhealthy"
   [ "$w" -eq 0 ] || { say "$n surface row(s), all healthy · $w warning(s)"; return 0; }
   say "$n surface row(s), all healthy"
+}
+
+_surfaces_inflight() { # _surfaces_inflight — the task locks on this board, space-separated, LC_ALL=C order of
+  # the lock dirs; prints nothing when none. Any lock dir counts, live beat or not (fail closed: an
+  # orphan lock is `sweep --fix`'s to clear, never a reason to let a removal through). Dot dirs (the
+  # board mutex, the integration lease) are not task locks and the glob skips them.
+  local lk out=""
+  for lk in "$LOCKS"/*/; do
+    [ -d "$lk" ] || continue
+    lk="${lk%/}"; lk="${lk##*/}"
+    out="${out:+$out }$lk"
+  done
+  printf '%s' "$out"
+}
+
+_surfaces_remove() { # _surfaces_remove <surface-glob> -m "<why>" — no-dead-ends.md § 10 + amend-T-476 § 1, § 5:
+  # the one way to take a stale row out of ops/SURFACES.tsv (RULES-guarded; `done` only ever appends).
+  # Removes every row whose surface column EQUALS the glob as a string — never a glob match, never a
+  # prefix — and nothing else: comments, blank lines and every other row keep their bytes, and
+  # ops/RULES.tsv is never opened. Refused, rc 1 and nothing written: from a worktree or a feat/*
+  # branch; a primary not on $BASE; uncommitted edits to the map (the commit holds exactly the
+  # removal); and WHILE ANY TASK LOCK EXISTS — the stale-tests gate reads the primary's map, so a
+  # removal mid-card would switch the gate off for every card in flight. A row goes only between
+  # cards; the lock test runs under the board mutex and again right before the commit. Committed the
+  # way `done` commits its rows (one pathspec-limited commit of ops/SURFACES.tsv in the primary, the
+  # why kept verbatim, who, each removed row) — the commit drift prints as an advisory until the next
+  # finish (_surfaces_removed) — plus a `surfaces-remove` board event for the log. Afterwards a change under that surface is unmapped: no
+  # stale-tests gate, and qa / land --express run the whole test: suite for it.
+  local glob="" why="" have_m=0 top br tmp bak n rows msg i ok=0 fly why1
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -m) have_m=1; why="${2:-}"; shift; [ $# -gt 0 ] && shift;;
+      *)  [ -z "$glob" ] || die "usage: polaris surfaces --remove <glob> -m \"why\""; glob="$1"; shift;;
+    esac
+  done
+  [ -n "$glob" ] || die "usage: polaris surfaces --remove <glob> -m \"why\""
+  [ "$have_m" -eq 1 ] && [ -n "$why" ] || die "surfaces --remove needs -m \"why\""
+  top="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+  br="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+  if [ "$top" != "$PRIMARY" ]; then die "surfaces --remove runs from the primary checkout"; fi
+  case "$br" in feat/*) die "surfaces --remove runs from the primary checkout";; esac
+  [ "$br" = "$BASE" ] || die "surfaces --remove runs on $BASE — the primary checkout is on ${br:-no branch}"
+  [ -f "$SURFACES" ] || die "surfaces --remove: no row for $glob"
+  git -C "$PRIMARY" diff --quiet HEAD -- "$SURFACES" 2>/dev/null \
+    || die "surfaces --remove: ops/SURFACES.tsv has uncommitted changes — commit or drop them first"
+  mutex_on
+  fly="$(_surfaces_inflight)"
+  [ -z "$fly" ] || die "surfaces --remove: cards in flight ($fly) — a row is removed only between cards, when no task is claimed; nothing written — release or land those cards, or bash ops/polaris sweep --fix for a lock with no card"
+  tmp="$(mktemp)"; bak="$(mktemp)"
+  cp "$SURFACES" "$bak"
+  # ENVIRON, never -v: awk -v would turn a backslash in the glob into an escape
+  G="$glob" awk -v out="$tmp" '
+    { line = $0; sub(/\r$/, "", line)
+      if (line ~ /^[ \t]*#/ || line ~ /^[ \t]*$/) { print > out; next }
+      s = line; t = index(s, "\t"); if (t) s = substr(s, 1, t - 1)
+      if (s == ENVIRON["G"]) { print line; next }
+      print > out }' "$SURFACES" > "$bak.rows" 2>/dev/null || true
+  rows="$(cat "$bak.rows" 2>/dev/null || true)"; rm -f "$bak.rows"
+  n=0; [ -z "$rows" ] || n="$(printf '%s\n' "$rows" | grep -c '')"
+  if [ "$n" -eq 0 ]; then
+    rm -f "$tmp" "$bak"
+    die "surfaces --remove: no row for $glob"
+  fi
+  # a claim takes its lock BEFORE the board mutex, so one may have landed since the test above
+  fly="$(_surfaces_inflight)"
+  if [ -n "$fly" ]; then
+    rm -f "$tmp" "$bak"
+    die "surfaces --remove: cards in flight ($fly) — a row is removed only between cards, when no task is claimed; nothing written — release or land those cards, or bash ops/polaris sweep --fix for a lock with no card"
+  fi
+  mv "$tmp" "$SURFACES"
+  _SURFACES_CACHED=""
+  who
+  msg="docs(surfaces): remove $glob
+
+Why: $why
+Removed-by: $WHO
+Removed rows:
+$rows"
+  for i in 1 2 3 4 5; do
+    if git -C "$PRIMARY" add -- "$SURFACES" 2>/dev/null \
+       && git -C "$PRIMARY" commit -q --cleanup=verbatim -m "$msg" -- "$SURFACES" 2>/dev/null; then ok=1; break; fi
+    sleep 0.3
+  done
+  if [ "$ok" -ne 1 ]; then
+    cp "$bak" "$SURFACES"; git -C "$PRIMARY" add -- "$SURFACES" 2>/dev/null || true; rm -f "$bak"
+    die "surfaces --remove: the commit failed — ops/SURFACES.tsv restored, nothing removed"
+  fi
+  rm -f "$bak"
+  # the event note is ONE line: newlines and tabs in the why become spaces (jesc would glue them)
+  why1="$(printf '%s' "$why" | tr '\n\t\r' '   ')"
+  evt surfaces-remove "-" "$glob — $why1"
+  board_commit "chore(board): surfaces --remove $glob"
+  sync_board
+  mutex_off; trap - EXIT
+  say "surfaces: removed $n row(s) for $glob"
+}
+
+_surfaces_removed() { # _surfaces_removed — amend-T-476 § 1b + v2 § 7: one advisory line per removal since the
+  # last successful finish, keyed on COMMITS, never on clocks or the working EVENTS file: the
+  # `docs(surfaces): remove <glob>` commits on $BASE since the commit that .polaris/finish-stamp names
+  # (field 1). No stamp, or a stamp whose commit git does not know → every such commit on $BASE.
+  # Those commits cannot go without rewriting $BASE. Glob, who (the Removed-by line), when (author
+  # date, UTC) and why (the Why: lines, joined by spaces) come from the commit itself, oldest first.
+  # An ADVISORY, never a counted finding: a finding reds qa, so finish could never pass. Cost: ONE
+  # `git log` when there is nothing to show (a second only for an unknown stamp commit).
+  local sk="" se="" out=""
+  if [ -f "$PRIMARY/.polaris/finish-stamp" ]; then read -r sk se < "$PRIMARY/.polaris/finish-stamp" || true; fi
+  case "$sk" in ''|*[!0-9a-f]*) sk="";; esac
+  if [ -n "$sk" ]; then
+    out="$(TZ=UTC git -C "$PRIMARY" log --reverse --date=format-local:'%Y-%m-%d %H:%M' --grep='^docs(surfaces): remove ' \
+      --format='%x1e%ad%n%B' "$sk..$BASE" -- 2>/dev/null)" || sk=""
+  fi
+  if [ -z "$sk" ]; then
+    out="$(TZ=UTC git -C "$PRIMARY" log --reverse --date=format-local:'%Y-%m-%d %H:%M' --grep='^docs(surfaces): remove ' \
+      --format='%x1e%ad%n%B' "$BASE" -- 2>/dev/null || true)"
+  fi
+  [ -n "$out" ] || return 0
+  printf '%s\n' "$out" | awk '
+    function flush() {
+      if (glob != "") printf "   advisory: SURFACES REMOVED: %s by %s at %s UTC — %s (its stale-tests gate is off until a row maps it again)\n", glob, who, when, why
+      glob = ""; who = ""; why = ""; inwhy = 0
+    }
+    /^\036/ { flush(); when = substr($0, 2); ln = 0; next }
+    { sub(/\r$/, ""); ln++
+      if (ln == 1) { if (index($0, "docs(surfaces): remove ") == 1) glob = substr($0, 24); next }
+      if (index($0, "Why: ") == 1) { why = substr($0, 6); inwhy = 1; next }
+      if (index($0, "Removed-by: ") == 1) { who = substr($0, 13); inwhy = 0; next }
+      if (inwhy) why = why " " $0 }
+    END { flush() }'
+  return 0
 }
 
 surfaces_apply() { # surfaces_apply <proposal-file> — the SECOND sanctioned writer of ops/SURFACES.tsv
@@ -748,7 +951,11 @@ surfaces_apply() { # surfaces_apply <proposal-file> — the SECOND sanctioned wr
   while IFS="$POLARIS_TAB" read -r kind surface tests cmd rest; do
     case "$kind" in
       RUNNER) tpl="$tests";;
-      ROW)    printf '%s\n' "$surface$POLARIS_TAB$tests$POLARIS_TAB$cmd$POLARIS_TAB$rest [scaffold]" >> "$SURFACES"
+      ROW)    # no-dead-ends.md § 10: a written row carries its derived command, never `-` — a `-` row
+              # runs test_select:'s runner, which is the wrong one wherever a folder is another stack's.
+              # The engine derives one for every row it emits; a row it ever left blank is not written.
+              case "$cmd" in ''|-) continue;; esac
+              printf '%s\n' "$surface$POLARIS_TAB$tests$POLARIS_TAB$cmd$POLARIS_TAB$rest [scaffold]" >> "$SURFACES"
               n=$((n + 1));;
     esac
   done < "$prop"

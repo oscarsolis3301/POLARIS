@@ -7,6 +7,8 @@
 # Then the orphan alone: the verdict stays "board clean" and --strict stays rc 0.
 # 7.4.0 faster-lanes: T-2 and T-3 depend on each other and share no file, so drift now also prints the
 # DEPENDENCY, NO SHARED FILE advisory for each (faster-lanes.md § 2.1) — printed, never counted.
+# 7.4.0 no-dead-ends: T-9's unlanded commit now carries a real change (src/nine.txt) — a branch whose every
+# change is already in main reads differently since § 11, so a real divergence must be a real one.
 KIT="$(pwd)/kit/ops/polaris"
 FIX="$(mktemp -d)"
 trap 'rm -rf "$FIX"' EXIT
@@ -31,8 +33,12 @@ trap 'rm -rf "$FIX"' EXIT
   l8="$(printf 'feat(src): drift drill [T-8]\n\nLanded-from: %s\n' "$c8" | git commit-tree "$tree" -p main)"
   git update-ref refs/heads/main "$l8"
   printf -- '---\nid: T-8\npoints: 1\nstatus: done\nlanded: %s\n---\n' "$l8" > ops/board/done/T-8.md
-  # T-9 is done but its branch carries a commit nobody merged: CRUFT diverged.
-  git branch -f feat/T-9 "$(git commit-tree "$tree" -p main -m 'feat: T-9 unlanded')"
+  # T-9 is done but its branch carries a commit nobody merged — a change main lacks: CRUFT diverged.
+  # Plumbing on a private index, so the working tree still never moves.
+  b9="$(echo nine | git hash-object -w --stdin)"
+  GIT_INDEX_FILE="$FIX/idx9" git read-tree main
+  GIT_INDEX_FILE="$FIX/idx9" git update-index --add --cacheinfo "100644,$b9,src/nine.txt"
+  git branch -f feat/T-9 "$(git commit-tree "$(GIT_INDEX_FILE="$FIX/idx9" git write-tree)" -p main -m 'feat: T-9 unlanded')"
   printf -- '---\nid: T-9\npoints: 1\nstatus: done\n---\n' > ops/board/done/T-9.md
   # feat/T-1's task is on the board, so it is live work and never a line; feat/stray matches no
   # task in any column: the advisory.
