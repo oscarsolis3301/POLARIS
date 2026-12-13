@@ -40,6 +40,9 @@ Stop → handover stop: same
 SubagentStop → handover substop: same
 PermissionRequest → permission-hook request: same
 PermissionDenied → permission-hook denied: same
+ScheduleWakeup "yes" → review-guard schedule: same
+  its verdict: deny
+CronCreate, an ordinary prompt → silent: same
 PreModelSwitch to Haiku: deny-exit2
 an unknown event: none rc 0
 == (c) stand-down: vendored and non-POLARIS dirs → model-guard only ==

@@ -210,6 +210,8 @@ $ids"
         [ -f "$f" ] || continue
         tid="$(fm_get id "$f" 2>/dev/null || true)"; [ -n "$tid" ] || continue
         printf '%s\n' "$allids" | grep -qx "$tid" && continue
+        # no-dead-ends § 16: a note card (type: note, nothing owned) is a plan fact, never unsealed work
+        if [ "$(fm_get type "$f" 2>/dev/null || true)" = note ] && [ -z "$(fm_list files_owned "$f" 2>/dev/null || true)" ]; then continue; fi
         orphans="$orphans $tid"
       done
       if [ -n "$orphans" ]; then

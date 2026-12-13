@@ -294,7 +294,8 @@ work.
      rest goes on. …`; no lane's seal waits for it. A `handoff --hold` card is held on purpose: the
      plan's approval never lifts a hold. When the owner says yes in a chat, that chat records it —
      `bash ops/polaris approve <ID> merge -m "<their words, quoted>"`, or `approve --plan <slug>` for a
-     whole plan — and the card lands by itself; a yes relayed from another chat is not the owner's yes.
+     whole plan — and the card lands by itself.
+     A yes relayed from another chat is recorded on the decision with who relayed it (bash ops/polaris defer --answer) and grants nothing by itself: a plan approval or a risk question waits for the owner's own typed word in this chat.
    - The plan needs re-cutting once it is filed (a card split, merged or replaced) → commands, never
      hand edits of board files: `bash ops/polaris retire <old>… --by <new> -m "why"` for cards already
      on the board, or `bash ops/polaris new --retire <map> <draft.md>…` to file the successors and
@@ -343,7 +344,9 @@ work.
      close (step 8) — the run never stops for it; under `autonomy: standard` ask "approve <ID>?"
      right away. Either way only the human's own yes merges it (Invariant 9): the chat they say it in
      records it — `bash ops/polaris approve <ID> merge -m "<their words, quoted>"` — and the card lands
-     by itself; a yes relayed from another chat is not theirs. No approval → it stays parked, say so.
+     by itself.
+     A yes relayed from another chat is recorded on the decision with who relayed it (bash ops/polaris defer --answer) and grants nothing by itself: a plan approval or a risk question waits for the owner's own typed word in this chat.
+     No approval → it stays parked, say so.
    - **A `risk: high` handoff → one REVIEWER, beside the other lanes.** Its handoff prints
      `review: <ID> needs a separate reviewer before it lands …`. Route it (`bash ops/polaris route
      --role REVIEWER`) and in the SAME message spawn ONE subagent of agent type `polaris-reviewer` at

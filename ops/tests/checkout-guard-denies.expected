@@ -171,3 +171,6 @@ branch:deny:branch  git branch -D feat/../T-1
 branch json: a branch can hold work no card has landed — deleting or renaming one switches nothing, but it can lose commits: a done card's feat/<ID> goes with bash ops/polaris sweep --fix (git branch -D feat/<ID> is allowed once the card is in done/ and has no worktree); any other branch stays until the owner says"}}
 branch json allow: []
 pinned-branch-lines: 1
+review guard first: ⛔ review refused: no builder record for X-1 (.polaris/agents/X-1.tsv) 
+agents dir: ⛔ refused: .polaris/agents/ is written only by the review guard
+a polaris call the guard does not judge: []

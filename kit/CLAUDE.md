@@ -17,8 +17,8 @@ Your kickoff names your role. Run `bash ops/polaris role <ROLE>` and execute it.
 | "You are the CONDUCTOR" | `role CONDUCTOR` | 1 — runs the whole loop via role subagents |
 | "You are EVOLVE" | `role EVOLVE` | 1, between sprints |
 
-**`triage` decides the lane — you never weigh it by hand.** It reads points, risk, `express:` and
-RULES-guarded paths off the board; line 1 is one word:
+**`triage` decides the lane — you never weigh it by hand.** It reads the card's points, risk and
+paths off the board; line 1 is one word:
 
 | line 1 | you are | why |
 |---|---|---|
@@ -47,11 +47,10 @@ RULES-guarded paths off the board; line 1 is one word:
 
 ## THE ONE IDEA
 All coordination is front-loaded into the Planner. Every task gets a **disjoint set of files it may
-edit** (`files_owned`), so Builders run fully parallel and merges are mechanical. An atomic
-lock breaks the one runtime race (two Builders, one task).
+edit** (`files_owned`).
 
 ## THE TOOL — `ops/polaris`
-Every board mechanic is ONE race-tested command — never hand-roll git. No shell? Follow the kit's
+Every board mechanic is ONE command — never hand-roll git. No shell? Follow the kit's
 MANUAL.md. `help` lists all; `bash ops/polaris doc PROTOCOL "THE TOOL"` says when.
 ```
 claim [ID] → build → verify → handoff   # a Builder's whole life
@@ -98,6 +97,7 @@ TOKEN DISCIPLINE · MODEL ROUTING · LONG COMMANDS · SIGNS OF WORK · VOICE · 
 Deleting any file (a move proven by `hops --proof` is not a delete; a merge is) · adding a dependency · changing DB schema or migrations · editing outside
 `files_owned` · touching auth/payments/prod config not explicitly owned · any force-push · merging
 any `risk: high` task · converting a `RULES.tsv` rule between `path` and `ask` — each unless the plan's yes covers it. Ask before the run, never during: uncovered → set aside.
+A decision waits on the board (defer --ask … --option …); the owner answers by typing in this chat; a relayed answer is recorded, never an approval.
 **Not on it:** git/workspace mechanics are never ask material after plan approval — the CLI prints the next step; follow it.
 **Never offer a menu of execution strategies** — `triage` answered it; the interview is about the PRODUCT.
 Taken lock · busy lane · dirty tree → `bash ops/polaris doc PROTOCOL "N CHATS, ONE REPO"`. Real asks stay: spec ambiguity; `risk: high`/`ask` at the plan gate.

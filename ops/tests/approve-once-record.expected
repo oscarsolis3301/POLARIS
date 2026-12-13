@@ -123,44 +123,52 @@
    rc=0
    out: T-020 ready — nothing to wait for
    err: ⚠ T-020: not covered — plan rel was approved in another session; it is set aside when it needs a yes, the rest goes on
-   mark lines 2+: #spent 
+   mark lines 2+: 
    rc=0
    out: T-021 ready — nothing to wait for
-   err: ⚠ T-021: not covered — this session's approval was used up with no plan; plan nb needs its own yes, the rest goes on
-   record nb: none
-   mark lines 2+: #spent 
+   err: approved: plan nb — the owner's yes (plan) is on record; it covers every card of this plan, whenever it is filed
+   record nb:
+     approved	1700004000	plan	sid-b	WHO	DATE	the owner approved the plan in this session
+     session	sid-b	DATE
+     card	T-021	sid-b	DATE
+   mark lines 2+: nb 
 == 13. fresh: an unbound plan mark 3 hours old
    rc=0
    out: T-022 ready — nothing to wait for
    err: ⚠ T-022: not covered — this session's approval is more than 2 hours old and was never used for a plan; plan oa needs its own yes, the rest goes on
    record oa: none
-== 14. fresh: an unbound plan mark 1 hour old
+   mark lines 2+: #spent 
    rc=0
    out: T-023 ready — nothing to wait for
+   err: ⚠ T-023: not covered — this session's approval was used up with no plan; plan ou needs its own yes, the rest goes on
+   record ou: none
+== 14. fresh: an unbound plan mark 1 hour old
+   rc=0
+   out: T-024 ready — nothing to wait for
    err: approved: plan ob — the owner's yes (plan) is on record; it covers every card of this plan, whenever it is filed
    record ob:
      approved	EPOCH	plan	sid-o1	WHO	DATE	the owner approved the plan in this session
      session	sid-o1	DATE
-     card	T-023	sid-o1	DATE
+     card	T-024	sid-o1	DATE
 == 15. fresh: a bound plan mark 3 hours old, its own plan
    rc=0
-   out: T-024 ready — nothing to wait for
+   out: T-025 ready — nothing to wait for
    err: approved: plan pb — the owner's yes (plan) is on record; it covers every card of this plan, whenever it is filed
    rc=0
-   out: T-025 ready — nothing to wait for
+   out: T-026 ready — nothing to wait for
    record pb:
      approved	EPOCH	plan	sid-p	WHO	DATE	the owner approved the plan in this session
      session	sid-p	DATE
-     card	T-024	sid-p	DATE
      card	T-025	sid-p	DATE
+     card	T-026	sid-p	DATE
 == 16. fresh: an auto mark 3 hours old
    rc=0
-   out: T-026 ready — nothing to wait for
+   out: T-027 ready — nothing to wait for
    err: approved: plan ac — the owner's yes (auto) is on record; it covers every card of this plan, whenever it is filed
    record ac:
      approved	EPOCH	auto	sid-ac	WHO	DATE	a run started in auto mode with no plan shown
      session	sid-ac	DATE
-     card	T-026	sid-ac	DATE
+     card	T-027	sid-ac	DATE
 == 17. stdout is the same either way; drift is clean
    stdout: same shape
    stderr line with a record: 1 · without: 0

@@ -1,5 +1,6 @@
 # kit/ops/hooks/dispatch.sh is the ONE hook (ops/contracts/hook-dispatch.md § 2). Guards fail open, so
 # a dispatcher bug would switch every guard off at once: this golden is the gate (§ 7).
+# 7.4.0 review-gate: (b) gains the scheduling-tool route (review-guard.sh _rv_sched, contract § 13.1) vs its per-project hook.
 # (a) REPLAY — each guard battery runs from a temp copy of its .cmd in which every `bash "$<guard>"`
 #     call becomes `bash "<that dir>/dispatch.sh" --as <guard>`, inside a machine-project fixture
 #     (CLAUDE_PROJECT_DIR = a dir whose ops/polaris is the launcher, no ops/lib/); its output must
@@ -130,6 +131,13 @@ sm 'SubagentStop → handover substop' SubagentStop "$SJ" "bash $HK/handover-hoo
 PJ="$(printf '{"session_id":"aw","permission_mode":"auto","hook_event_name":"PermissionRequest","cwd":"%s","tool_name":"Bash","tool_input":{"command":"rm x"}}' "$T/mp")"
 sm 'PermissionRequest → permission-hook request' PermissionRequest "$PJ" "bash $HK/permission-hook.sh request"
 sm 'PermissionDenied → permission-hook denied' PermissionDenied "$PJ" "bash $HK/permission-hook.sh denied"
+# 7.4.0 review-gate: a scheduling tool routes to review-guard.sh's _rv_sched (contract § 13.1), the same
+# bytes the per-project `review-guard.sh schedule` entry prints; a go word is refused, anything else is silent.
+WJ="$(printf '{"session_id":"op","hook_event_name":"PreToolUse","cwd":"%s","tool_name":"ScheduleWakeup","tool_input":{"delaySeconds":60,"prompt":"yes"}}' "$T/mp")"
+sm 'ScheduleWakeup "yes" → review-guard schedule' PreToolUse "$WJ" "bash $HK/review-guard.sh schedule"
+dsp mp PreToolUse "$WJ"; echo "  its verdict: $(word "$DR" "$DO")"
+WJ="$(printf '{"session_id":"op","hook_event_name":"PreToolUse","cwd":"%s","tool_name":"CronCreate","tool_input":{"cron":"0 9 * * *","prompt":"check the deploy"}}' "$T/mp")"
+sm 'CronCreate, an ordinary prompt → silent' PreToolUse "$WJ" "bash $HK/review-guard.sh schedule"
 dsp mp PreModelSwitch '{"session_id":"op","hook_event_name":"PreModelSwitch","to_model":"claude-haiku-4-5"}'
 echo "PreModelSwitch to Haiku: $(word "$DR" "$DO")"
 dsp mp Bogus '{}'; echo "an unknown event: $(word "$DR" "$DO") rc $DR"

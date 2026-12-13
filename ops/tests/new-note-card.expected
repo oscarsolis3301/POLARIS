@@ -1,0 +1,120 @@
+== 1. a note card: done/, its line, the mark left alone, never claimable
+   rc=0
+   out: T-001 done — a note for plan nf
+   board commits: +1 · chore(board): new T-001
+   file: ops/board/done/T-001.md
+   files_owned:
+   id: T-001
+   status: done
+   event new done
+   record nf: none
+   mark sid-n lines 2+: []
+   rc=0
+   out: T-002 ready — nothing to wait for
+   err: approved: plan nf — the owner's yes (plan) is on record; it covers every card of this plan, whenever it is filed
+   record nf: approved session card:T-002 
+   claim T-001: rc=1 · in ready/ or active/: 0
+== 2. a note beside a card; a note with risk: high, an approval or a need; a note that owns a file
+   rc=0
+   out: T-003 done — a note for plan mix
+   out: T-004 ready — nothing to wait for
+   chore(board): new T-003 T-004
+   rc=1
+   err: ⛔ new: DRAFT: risk: a note card (type: note, no files_owned) is never risk: high — it changes nothing
+   rc=1
+   err: ⛔ new: DRAFT: approved: a note card (type: note, no files_owned) carries no approval — it changes nothing
+   rc=1
+   err: ⛔ new: DRAFT: needs: a note card (type: note, no files_owned) needs nothing — it changes nothing (got delete)
+   board ref after the refusals: unmoved
+   rc=0
+   out: T-005 ready — nothing to wait for
+== 3. no #spent for a call refused by steps 2-5, nor for follow-ups of a bound plan
+   rc=0
+   out: T-006 ready — nothing to wait for
+   err: ⚠ T-006: not covered — plan: no such slug! is not a plan slug (letters, digits, . _ -), so no approval can be kept for it; the rest goes on
+   mark sid-k lines 2+: []
+   rc=0
+   out: T-007 ready — nothing to wait for
+   err: approved: plan good — the owner's yes (plan) is on record; it covers every card of this plan, whenever it is filed
+   record good: approved session card:T-007 
+   rc=0
+   out: T-008 ready — nothing to wait for
+   err: approved: plan rel — the owner's yes (plan) is on record; it covers every card of this plan, whenever it is filed
+   rc=0
+   out: T-009 ready — nothing to wait for
+   err: ⚠ T-009: not covered — plan rel was approved in another session; it is set aside when it needs a yes, the rest goes on
+   mark sid-o lines 2+: []
+   rc=0
+   out: T-010 ready — nothing to wait for
+   err: approved: plan other — the owner's yes (plan) is on record; it covers every card of this plan, whenever it is filed
+   record other: approved session card:T-010 
+   rc=0
+   out: T-011 ready — nothing to wait for
+   err: approved: plan fol — the owner's yes (plan) is on record; it covers every card of this plan, whenever it is filed
+   rc=0
+   out: T-012 ready — nothing to wait for
+   record fol: approved session card:T-011 card:T-012 
+   mark sid-f lines 2+: []
+== 4. a mark that should be spent still is: unbound, over 2 hours old
+   rc=0
+   out: T-013 ready — nothing to wait for
+   err: ⚠ T-013: not covered — this session's approval is more than 2 hours old and was never used for a plan; plan stale needs its own yes, the rest goes on
+   mark sid-s lines 2+: [#spent ]
+   rc=0
+   out: T-014 ready — nothing to wait for
+   err: ⚠ T-014: not covered — this session's approval was used up with no plan; plan stale2 needs its own yes, the rest goes on
+== 5. a mark dated ahead of now
+   rc=0
+   out: T-015 ready — nothing to wait for
+   err: ⚠ this session's approval is dated more than 300 s ahead of the clock, so it was not used — check the clock; the rest goes on
+   record fut: none
+   mark sid-t lines 2+: []
+   rc=0
+   out: T-016 ready — nothing to wait for
+   err: ⚠ this session's approval is dated more than 300 s ahead of the clock, so it was not used — check the clock; the rest goes on
+   record futa: none
+   mark sid-ta lines 2+: []
+   rc=0
+   out: T-017 ready — nothing to wait for
+   err: ⚠ this session's approval is dated more than 300 s ahead of the clock, so it was not used — check the clock; the rest goes on
+   record futb: none
+   rc=0
+   out: T-018 ready — nothing to wait for
+   err: approved: plan near — the owner's yes (plan) is on record; it covers every card of this plan, whenever it is filed
+   record near: approved session card:T-018 
+== 6. drift
+✅ drift: board clean (overlap · ready gate · cruft · stale refs · doc overflow · telemetry · deps)
+== 7. a follow-up of a bound plan leaves a fresh mark for the plan it was given for
+   rc=0
+   out: T-019 ready — nothing to wait for
+   err: approved: plan rr — the owner's yes (plan) is on record; it covers every card of this plan, whenever it is filed
+   rc=0
+   out: T-020 ready — nothing to wait for
+   record rr: approved session card:T-019 card:T-020 
+   mark sid-m lines 2+: []
+   rc=0
+   out: T-021 ready — nothing to wait for
+   err: approved: plan aa — the owner's yes (plan) is on record; it covers every card of this plan, whenever it is filed
+   record aa: approved session card:T-021 
+   mark sid-m lines 2+: [aa ]
+== 8. a note takes no points or depends_on; nothing waits on a note; a note replaces nothing
+   rc=1
+   err: ⛔ new: DRAFT: points: a note card (type: note, no files_owned) has no points — it changes nothing (got 13)
+   rc=1
+   err: ⛔ new: DRAFT: depends_on: a note card (type: note, no files_owned) waits on nothing — it changes nothing (got T-002)
+   rc=1
+   err: ⛔ new: DRAFT: depends_on: T-001 is a note card — it is no work, so nothing can wait on it
+   rc=1
+   err: ⛔ new: DRAFT: depends_on: T-200 is a note card — it is no work, so nothing can wait on it
+   rc=1
+   err: ⛔ retire refused: T-001 is a note card — it is no work, so it replaces nothing
+   rc=1
+   err: ⛔ retire refused: T-200 is a note card — it is no work, so it replaces nothing
+   retire: ⛔ retire refused: T-001 is a note card — it is no work, so it replaces nothing
+   board ref after the refusals: unmoved
+   T-004 still in: ready
+== 9. a note card in done/: the run-landed change set stays bounded; report --all leaves it out
+   depth: full
+   depth: why: no rows
+   depth: paths: 1 changed (0 skipped by test_skip)
+   unsealed section: yes · T-9 in it: 1 · T-10 in it: 0

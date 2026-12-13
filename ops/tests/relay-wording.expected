@@ -1,0 +1,10 @@
+== 1. the old sentence is gone ==
+old wording search done
+== 2. the replacement sentence ==
+MANUAL.md: 1
+PROTOCOL.md: 1
+CONDUCTOR.md: 2
+== 3. the router line ==
+found under: ## STOP AND ASK THE HUMAN before
+== 4. the router fits ==
+router ≤ 8000: yes

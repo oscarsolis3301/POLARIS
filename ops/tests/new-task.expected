@@ -78,6 +78,12 @@ steps-sum: rc=1 ⛔ new: .polaris/drafts/s12.md: steps: steps add up to 12, poin
 steps-big: rc=1 ⛔ new: .polaris/drafts/s8.md: steps: step 2 is not "<points 1-5> <what>" | stdout empty | ref unmoved
 points-21: rc=1 ⛔ new: .polaris/drafts/p21.md: points: must be 1-5, or up to 13 with steps: (got 21) — split anything bigger | stdout empty | ref unmoved
 cycle: rc=1 ⛔ new: depends_on cycle among the drafts: T-080 → T-081 → T-080 | stdout empty | ref unmoved
+placeholder-1a: rc=1 ⛔ new: .polaris/drafts/bad1a.md: id: T-1a is not T-<number> | stdout empty | ref unmoved
+placeholder-x1: rc=1 ⛔ new: .polaris/drafts/badx1.md: id: T-X1 is not T-<number> | stdout empty | ref unmoved
+placeholder-xx1: rc=1 ⛔ new: .polaris/drafts/badxx.md: id: XXX-001 is not T-<number> | stdout empty | ref unmoved
+needs-typo: rc=1 ⛔ new: .polaris/drafts/nd1.md: needs: schemas is not a value the plan gate knows — use schema, dependency or delete | stdout empty | ref unmoved
+needs-unknown: rc=1 ⛔ new: .polaris/drafts/nd2.md: needs: secrets is not a value the plan gate knows — use schema, dependency or delete | stdout empty | ref unmoved
+needs-block: rc=1 ⛔ new: .polaris/drafts/nd3.md: needs: prod-config is not a value the plan gate knows — use schema, dependency or delete | stdout empty | ref unmoved
 retire-unknown: rc=1 ⛔ retire refused: T-404 is no task on the board | stdout empty | ref unmoved
 feat-worktree: rc=1 ⛔ new: run it from the primary checkout — a builder never files work for itself | stdout empty | ref unmoved
 board files after the refusals: identical
@@ -168,6 +174,24 @@ T-093 backlog — waits on T-092 (ready, shares src/pair.txt)
 files_owned:
   - src/pair.txt
 depends_on: []
+== 12. placeholder ids are assigned; the known needs: values are filed (no-dead-ends § 15)
+T-094 ready — nothing to wait for
+T-095 ready — nothing to wait for
+T-096 ready — nothing to wait for
+T-097 ready — nothing to wait for
+T-098 ready — nothing to wait for
+T-099 ready — nothing to wait for
+T-100 ready — nothing to wait for
+T-101 ready — nothing to wait for
+rc=0 stderr=[]
+ph1 -> ready/T-094.md · id: T-094|
+ph2 -> ready/T-095.md · id: T-095|
+ph3 -> ready/T-096.md · id: T-096|
+ph4 -> ready/T-097.md · id: T-097|
+ph5 -> ready/T-098.md · id: T-098|
+ph6 -> ready/T-099.md · id: T-099|
+ph7 -> ready/T-100.md · id: T-100|
+nd4 -> ready/T-101.md · id: T-101|needs: [schema, dependency, delete]|
 == over every call
 drafts changed: 0
 SPRINT.md untouched

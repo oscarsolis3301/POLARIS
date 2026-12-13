@@ -646,6 +646,18 @@ return 0
 # script always ran under `set -u`, so the body does too, and the caller's nounset is put back as found.
 _cg_hook() {
   HOUT=''; HERR=''; HRC=0
+  # review-gate § 12.1: the review guard runs first on every Bash/PowerShell payload (never --test). Its
+  # file sits beside this one and the source costs no fork; the guard's own first test (linear, builtins)
+  # returns at once for a command that names neither polaris nor either folder. Missing or broken →
+  # skipped (fail open), and this guard runs unchanged.
+  if [ "${1:-}" != --test ]; then
+    IN="${IN:-}"; case "$IN" in
+      *'"tool_input"'*)
+        CG_RV="${BASH_SOURCE[0]//\\//}"; case "$CG_RV" in */*) CG_RV="${CG_RV%/*}";; *) CG_RV=.;; esac
+        declare -F _rv_guard >/dev/null || . "$CG_RV/review-guard.sh" 2>/dev/null || :
+        if declare -F _rv_guard >/dev/null; then _rv_guard || :; [ -z "$HOUT" ] || return 0; fi;;
+    esac
+  fi
   CG_OPT="$-"; set -u
   _cg_run ${1+"$@"} || :
   case "$CG_OPT" in *u*) ;; *) set +u;; esac

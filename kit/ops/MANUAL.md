@@ -154,8 +154,8 @@ to its Notes and the telemetry line `{"ts":<epoch>,"ev":"hold","id":"<ID>","who"
 Then STOP: nothing lands. A held card is never counted as landable, never holds back another lane's
 seal and is skipped by the self-landing fan-out. When the owner says yes in a chat, that chat records it
 — `bash ops/polaris approve <ID> merge -m "<their words, quoted>"` — and the card lands by itself (as Land
-below); a held card with a yes already on record is landable by `next`. A yes relayed from another chat
-is not the owner's yes.
+below); a held card with a yes already on record is landable by `next`.
+A yes relayed from another chat is recorded on the decision with who relayed it (bash ops/polaris defer --answer) and grants nothing by itself: a plan approval or a risk question waits for the owner's own typed word in this chat.
 
 ## Release / abort (Builder)
 In the PRIMARY checkout: `mv` the task back to `ops/board/ready/` (or `ops/board/blocked/` + a note),

@@ -39,7 +39,7 @@ builds beside T-434. Re-pin plan-approval-gates where its cases now pass through
 - [ ] New golden approve-once-covers: record-listed risk: high + needs: [schema] card → rc 0; same card not listed → rc 1 with the § 3 reason; `autonomy: standard` → rc 1 `autonomy: standard`; a 7.3.1 stamped card → rc 0; a malformed record (bad line 1, bad slug) → treated as none; an `ask` scope of a listed card is accepted by ask_approval_covers.
 
 ## T-436 — approve --plan writes the plan record instead of stamping cards, a held card stays held, and a covered high-risk card lands at handoff here or away with no typed command
-points 8 · risk high · landed 796fff51 (2026-12-13) · claimed 2026-12-13
+points 8 · risk high · landed 796fff51 (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/MANUAL.md, kit/ops/lib/builder.sh, kit/ops/lib/ownership.sh, kit/ops/lib/selftest/history.sh, kit/ops/polaris, ops/tests/approve-once.cmd, ops/tests/approve-once.expected, ops/tests/away-yes.cmd, ops/tests/away-yes.expected, ops/tests/builder-cmds.cmd, ops/tests/builder-cmds.expected, ops/tests/plan-approval.cmd, ops/tests/plan-approval.expected, ops/tests/step-run.cmd, ops/tests/step-run.expected, ops/tests/yes-lands.cmd, ops/tests/yes-lands.expected
 
 ### Why
@@ -332,7 +332,7 @@ Two building blocks other cards of this wave use (contract § 2 and § 6). A car
 - [ ] fix-and-plan-set pins both and wave-fix-claim is re-pinned with the 7.4.0 header
 
 ## T-473 — drain takes every slug of the run's approved plan, the next approved plan starts while the first waits for its PR, and the anchor names the conductor when its subagents hold the locks
-points 7 · risk high · landed eb602e86 (2026-12-13) · claimed 2026-12-13
+points 7 · risk high · landed eb602e86 (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/lib/handover.sh, ops/tests/drain-default.cmd, ops/tests/drain-default.expected, ops/tests/drain-plan-set.cmd, ops/tests/drain-plan-set.expected, ops/tests/request-scope.cmd, ops/tests/request-scope.expected
 
 ### Why
@@ -344,8 +344,21 @@ drain: plan promoted only one slug, so a plan filed under several slugs ran one 
 - [ ] § 8 role CONDUCTOR with an agent id, BUILDER without
 - [ ] drain-plan-set pins it all, drain-default and request-scope re-pinned with the 7.4.0 header
 
+## T-474 — new fixes the approval record's two low findings, assigns ids to placeholder drafts, and files a note-only card for a plan fact
+points 5 · risk high · landed 4394c1cd (2026-12-13) · claimed 2026-12-13
+files touched: kit/ops/lib/author.sh, kit/ops/lib/core.sh, kit/ops/lib/knowledge.sh, ops/tests/approve-once-record.cmd, ops/tests/approve-once-record.expected, ops/tests/flow-solo.cmd, ops/tests/flow-solo.expected, ops/tests/new-note-card.cmd, ops/tests/new-note-card.expected, ops/tests/new-task.cmd, ops/tests/new-task.expected
+
+### Why
+Three changes to new (author.sh). The approval record's two low review findings (contract § 14): no #spent line when every card of the call was refused by checks 2 to 5 or was a follow-up of an already-bound plan, and a session mark dated over 300 s ahead is no mark. Drafts with placeholder ids such as T-NEW or T-000 were refused; new now assigns them an id (§ 15). A plan fact with no files had no home; a type: note draft with a plan and no files is filed straight to done/ (§ 16), which T-472's note --plan uses. Dependencies: T-460 is same-files (author.sh, new-task.*). new-task is author.sh's surface test; approve-once-record pins the record and #spent.
+
+### Acceptance
+- [ ] § 14 both findings, each with a case
+- [ ] § 15 placeholders assigned, other bad ids still refused
+- [ ] § 16 a note draft goes to done/ with its line and is never claimable
+- [ ] new-note-card pins it all, new-task and approve-once-record re-pinned with the 7.4.0 header
+
 ## T-478 — the picture check compares a card against its own base, not against main with the wave's other cards in it
-points 2 · risk normal · landed bd238e6b (2026-12-13) · claimed 2026-12-13
+points 2 · risk normal · landed bd238e6b (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/lib/visual.sh, ops/tests/shots-base.cmd, ops/tests/shots-base.expected, ops/tests/shots-gallery.cmd, ops/tests/shots-gallery.expected
 
 ### Why
@@ -357,7 +370,7 @@ On a wave with siblings the picture check counted the siblings' files, because i
 - [ ] shots-base pins it, shots-gallery re-pinned with the 7.4.0 header
 
 ## T-479 — reap ignores jobs that already ended
-points 2 · risk normal · landed 3a78b672 (2026-12-13) · claimed 2026-12-13
+points 2 · risk normal · landed 3a78b672 (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/lib/bgwatch.sh, ops/tests/bg-budget.cmd, ops/tests/reap-ended.cmd, ops/tests/reap-ended.expected, ops/tests/reap.cmd
 
 ### Why
@@ -368,7 +381,7 @@ reap --dry-run proposed killing processes of jobs that ended months ago, whose p
 - [ ] reap-ended pins it, bg-budget and reap re-pinned with the 7.4.0 header
 
 ## T-480 — the kit's PowerShell files are plain ASCII, and two lines still describing chunked waits are brought up to date
-points 1 · risk high · landed e289095e (2026-12-13) · claimed 2026-12-13
+points 1 · risk high · landed e289095e (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/hooks/awake-press.ps1, kit/ops/roles/TIDY.md, ops/CONVENTIONS.md, ops/tests/ps1-ascii.cmd, ops/tests/ps1-ascii.expected
 
 ### Why
@@ -380,7 +393,7 @@ A project's own test failed on the kit's awake-press.ps1, which carries 4 lines 
 - [ ] awake-press.ps1 changes only in comment characters (git diff shows no code line changed)
 
 ## T-484 — next shows each open decision and the line that answers it
-points 1 · risk normal · landed 848f3d93 (2026-12-13) · claimed 2026-12-13
+points 1 · risk normal · landed 848f3d93 (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/lib/handover.sh, ops/tests/decision-next.cmd, ops/tests/decision-next.expected
 
 ### Why
@@ -392,7 +405,7 @@ no hook verdict changes. Your golden writes decision files itself (data shape on
 - [ ] decision-next: no decision → output byte-unchanged; two open decisions → two lines after line 1; a closed one is not shown.
 
 ## T-485 — the presence hook keeps a pointer to this chat's transcript from the main session only, and while the owner is away it never lets the agent pick an option for a risk question
-points 3 · risk high · landed 321b8020 (2026-12-13) · claimed 2026-12-13
+points 3 · risk high · landed 321b8020 (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/hooks/presence-guard.sh, ops/tests/away-risk.cmd, ops/tests/away-risk.expected, ops/tests/presence-guard.cmd, ops/tests/presence-guard.expected
 
 ### Why
@@ -410,7 +423,7 @@ the owner's typed go is now read by `defer --answer` from the transcript (one-de
 - [ ] presence-guard, presence-installed, perm-tools re-pinned only where the new text shows.
 
 ## T-486 — the Stop hook's away step never tells the agent to pick an option for a risk question - it says to park it as a decision
-points 2 · risk high · landed 2488c45f (2026-12-13) · claimed 2026-12-13
+points 2 · risk high · landed 2488c45f (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/hooks/handover-hook.sh, ops/contracts/one-decision-amend-T-486.md, ops/tests/stop-risk.cmd, ops/tests/stop-risk.expected
 
 ### Why
@@ -423,7 +436,7 @@ T-465 also owns this file; the claim gate keeps the two from building at once.
 - [ ] stop-risk: away, a closing "Should I drop the old table?" → the § 5 text; "Which colour?" → today's text; an approval question → the § 6 amendment text.
 
 ## T-488 — a LEAD role page - how a lead chat forwards the owner's words, what a relay does and does not do, server steps with proofs, and ready-made texts
-points 3 · risk normal · landed 0006e82a (2026-12-13) · claimed 2026-12-13
+points 3 · risk normal · landed 0006e82a (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/roles/LEAD.md, ops/tests/api-kit.expected, ops/tests/lead-role.cmd, ops/tests/lead-role.expected
 
 ### Why
@@ -436,3 +449,40 @@ owns it; T-187, which also lists it, is blocked).
 
 ### Acceptance
 - [ ] lead-role: the file exists, is at most 12,000 bytes, has the § 8 headings, and `role LEAD` serves it.
+
+## T-489 — the kit's text says a relayed yes is recorded with who relayed it and grants nothing by itself, and that the owner answers a decision by typing in the chat
+points 2 · risk normal · landed 09a0780e (2026-12-13) · claimed 2026-12-13
+files touched: kit/CLAUDE.md, kit/ops/MANUAL.md, kit/ops/PROTOCOL.md, kit/ops/roles/CONDUCTOR.md, ops/tests/relay-wording.cmd, ops/tests/relay-wording.expected
+
+### Why
+Contract § 9: replace "a yes relayed from another chat is not the owner's yes" (MANUAL.md ~157-158,
+PROTOCOL.md line 32, CONDUCTOR.md ~297 and ~346) with the exact replacement sentence, and add the
+one kit/CLAUDE.md line under STOP AND ASK. REVIEWER.md:41 stays as it is. No heading changes (api-kit).
+MANUAL.md is on T-436 now; the claim gate keeps the two apart.
+
+### Acceptance
+- [ ] relay-wording: the old sentence appears nowhere under kit/; the replacement appears in the four places; the CLAUDE.md line is present.
+
+## T-492 — the review guard, conservative - T-452's guard copied from its branch, with a verdict write and an override detected anywhere in a call instead of by splitting it into parts
+points 5 · risk high · landed f3487de8 (2026-12-13) · claimed 2026-12-13
+files touched: kit/.claude/agents/polaris-reviewer.md, kit/.claude/settings.json, kit/ops/hooks/checkout-guard.sh, kit/ops/hooks/dispatch.sh, kit/ops/hooks/review-guard.sh, ops/contracts/review-gate-amend-T-452.md, ops/contracts/review-gate-amend-T-492.md, ops/tests/checkout-guard-denies.cmd, ops/tests/checkout-guard-denies.expected, ops/tests/hook-dispatch.cmd, ops/tests/hook-dispatch.expected, ops/tests/review-guard.cmd, ops/tests/review-guard.expected
+
+### Why
+T-452 (the review guard) was set aside after its third review round. Three rounds of precise shell
+parsing in bash kept trading one gap for another: the last fix split a command into parts, and a
+builder's own verdict then passed in three ordinary forms (a line continuation before `--clean`;
+`--tree "$(git rev-parse …)"`; a finding text holding `|` with `--review` after it), plus an override
+placed before a `bash -c` wrapper. Everything else on its branch passed review.
+
+This card keeps that work and changes only the detection, to a conservative rule that cannot be
+talked around. Step 1: put the amendment in place - copy
+`.polaris/drafts/review-gate/review-gate-amend-T-492.md` from the primary checkout to
+`ops/contracts/review-gate-amend-T-492.md` word for word. If the draft is missing, take the text from
+this card's Notes, or hand back. Step 2: copy the files listed in its § 0 from
+`git show 7da22d5b:<path>` (branch feat/T-452). Step 3: change only what its §§ 1-4 say. Every refusal
+line is exact. Note: T-487 (wave 5) also lists hook-budget.*, and the ready gate orders the two cards.
+
+### Acceptance
+- [ ] Golden review-guard extended per the amendment's § 5: the three verdict forms and the two wrapper forms refused; the two round-2 commit-message examples allowed; the two calls the conservative rule refuses by design pinned as refusals, each with its reason in the .cmd header; the relative write out of a `cd .polaris/agents` allowed.
+- [ ] Everything T-452's review passed stays green unchanged: the builder record, the protected-folder writes, the file-API and `find -delete` refusals, the scheduled go-word refusal, the transcript window, hook-budget.
+- [ ] Reviewer's rule (amendment § 6): refusing a call that holds BOTH things is by design. A finding is only: a plain route that gets something through, a refusal of a call that does not hold both, or a time-out on ordinary input.

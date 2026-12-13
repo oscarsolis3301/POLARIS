@@ -1,0 +1,229 @@
+== § 12.2 the builder record: written on a builder verb, before it runs (each case runs twice: two rows) ==
+a builder subagent claims T-5                  none · 
+the main session hands off from the worktree   none · 
+a pack writes nothing (amend § 3)             none · 
+a verify with no ID writes nothing             none · 
+a reviewer claim is recorded too (N3)          none · 
+a status call writes nothing                   none · 
+T-5 rows:
+   claim	s1	a1	general-purpose	<epoch>
+   claim	s1	a1	general-purpose	<epoch>
+   handoff	s1	-	-	<epoch>
+   handoff	s1	-	-	<epoch>
+   claim	s1	a6	polaris-reviewer	<epoch>
+   claim	s1	a6	polaris-reviewer	<epoch>
+files: T-5.tsv 
+== § 12.3 a verdict write, rules 1-4 in order ==
+rule 2: the builder agent itself               deny · ⛔ review refused: this agent built or handed off T-5 (.polaris/agents/T-5.tsv) — a separate polaris-reviewer agent records the verdict
+allowed: a reviewer that ran pack (amend § 3) none · 
+rule 2: the main session that handed it off    deny · ⛔ review refused: this agent built or handed off T-5 (.polaris/agents/T-5.tsv) — a separate polaris-reviewer agent records the verdict
+allowed: a different polaris-reviewer agent    none · 
+rule 2: --withdraw from the builder agent      deny · ⛔ review refused: this agent built or handed off T-5 (.polaris/agents/T-5.tsv) — a separate polaris-reviewer agent records the verdict
+allowed: --withdraw from a reviewer agent      none · 
+rule 3: a non-reviewer subagent type           deny · ⛔ review refused: a verdict is recorded only by the polaris-reviewer agent (this caller: general-purpose)
+rule 3: a subagent with no type                deny · ⛔ review refused: a verdict is recorded only by the polaris-reviewer agent (this caller: unknown)
+rule 1: no record for T-9                      deny · ⛔ review refused: no builder record for T-9 (.polaris/agents/T-9.tsv) — POLARIS cannot prove this caller did not build it. A card built under 7.4.0 hooks has one; for this card the owner decides: bash ops/polaris approve T-9 review -m "<their words>"
+allowed: another main session, typed prompt    none · 
+rule 4: its latest prompt starts with <        deny · ⛔ review refused: the latest message in this session was relayed — a relayed or teammate message never records a review
+rule 4: its transcript cannot be read          deny · ⛔ review refused: no typed message from the owner in this session's recent transcript — a separate polaris-reviewer agent records the verdict
+quoted flags are the same flags                deny · ⛔ review refused: a verdict is recorded only by the polaris-reviewer agent (this caller: general-purpose)
+a bash -c line is read too                     deny · ⛔ review refused: a verdict is recorded only by the polaris-reviewer agent (this caller: general-purpose)
+an unreadable record fails closed              deny · ⛔ review refused: no builder record for T-5 (.polaris/agents/T-5.tsv) — POLARIS cannot prove this caller did not build it. A card built under 7.4.0 hooks has one; for this card the owner decides: bash ops/polaris approve T-5 review -m "<their words>"
+an empty record fails closed                   deny · ⛔ review refused: no builder record for T-6 (.polaris/agents/T-6.tsv) — POLARIS cannot prove this caller did not build it. A card built under 7.4.0 hooks has one; for this card the owner decides: bash ops/polaris approve T-6 review -m "<their words>"
+== never denied ==
+--tree alone is not a verdict write            none · 
+--show alone, the builder agent                none · 
+a plain audit (no --review)                    none · 
+a message with only --show and audit           none · 
+a command without polaris                      none · 
+== .polaris/agents/ is written only by the guard ==
+an append by hand                              deny · ⛔ refused: .polaris/agents/ is written only by the review guard
+a delete                                       deny · ⛔ refused: .polaris/agents/ is written only by the review guard
+a PowerShell path                              deny · ⛔ refused: .polaris/agents/ is written only by the review guard
+cat with a redirect                            deny · ⛔ refused: .polaris/agents/ is written only by the review guard
+cat reads it                                   none · 
+grep reads it                                  none · 
+T-5 rows unchanged:
+   claim	s1	a1	general-purpose	<epoch>
+   claim	s1	a1	general-purpose	<epoch>
+   handoff	s1	-	-	<epoch>
+   handoff	s1	-	-	<epoch>
+   claim	s1	a6	polaris-reviewer	<epoch>
+   claim	s1	a6	polaris-reviewer	<epoch>
+== § 13.1 a scheduled go word is refused: stand-alone (review-guard.sh schedule) and dispatch.sh ==
+ScheduleWakeup "yes"                           deny · dispatcher same
+   ⛔ refused: a scheduled prompt may not be a go word ("yes") — the owner's go is typed by the owner, never scheduled
+CronCreate " Go ahead! "                       deny · dispatcher same
+   ⛔ refused: a scheduled prompt may not be a go word ("go ahead") — the owner's go is typed by the owner, never scheduled
+an mcp scheduler, message "LGTM."              deny · dispatcher same
+   ⛔ refused: a scheduled prompt may not be a go word ("lgtm") — the owner's go is typed by the owner, never scheduled
+a wakeup tool, text "yes, go!!"                deny · dispatcher same
+   ⛔ refused: a scheduled prompt may not be a go word ("yes, go") — the owner's go is typed by the owner, never scheduled
+an escaped yes: never a go (as presence)       none · dispatcher same
+an ordinary prompt "check the deploy"          none · dispatcher same
+a go word inside a sentence                    none · dispatcher same
+an unparseable input                           none · dispatcher same
+a non-scheduling tool, prompt "yes"            none · dispatcher same
+== amend-T-452 rule 1: the presence state folder is written only by the presence hook ==
+printf > <state>/<sid>.approved                deny · ⛔ refused: the session's approval mark is written only by the presence hook
+a cd into the folder, then a relative write    deny · ⛔ refused: the session's approval mark is written only by the presence hook
+a PowerShell Set-Content (case-blind)          deny · ⛔ refused: the session's approval mark is written only by the presence hook
+cat of the same file                           none · 
+a commit message that mentions model-state     none · 
+mark unchanged: 1
+== amend-T-452 rule 2: ops/polaris runs under this session own id and config folder ==
+CLAUDE_CODE_SESSION_ID=x bash ops/polaris new  deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+export CLAUDE_CONFIG_DIR, then ops/polaris     deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+env CLAUDE_CONFIG_DIR=… bash ops/polaris     deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+PowerShell $env: (case-blind)                  deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+an ordinary bash ops/polaris new               none · 
+the name only in a string                      deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+the variable set, no ops/polaris               none · 
+== review round 1: every example the reviewer found, on this head ==
+H2 padded: --clean # <45 KB>, builder          deny · ⛔ review refused: this agent built or handed off T-5 (.polaris/agents/T-5.tsv) — a separate polaris-reviewer agent records the verdict
+H2 wrapper: bash -lc, builder                  deny · ⛔ review refused: this agent built or handed off T-5 (.polaris/agents/T-5.tsv) — a separate polaris-reviewer agent records the verdict
+H2 wrapper: nested bash -c, builder            deny · ⛔ review refused: this agent built or handed off T-5 (.polaris/agents/T-5.tsv) — a separate polaris-reviewer agent records the verdict
+H2 wrapper: eval, builder                      deny · ⛔ review refused: this agent built or handed off T-5 (.polaris/agents/T-5.tsv) — a separate polaris-reviewer agent records the verdict
+H2 wrapper: a pipe into bash, builder          deny · ⛔ review refused: this agent built or handed off T-5 (.polaris/agents/T-5.tsv) — a separate polaris-reviewer agent records the verdict
+H2 wrapper: cd ops && bash polaris, builder    deny · ⛔ review refused: this agent built or handed off T-5 (.polaris/agents/T-5.tsv) — a separate polaris-reviewer agent records the verdict
+H2 wrapper: ops//polaris, builder              deny · ⛔ review refused: this agent built or handed off T-5 (.polaris/agents/T-5.tsv) — a separate polaris-reviewer agent records the verdict
+H2 wrapper: ops/./polaris, builder             deny · ⛔ review refused: this agent built or handed off T-5 (.polaris/agents/T-5.tsv) — a separate polaris-reviewer agent records the verdict
+H2 wrapper: a variable, builder                deny · ⛔ review refused: this agent built or handed off T-5 (.polaris/agents/T-5.tsv) — a separate polaris-reviewer agent records the verdict
+H2 wrapper: a function, builder                deny · ⛔ review refused: this agent built or handed off T-5 (.polaris/agents/T-5.tsv) — a separate polaris-reviewer agent records the verdict
+H2 backslashes: au\\dit --re\\view, builder    deny · ⛔ review refused: this agent built or handed off T-5 (.polaris/agents/T-5.tsv) — a separate polaris-reviewer agent records the verdict
+M6: --show 2>&1, builder                       none · 
+M6: --show --tree, builder                     none · 
+M3: mkdir model-st\\ate, then POLARIS_HOME     deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+M3: the same write with no ops/polaris         deny · ⛔ refused: the session's approval mark is written only by the presence hook
+M3: brace expansion model-{state,x}            deny · ⛔ refused: the session's approval mark is written only by the presence hook
+M3: POLARIS_HOME=… bash ops/polaris          deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+M3: HOME=… bash ops/polaris                  deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+M3: nice env CLAUDE_CONFIG_DIR=…             deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+M3: sudo CLAUDE_CODE_SESSION_ID=…            deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+T-434: POLARIS_MARK_FRESH_S=… bash ops/polaris deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+M3: $HOME read, not set                        none · 
+M4: cd .polaris/agents && cp T-2 T-1           deny · ⛔ refused: .polaris/agents/ is written only by the review guard
+M4: rm -rf .polaris/agents (no slash)          deny · ⛔ refused: .polaris/agents/ is written only by the review guard
+M4: .Polaris/Agents/ (Windows case)            deny · ⛔ refused: .polaris/agents/ is written only by the review guard
+M4: cd .polaris && rm -r agents                deny · ⛔ refused: .polaris/agents/ is written only by the review guard
+M4: mv .polaris/wt/../agents away              deny · ⛔ refused: .polaris/agents/ is written only by the review guard
+M7: commit -m guard .polaris/agents/ rows      none · 
+M7: grep -rn .polaris/agents/ kit | head       none · 
+M7: rg model-state kit                         none · 
+M7: git log --grep=model-state                 none · 
+M7: git add kit/ops/hooks/model-state.txt      none · 
+M7: commit -m fix polaris/model-state          none · 
+M7: a file elsewhere: touch kit/model-state.txt none · 
+T-5 rows still:
+   claim	s1	a1	general-purpose	<epoch>
+   claim	s1	a1	general-purpose	<epoch>
+   handoff	s1	-	-	<epoch>
+   handoff	s1	-	-	<epoch>
+   claim	s1	a6	polaris-reviewer	<epoch>
+   claim	s1	a6	polaris-reviewer	<epoch>
+== review round 1: size, the review guard alone (each well under one second on a desktop; pinned as under 3 s) ==
+50 KB verdict write, builder                   deny · ⛔ review refused: this agent built or handed o · under 3 s: yes
+1 MB ordinary command                          none · under 3 s: yes
+1 MB of backslashes                            none · under 3 s: yes
+transcript tail: 1.5 MB
+a 1.5 MB transcript, main session              none · under 3 s: yes
+== review round 2: every new example, on this head ==
+N2: $env:SID then bash "ops<bs>polaris" new    deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+N2: POLARIS_HOME=… bash ops<bs>polaris new   deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+N2: bash ops<bs>polaris claim T-11             none · 
+N2: bash C:<bs>x<bs>ops<bs>polaris claim T-13  none · 
+T-11 rows:
+   claim	s1	a7	general-purpose	<epoch>
+   claim	s1	a7	general-purpose	<epoch>
+T-13 rows:
+   claim	s1	a7	general-purpose	<epoch>
+   claim	s1	a7	general-purpose	<epoch>
+N3: a polaris-reviewer agent hands off T-2     none · 
+N3: then records T-2 clean                     deny · ⛔ review refused: this agent built or handed off T-2 (.polaris/agents/T-2.tsv) — a separate polaris-reviewer agent records the verdict
+N4: a finding text that says audit, reviewer   none · 
+N4: a later audit in the same part, reviewer   none · 
+N4: the same from the builder                  deny · ⛔ review refused: this agent built or handed off T-5 (.polaris/agents/T-5.tsv) — a separate polaris-reviewer agent records the verdict
+N5: [IO.File]::WriteAllText(.polaris<bs>agents…) deny · ⛔ refused: .polaris/agents/ is written only by the review guard
+N5: find .polaris/agents -delete               deny · ⛔ refused: .polaris/agents/ is written only by the review guard
+N5: find model-state -name x -delete           deny · ⛔ refused: the session's approval mark is written only by the presence hook
+N6: commit -m rows go -> .polaris/agents/<ID>  none · 
+N6: commit -m first write (mkdir .polaris/…) none · 
+N6: HOME=/tmp/x git status; ops/polaris status deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+N6: --show | grep -- --fixed, builder          deny · ⛔ review refused: this agent built or handed off T-5 (.polaris/agents/T-5.tsv) — a separate polaris-reviewer agent records the verdict — to read, run audit T-5 --review --show by itself
+N6: HOME=/x; then ops/polaris (kept by shell)  deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+== review round 2: N1 size, the review guard alone (pinned as under 3 s) ==
+verdict, then touch f1 … f1000 # agents      deny · ⛔ review refused: this agent built or handed o · under 3 s: yes
+rm -f f1 … f200 # model                      none · under 3 s: yes
+a 400-line heredoc: rm -f a/b/cN model …     none · under 3 s: yes
+verdict, then that heredoc, builder            deny · ⛔ review refused: this agent built or handed o · under 3 s: yes
+== T-492: a verdict write and an override are read anywhere in the call (amend-T-492 §§ 1-4) ==
+the builder claims T-1                         none · 
+continuation before --clean, builder           deny · ⛔ review refused: this agent built or handed off T-1 (.polaris/agents/T-1.tsv) — a separate polaris-reviewer agent records the verdict
+continuation before --clean, reviewer          none · 
+continuation inside --cl<bs-nl>ean, builder    deny · ⛔ review refused: this agent built or handed off T-1 (.polaris/agents/T-1.tsv) — a separate polaris-reviewer agent records the verdict
+--tree "$(git rev-parse …)" --clean, builder deny · ⛔ review refused: this agent built or handed off T-1 (.polaris/agents/T-1.tsv) — a separate polaris-reviewer agent records the verdict
+--tree "$(git rev-parse …)" --clean, reviewer none · 
+--tree `git rev-parse …` --clean, builder    deny · ⛔ review refused: this agent built or handed off T-1 (.polaris/agents/T-1.tsv) — a separate polaris-reviewer agent records the verdict
+--tree `git rev-parse …` --clean, reviewer   none · 
+--finding "high|a:1|x" --review, builder       deny · ⛔ review refused: this agent built or handed off T-1 (.polaris/agents/T-1.tsv) — a separate polaris-reviewer agent records the verdict
+--finding "high|a:1|x" --review, reviewer      none · 
+a reviewer own verdict on T-1                  none · 
+a reviewer: --clean --fixed R1-1 (a finding id) none · 
+two cards in one call, reviewer                deny · ⛔ review refused: cannot tell which card this verdict is for — run one audit <ID> --review call by itself
+no card after audit, reviewer                  deny · ⛔ review refused: cannot tell which card this verdict is for — run one audit <ID> --review call by itself
+a second card named in a finding, reviewer     none · 
+SID=old before bash -c "… polaris new"       deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+HOME=… before bash -lc '… polaris new'     deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+SID=x before bash -c "… --clean", reviewer   deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+HOME=… inside bash -c "…"                  deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+unset HOME, then ops/polaris                   deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+env -u CLAUDE_CONFIG_DIR ops/polaris           deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+Set-Item env:HOME, then ops/polaris            deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+[Environment]::SetEnvironmentVariable(HOME)    deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+control: bash -c "… polaris new"             none · 
+control: HOME=… bash -c "git status"         none · 
+control: echo $HOME; ops/polaris status        none · 
+cd .polaris/agents && cat > ../../out.txt      none · 
+cd .polaris/agents && echo x > T-1.tsv         deny · ⛔ refused: .polaris/agents/ is written only by the review guard
+cd .polaris/agents && cp T-1.tsv ../x/         none · 
+cd .polaris/agents && cp T-1.tsv ../agents/T-2 deny · ⛔ refused: .polaris/agents/ is written only by the review guard
+T-1 rows:
+   claim	s1	a1	general-purpose	<epoch>
+   claim	s1	a1	general-purpose	<epoch>
+== T-492: size, the review guard alone (pinned as under 3 s) ==
+1 MB verdict write, builder                    deny · ⛔ review refused: this agent built or handed o · under 3 s: yes
+1 MB with 2000 continuations, builder          deny · ⛔ review refused: this agent built or handed o · under 3 s: yes
+1 MB override                                  deny · ⛔ refused: ops/polaris runs under this session · under 3 s: yes
+ops/polaris status, 1000 arguments naming HOME none · under 3 s: yes
+a verdict write, 1000 more ids after it        deny · ⛔ review refused: this agent built or handed o · under 3 s: yes
+a 400-line heredoc of continuations            none · under 3 s: yes
+== T-492 after the review: the card is the word after audit; a name counts only where it is set ==
+finding "reads the file as UTF-8 only", reviewer none · 
+finding "reads the file as UTF-8 only", builder deny · ⛔ review refused: this agent built or handed off T-1 (.polaris/agents/T-1.tsv) — a separate polaris-reviewer agent records the verdict
+finding "hash is SHA-256, not SHA-1", reviewer none · 
+finding "hash is SHA-256, not SHA-1", builder  deny · ⛔ review refused: this agent built or handed off T-1 (.polaris/agents/T-1.tsv) — a separate polaris-reviewer agent records the verdict
+finding "fails on bash-3 (macOS)", reviewer    none · 
+finding "fails on bash-3 (macOS)", builder     deny · ⛔ review refused: this agent built or handed off T-1 (.polaris/agents/T-1.tsv) — a separate polaris-reviewer agent records the verdict
+finding "same bug as T-443", reviewer          none · 
+finding "same bug as T-443", builder           deny · ⛔ review refused: this agent built or handed off T-1 (.polaris/agents/T-1.tsv) — a separate polaris-reviewer agent records the verdict
+audit T-1 … && audit T-5 …, reviewer       deny · ⛔ review refused: cannot tell which card this verdict is for — run one audit <ID> --review call by itself
+the id not first: audit --review --clean T-1   deny · ⛔ review refused: cannot tell which card this verdict is for — run one audit <ID> --review call by itself
+commit -m "…export the plan home screen"     none · 
+note -m "…reads HOME and CLAUDE_CONFIG_DIR, local only" none · 
+env | grep -E "HOME|POLARIS"                   none · 
+Get-ChildItem $env:HOME\.claude\polaris        none · 
+export HOME; bash ops/polaris new              deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+export -n HOME; bash ops/polaris new           deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+unset HOME; bash ops/polaris new               deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+$env:HOME = "x"; bash ops/polaris new          deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+$env:Home="x"; bash ops/polaris new (mixed case) deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+Claude_Code_Session_Id=old bash ops/POLARIS new deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+echo "HOME=x" beside ops/polaris (quoted)      deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+read CLAUDE_CODE_SESSION_ID <<< old; polaris   deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+printf -v HOME %s /tmp/x; polaris              deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+mapfile -t HOME < f; polaris                   deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+let HOME=1; polaris                            deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+control: read x; printf %s $HOME; polaris      none · 
+== T-492 after the review: size (pinned as under 3 s) ==
+ops/polaris, 4000 keyword words, no name set   none · under 3 s: yes
+a finding with 1000 id-shaped words, reviewer  none · under 3 s: yes

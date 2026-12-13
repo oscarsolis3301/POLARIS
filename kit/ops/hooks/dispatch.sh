@@ -401,6 +401,9 @@ case "$DP_EV:$DP_TOOL" in
   PreToolUse:Write) ;;
   PreToolUse:MultiEdit) ;;
   PreToolUse:NotebookEdit) ;;
+  PreToolUse:*[Ss][Cc][Hh][Ee][Dd][Uu][Ll]*) ;;
+  PreToolUse:*[Cc][Rr][Oo][Nn]*) ;;
+  PreToolUse:*[Ww][Aa][Kk][Ee][Uu][Pp]*) ;;
   PostToolUse:ExitPlanMode) ;;
   UserPromptSubmit:*) ;;
   *) HOUT="$DP_MO"; HERR="$DP_ME"; HRC="$DP_MR"; _dp_raw;;
@@ -416,6 +419,10 @@ case "$DP_EV:$DP_TOOL" in
     "$DP_SH" "$DP_HK/ownership-guard.sh" <<<"$IN"; DP_R=$?
     if [ "$DP_R" = 0 ]; then printf '%s' "$DP_MO"; fi
     DP_RC="$DP_R"; exit "$DP_R";;
+  PreToolUse:*[Ss][Cc][Hh][Ee][Dd][Uu][Ll]*|PreToolUse:*[Cc][Rr][Oo][Nn]*|PreToolUse:*[Ww][Aa][Kk][Ee][Uu][Pp]*)
+    # review-gate § 13.1: a scheduling tool may not schedule a go word (review-guard.sh's _rv_sched).
+    if _dp_src review-guard _rv_sched; then _rv_sched; _dp_out "$HOUT" "$HERR" "$HRC"; fi
+    _dp_out '' '' 0;;
   PreToolUse:*) _dp_bash;;
   PostToolUse:ExitPlanMode)
     DP_V=''; DP_VO=''; DP_VE=''
