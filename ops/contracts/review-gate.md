@@ -415,3 +415,43 @@ that handed the card off is denied; a non-reviewer subagent type is denied (rule
 whose last prompt starts with `<` is denied (rule 4); `--show` is allowed; a pack/handoff call writes
 its row; a write to `.polaris/agents/` is denied; a command without `polaris` produces no output.
 The review lib (T-443) is unchanged by this section.
+
+## 13. Two amendments from wave 1's reviews (v1 amendment, 2026-12-12, append-only)
+### 13.1 A scheduled go word is refused (the review guard's second job)
+Why: Claude Code's UserPromptSubmit event carries no origin field and also fires for scheduled
+prompts, so an agent could schedule the word `yes` and have it read as the owner's typed go
+(approve-once § 7). Wave 1's presence hook refuses that route from the transcript; this is the second
+layer, at the moment the prompt is scheduled.
+- **What is refused.** PreToolUse of a scheduling tool — `ScheduleWakeup`, `CronCreate`, any
+  `mcp__*` tool whose name contains `schedul` (e.g. `mcp__scheduled-tasks__create_scheduled_task`,
+  `…__update_scheduled_task`), and any other tool whose name, case-folded, contains `schedul`, `cron`
+  or `wakeup` — whose `tool_input` holds a string field `prompt`, `message` or `text` that, trimmed,
+  lowercased, with trailing `.` and `!` removed, is one of approve-once § 7's go words:
+  `yes` `y` `go` `ok` `okay` `approved` `approve` `do it` `go ahead` `start` `build it` `ship it`
+  `lgtm` `yes go` `yes, go`. Deny line (permission decision reason and stderr), exact:
+  `⛔ refused: a scheduled prompt may not be a go word ("<word>") — the owner's go is typed by the owner, never scheduled`
+  where `<word>` is the normalised prompt. Every other scheduled prompt passes with no output (the
+  guard adds no `ask` and no `allow`). A tool input the guard cannot parse passes (fail open: this is
+  the second layer; wave 1's transcript check is the first).
+- **Where it runs.** The same new file `kit/ops/hooks/review-guard.sh`, function `_rv_sched`, with a
+  stand-alone mode `review-guard.sh schedule` (stdin = the hook JSON).
+  - Per-project installs: `kit/.claude/settings.json` gains ONE PreToolUse entry, matcher
+    `ScheduleWakeup|CronCreate|.*[Ss]chedul.*|.*[Cc]ron.*|.*[Ww]akeup.*`, command
+    `bash "$CLAUDE_PROJECT_DIR/ops/hooks/review-guard.sh" schedule`, timeout 5. `install.sh` already
+    MERGES the hooks block on update by `ops/hooks/<script>` identity, so an update adds it with no
+    `--setup` and no "needs you" line.
+  - Joined installs: `dispatch.sh` routes those tool names (the same name test, builtins only, inside
+    the hot-path `case`) to `_rv_sched` through `_dp_src review-guard _rv_sched`; every other tool's
+    path is unchanged (golden hook-budget).
+  - The § 12 verdict check stays where § 12.1 put it (checkout-guard's `_cg_hook`).
+- **Golden** (`review-guard`, extended): a scheduled `yes` denied with the exact line, through both
+  the stand-alone mode and `dispatch.sh`; a scheduled ` Go ahead! ` denied; an ordinary scheduled
+  prompt (`check the deploy`) allowed with no output; a non-scheduling tool untouched.
+
+### 13.2 The close lists only this run's plans (finish, qa.sh)
+approve-once § 6's `this run's yes covered:` block names ONLY plans whose record (approve-once § 1)
+was created or extended in this run, because records are never pruned. A record counts when it holds
+a row bound to the current `$CLAUDE_CODE_SESSION_ID` — its `approved` row's `<sid>`, a `session` row,
+or a `card` row's `<sid>` field. With no valid session id (a plain shell, CI), a record counts when a
+`session` or `card` row carries today's date. No record counts → the block (and its heading line)
+is not printed. The § 6 `review lows:` and set-aside lines are unaffected (they are per card).
