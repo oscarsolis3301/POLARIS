@@ -2632,3 +2632,4 @@
 {"ts":1797178016,"ev":"approve-plan","id":"release-740","who":"oscar@Dino","note":""}
 {"ts":1797178036,"ev":"claim","id":"T-496","who":"oscar@Dino","note":"","pts":1}
 {"ts":1797178907,"ev":"handoff","id":"T-496","who":"oscar@Dino","note":""}
+{"ts":1797179472,"ev":"handoff","id":"T-471","who":"oscar@Dino","note":""}
