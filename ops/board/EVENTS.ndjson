@@ -2604,3 +2604,4 @@
 {"ts":1797168805,"ev":"claim","id":"T-493","who":"oscar@Dino","note":"","pts":3}
 {"ts":1797168912,"ev":"amend","id":"T-490","who":"oscar@Dino","note":"verify[1]"}
 {"ts":1797168915,"ev":"grant","id":"T-490","who":"oscar@Dino","note":"ops/tests/rules-health.cmd"}
+{"ts":1797169107,"ev":"handoff","id":"T-483","who":"oscar@Dino","note":""}
