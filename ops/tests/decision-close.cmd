@@ -1,3 +1,5 @@
+# 7.4.0 no-dead-ends: the close says a plan "has an approval on record" (was "is already approved on record",
+# no-dead-ends-amend-T-475 § 5); case 7 greps the new words, its meaning unchanged.
 # decision-close — 7.4.0 one-decision § 4 (finish) as amended by one-decision-amend-T-483, and § 6, T-483:
 # the close lists every OPEN decision as `⛔ needs you: decision <DID> — <question> — type in this chat:
 # <the full line>` (never a bare go, amend § 1), names the re-open command for a decision opened in another
@@ -11,7 +13,7 @@
 # two relay rows, the newest carrying an ESC and a CR → the newest, cleaned · 5 a decision opened in another
 # session → the re-open lines · 6 an empty approvals file and a malformed decision file → finish still ends
 # with its verdict line (its exit code pinned) · 7 the rule, not a source list: for a record of each source
-# (plan, auto, hand, typed), the close's "already approved" agrees with plan_covers on a high-risk card of
+# (plan, auto, hand, typed), the close's "has an approval on record" agrees with plan_covers on a high-risk card of
 # that plan (`agree: yes` before and after `typed` reaches the landing check) · 8 an answered choice leaves
 # the list · 9 kit/ops/VERSION present → the parked block.
 #
@@ -89,7 +91,7 @@ done
 OUT="$(bash "$KIT" finish 2>&1)"
 for src in plan auto hand typed; do
   ap=no; cv=no
-  printf '%s\n' "$OUT" | grep -q "plan p-$src is already approved on record" && ap=yes
+  printf '%s\n' "$OUT" | grep -q "plan p-$src has an approval on record" && ap=yes
   printf '%s\n' "$OUT" | grep -q "needs you: plan p-$src " || cv=yes
   if [ "$ap" = "$cv" ]; then echo "$src: agree: yes"; else echo "$src: agree: no (close $ap, landing check $cv)"; fi
 done
