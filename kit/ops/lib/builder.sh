@@ -575,7 +575,7 @@ _handoff_old_words() { # _handoff_old_words <ID> <taskfile> — faster-lanes § 
   # (kit/ops/polaris exists) a listed path refuses; in any other repo the same list is an advisory and
   # the handoff goes on (amend-T-462 § 1b). The phrases go to git grep in a file (-F -f): searched as
   # fixed text, never run, never an option; a search that errors is said once and never blocks.
-  local id="$1" tf="$2" top cut mb list n p kit="" owned ctr hits path ln ph pat why o refuse="" kept="" nl='
+  local id="$1" tf="$2" top cut mb list n p kit="" owned ctr hits path ln ph pat why o refuse="" left="" kept="" nl='
 ' pf of ef grc
   _OW_KEPT=""; _OW_LEFT=""
   top="$(git rev-parse --show-toplevel 2>/dev/null)" || return 0
@@ -625,6 +625,12 @@ EOF
       for (i = 1; i <= length($0); i++) { b = substr($0, i, 1); if (b !~ /[\200-\277]/) { c++; if (c > 60) break }; o = o b }
       if (c > 60) o = o "…"; printf "%s", o }')"
     refuse="$refuse$path:$ln — $ph$nl"
+    # the review record reads Notes for `negative control: <FID>` (review.sh _review_nc), so a phrase that
+    # holds those words never reaches the card's Notes: a fixed marker stands in its place
+    case "$path:$ln — $ph" in
+      *"negative control:"*) left="$left$path:$ln — (a phrase about a negative control, not copied)$nl";;
+      *) left="$left$path:$ln — $ph$nl";;
+    esac
   done <<EOF
 $hits
 EOF
@@ -642,7 +648,7 @@ EOF
     printf '%s' "$refuse" | sed 's/^/   /'
     [ "$n" -le 40 ] || printf '   (searched the first 40 of %s changed phrases)\n' "$n"
     printf '   own each one (hand back: NEEDS PATH <path>) or keep it on purpose: bash ops/polaris handoff %s --ack-old "<path>: <why it keeps the old words>"\n' "$id"
-    _OW_LEFT="$refuse"
+    _OW_LEFT="$left"
   fi
   while IFS= read -r p; do [ -n "$p" ] && printf 'old words kept: %s\n' "$p"; done <<EOF
 $kept
@@ -1172,8 +1178,8 @@ grant_append_owned() { # grant_append_owned <path> <taskfile> — the files_owne
 }
 
 cmd_grant() { # grant <ID> <path> -m "why" — the SANCTIONED files_owned amendment (ops/contracts/grant.md).
-  # Adds one path to a CLAIMED task's ownership, with the why on the record. Disjointness (the ONE
-  # IDEA) survives mechanically: any overlap with ANOTHER ready/active task's files_owned — checked
+  # Adds one path to a ready or CLAIMED task's ownership, with the why on the record. Disjointness (the
+  # ONE IDEA) survives mechanically: any overlap with ANOTHER ready/active/review task's files_owned — checked
   # with the same pattern semantics as verify (exact · dir/ prefix · glob), in BOTH directions via
   # pat_overlap — refuses outright, and a refusal mutates NOTHING: no partial write, no commit.
   # RULES.tsv still binds inside granted paths: granting a danger zone does not make it writable
@@ -1192,11 +1198,13 @@ cmd_grant() { # grant <ID> <path> -m "why" — the SANCTIONED files_owned amendm
     *)  die "unknown flag $1 — $u";;
   esac; done
   [ -n "$msg" ] || die "grant needs -m \"why\" — the reason goes on the task's record ($u)"
-  local tf; tf="$(task_file "$id" active)" \
-    || die "$id is not in active/ (state: $(task_col "$id" || echo unknown)) — grant amends CLAIMED work only; anything else is a Planner edit"
+  # no-dead-ends § 5: a ready (unclaimed) card too, so the conductor need not wait for its claim
+  local tf; tf="$(task_file "$id" active)" || tf="$(task_file "$id" ready)" \
+    || die "$id is not in ready/ or active/ (state: $(task_col "$id" || echo unknown)) — grant amends ready or CLAIMED work only; anything else is a Planner edit"
   # the refusal gate: every files_owned entry of every OTHER task in ready/ ∪ active/ (the claimable set)
+  # ∪ review/ (built, not yet landed — T-472's acceptance); the card itself is never its own overlap
   local col f oid pat
-  for col in ready active; do
+  for col in ready active review; do
     for f in "$BOARD/$col/"*.md; do
       [ -e "$f" ] || break
       oid="${f##*/}"; oid="${oid%.md}"; [ "$oid" = "$id" ] && continue
@@ -1210,6 +1218,8 @@ EOF
     done
   done
   mutex_on
+  # a ready card claimed between the read above and the lock moved to active/: write where it is now
+  [ -f "$tf" ] || tf="$(task_file "$id" active)" || die "$id moved while grant waited for the board lock — nothing written"
   grant_append_owned "$path" "$tf" \
     || die "grant refused: $tf has no usable files_owned list — planning bug, nothing written"
   printf -- '- grant: %s — %s\n' "$path" "$msg" >> "$tf"
@@ -1225,6 +1235,7 @@ cmd_note() { # note <ID> -m "<line>" — append ONE Notes line (an `assumed:` de
   # Planner) to a CLAIMED task in its OWN board commit (ops/contracts/tune.md § 3). Hand-appended lines
   # used to ride whichever lane committed next (plan hour: T-301/T-302's in "release T-300", T-303's in
   # "claim T-300"). A refusal writes nothing.
+  [ "${1:-}" != "--plan" ] || { _note_plan "$@"; return; }
   local id="${1:-}" msg="" u='usage: polaris note <ID> -m "<line>"'
   [ -n "$id" ] || die "$u"; shift
   while [ $# -gt 0 ]; do case "$1" in
@@ -1243,6 +1254,30 @@ cmd_note() { # note <ID> -m "<line>" — append ONE Notes line (an `assumed:` de
   sync_board
   mutex_off; trap - EXIT
   say "noted on $id: ${msg#- }"
+}
+
+_note_plan() { # note --plan <slug> -m "<fact>" — no-dead-ends § 16: a plan fact as a note-only card, filed
+  # through `new` (its checks, its board commit, its line): title = the fact cut to 100 characters, ## Why =
+  # the whole fact. The draft lives in a temporary folder that is removed whatever `new` answers; `new`
+  # refuses on a feat/* branch and every refusal writes nothing.
+  local slug="" msg="" u='usage: polaris note --plan <slug> -m "<fact>"' d t rc=0
+  while [ $# -gt 0 ]; do case "$1" in
+    --plan) slug="${2:-}"; [ $# -ge 2 ] && shift 2 || shift;;
+    -m)     msg="${2:-}"; [ $# -ge 2 ] && shift 2 || shift;;
+    *)      die "unknown flag $1 — $u";;
+  esac; done
+  [ -n "$slug" ] && [ -n "$msg" ] || die "$u"
+  _plan_record_path "$slug" >/dev/null \
+    || die "note --plan refused: $slug is not a plan slug (letters, digits, . _ -) — nothing written"
+  case "$msg" in *"
+"*) die "note takes ONE line — call it once per line";; esac
+  t="${msg//$'\t'/ }"; t="${t//$'\r'/ }"; t="${t:0:100}"; t="${t%"${t##*[! ]}"}"
+  d="$(mktemp -d 2>/dev/null)" || die "note --plan: could not make a draft folder"
+  printf -- '---\ntitle: %s\ntype: note\nplan: %s\nfiles_owned:\n---\n## Why\n%s\n' "$t" "$slug" "$msg" > "$d/note.md" \
+    || { rm -rf "$d"; die "note --plan: could not write the draft"; }
+  "$SELF" new "$d/note.md" || rc=$?
+  rm -rf "$d"
+  return "$rc"
 }
 
 cmd_approve() { # approve <ID> <scope> -m "why" — the sibling of grant (ops/contracts/ask-approval.md).
@@ -1478,10 +1513,15 @@ cmd_approve_plan() { # approve --plan <slug> -m "why" — the owner's ONE yes fo
   say "approved plan $slug: $m card(s) on record — a card filed later in a session bound to it is covered too"
   [ "$k" -eq 0 ] || note "+ $k release step(s) — step run $slug takes them, in order"
   # smooth.md § 5.4: the approved plan is this run's plan, so `drain: plan` takes its cards.
+  # no-dead-ends § 6: a slug that shares the run plan's approval (_plan_set) joins it — the run's plan stays.
   if [ -n "${CLAUDE_CODE_SESSION_ID:-}" ]; then
-    local pd; pd="$(next_dir)"
-    mkdir -p "$pd" && printf '%s\n' "$slug" > "$pd/plan" \
-      && note "this run's plan is now $slug — drain: plan takes its cards"
+    local pd jset; pd="$(next_dir)"
+    if jset="$(_approve_plan_join "$slug" "$pd")"; then
+      note "$slug joins this run's plan ($jset) — drain: plan takes its cards"
+    else
+      mkdir -p "$pd" && printf '%s\n' "$slug" > "$pd/plan" \
+        && note "this run's plan is now $slug — drain: plan takes its cards"
+    fi
   fi
   # never-stall § 17.2: one self-land tail per newly covered review/ card, in ID order.
   while IFS= read -r lid; do
@@ -1491,6 +1531,25 @@ cmd_approve_plan() { # approve --plan <slug> -m "why" — the owner's ONE yes fo
 $(printf '%s' "$lids" | sort)
 EOT
   return 0
+}
+
+_approve_plan_join() { # _approve_plan_join <slug> <session dir> — no-dead-ends § 6, read only: rc 0 and the
+  # run plan's set (_plan_set P, space-separated) on stdout when the session's run plan P is another slug
+  # with a valid record and <slug> is in that set; rc 1 otherwise (the caller switches the plan, as before).
+  # A set whose shared source is `hand` never joins: two hand yeses in one second share an epoch, yet each
+  # names one slug only — a set is one approved plan, never two decisions that happened to coincide.
+  local p="" l="" t s
+  [ -f "$2/plan" ] && p="$(tr -d ' \r\n' < "$2/plan")"
+  [ -n "$p" ] && [ "$p" != "$1" ] || return 1
+  declare -F _plan_set >/dev/null 2>&1 || return 1
+  t="$(_plan_record_path "$p")" || return 1
+  { IFS= read -r l < "$t"; } 2>/dev/null || return 1
+  l="${l%$'\r'}"; _plan_record_ok "$l" || return 1
+  t="${l#*"$POLARIS_TAB"}"; t="${t#*"$POLARIS_TAB"}"; t="${t%%"$POLARIS_TAB"*}"
+  [ "$t" != hand ] || return 1
+  s="$(_plan_set "$p")" || return 1
+  printf '%s\n' "$s" | grep -qxF -- "$1" || return 1
+  printf '%s' "$s" | tr '\n' ' ' | sed 's/ *$//'
 }
 
 _approved_ensure() { # _approved_ensure <taskfile> — one-yes.md v1.1: a task with no `approved:` key in

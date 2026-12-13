@@ -479,6 +479,20 @@ Two building blocks other cards of this wave use (contract § 2 and § 6). A car
 - [ ] _plan_set prints the sorted set for two records with one approval, nothing for an invalid record
 - [ ] fix-and-plan-set pins both and wave-fix-claim is re-pinned with the 7.4.0 header
 
+## T-472 — approve --plan acts only on its own slug and joins a slug that shares the approval, grant takes a ready card, note --plan files a plan fact, the help text is current
+points 7 · risk high · landed 81e475c6 (2026-12-13) · claimed 2026-12-13
+files touched: kit/ops/lib/builder.sh, kit/ops/lib/selftest/board.sh, kit/ops/polaris, ops/tests/plan-set-approve.cmd, ops/tests/plan-set-approve.expected
+
+### Why
+Tonight one approved plan was filed under several slugs, one per wave, and approve --plan <other> both switched the run's plan and landed held cards of that other slug, so lanes of different waves waited on each other. approve --plan now acts only on its own slug's cards and, when the slug shares the run plan's approval (_plan_set, T-470), joins it instead of switching (contract § 6). grant takes a ready card so the conductor need not wait for a claim (§ 5). note --plan <slug> -m records a plan fact as a note-only card (§ 16, built by T-474's new) - this is the plan's log --plan, without a new command. The help text gets the bg wait default of 540 and the new flags of this wave (§ 18). Dependencies: T-462 is same-files (builder.sh, kit/ops/polaris, cli-help.expected); T-470 (_plan_set) and T-474 (note-only cards in new) are behaviour this card calls. builder-cmds and away-yes pin approve --plan's line.
+
+### Acceptance
+- [ ] § 6's two approve lines, and held cards of another slug stay held
+- [ ] § 5's grant line, grant on a ready card keeps disjointness
+- [ ] note --plan files a done/ note card with new's line
+- [ ] § 18 help text
+- [ ] plan-set-approve pins it all, cli-help, builder-cmds and away-yes re-pinned with the 7.4.0 header
+
 ## T-473 — drain takes every slug of the run's approved plan, the next approved plan starts while the first waits for its PR, and the anchor names the conductor when its subagents hold the locks
 points 7 · risk high · landed eb602e86 (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/lib/handover.sh, ops/tests/drain-default.cmd, ops/tests/drain-default.expected, ops/tests/drain-plan-set.cmd, ops/tests/drain-plan-set.expected, ops/tests/request-scope.cmd, ops/tests/request-scope.expected
@@ -505,6 +519,19 @@ Three changes to new (author.sh). The approval record's two low review findings 
 - [ ] § 16 a note draft goes to done/ with its line and is never claimable
 - [ ] new-note-card pins it all, new-task and approve-once-record re-pinned with the 7.4.0 header
 
+## T-475 — finish --plan closes one plan - its own ship branch ship/<slug>, other plans' cards ignored, and one living PR text kept up to date
+points 5 · risk high · landed da639d3c (2026-12-13) · claimed 2026-12-13
+files touched: kit/ops/lib/qa.sh, ops/contracts/no-dead-ends-amend-T-475.md, ops/tests/decision-close.cmd, ops/tests/finish-plan.cmd, ops/tests/finish-plan.expected, ops/tests/pr-one-link.cmd, ops/tests/pr-one-link.expected
+
+### Why
+Under publish: pr one plan ended with two ship branches and two PR descriptions, and a close-out would have pushed onto another plan's open ship branch. finish now takes --plan <slug> (else the run's bound plan): the ship branch is ship/<slug>, only that branch is reused, other plans' open cards do not hold the close, and one PR text per plan is rewritten each finish and pushed to the PR with gh when it can (contract § 9). Dependencies: T-453 is same-files (qa.sh); T-470's _plan_set is behaviour. pr-one-link pins the ship branch and link today.
+
+### Acceptance
+- [ ] ship/<slug> is created and reused, another ship/* never touched
+- [ ] the other-plans line and the plan-only checks with --plan
+- [ ] .polaris/pr/<slug>.md written as § 9 says, both gh lines (a fake gh on PATH in the golden)
+- [ ] finish-plan pins it all, pr-one-link re-pinned with the 7.4.0 header
+
 ## T-476 — test-map rows carry their own command and can be removed, the leftover-branch finding says when nothing is lost, and rules health in a worktree reads the worktree's own file
 points 5 · risk high · landed 70df1f54 (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/lib/drift.sh, kit/ops/lib/qa.sh, kit/ops/lib/selftest/policy.sh, ops/contracts/no-dead-ends-amend-T-476.md, ops/tests/drift-dead-ends.cmd, ops/tests/drift-dead-ends.expected, ops/tests/drift-deps.cmd, ops/tests/qa-stamp.cmd, ops/tests/surfaces-scaffold.cmd, ops/tests/surfaces-scaffold.expected
@@ -518,6 +545,18 @@ Three drift.sh fixes (contract § 10 to § 12). A project's test map ran the wro
 - [ ] the § 11 finding for a fully-applied branch, CRUFT diverged kept for real divergence
 - [ ] the § 12 line and the worktree's file read, enforcement unchanged
 - [ ] drift-dead-ends pins it all, drift-deps, qa-stamp and surfaces-scaffold re-pinned with the 7.4.0 header
+
+## T-477 — audit --review --show marks the card as being reviewed, and the review lib reads a card's last Notes section
+points 2 · risk high · landed 4316afb4 (2026-12-13) · claimed 2026-12-13
+files touched: kit/ops/lib/review.sh, ops/tests/review-mark.cmd, ops/tests/review-mark.expected, ops/tests/review-record.cmd, ops/tests/review-record.expected
+
+### Why
+A conductor that had already spawned a reviewer was told to spawn one again, because only the Stop hook wrote the being-reviewed mark of T-448's amendment. The reviewer's own first command, audit <ID> --review --show, now writes it too (contract § 13). _review_nc read the first ## Notes heading of a card that had two, so a negative control in the later one was missed; it reads the last. Dependencies (behaviour): T-448 defines and reads the mark; T-445 lands on the review gate this lib serves. review-record pins the negative-control check.
+
+### Acceptance
+- [ ] --show writes the mark line, its output unchanged
+- [ ] _review_nc finds a control in the last Notes section only
+- [ ] review-mark pins both, review-record re-pinned with the 7.4.0 header
 
 ## T-478 — the picture check compares a card against its own base, not against main with the wave's other cards in it
 points 2 · risk normal · landed bd238e6b (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
@@ -755,7 +794,7 @@ wrong thing. This card brings four places up to date. It changes words only, no 
 - [ ] section 6 of approve-once-amend-T-448.md gives 1260 seconds and the builder record limit, matching the code
 
 ## T-495 — the release steps are tracked, tested scripts - tools/release.sh tag, dogfood and cache, with a written recipe in docs/RELEASE.md
-points 5 · risk high · landed 71ee6f51 (2026-12-13) · claimed 2026-12-13
+points 5 · risk high · landed 71ee6f51 (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: docs/RELEASE.md, ops/tests/release-steps.cmd, ops/tests/release-steps.expected, tools/release.sh
 
 ### Why

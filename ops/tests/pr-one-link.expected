@@ -32,3 +32,10 @@ finish rc=0
 same branch moved forward: yes
 ship branches on origin: 1
 origin main untouched since the merge: yes
+== 6 finish --plan walk ships on its own branch ==
+T-6: done=yes
+finish rc=0
+https://bitbucket.org/acme/arc/pull-requests/new?source=ship/walk&dest=main
+ship/walk == local main: yes
+dated ship untouched: yes
+ship branches on origin: 2

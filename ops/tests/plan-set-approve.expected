@@ -1,0 +1,61 @@
+--- 1. approve --plan: a slug of the same approved plan joins; another slug switches; other slugs untouched
+✅ approved plan alpha-two: 2 card(s) on record — a card filed later in a session bound to it is covered too
+   alpha-two joins this run's plan (alpha alpha-two) — drain: plan takes its cards
+approved — T-A2 is landable; the integrator lands it
+run plan: alpha · alpha record untouched: yes
+alpha-two rows: session:psa-sid card:T-A2 card:T-A3 
+T-H1: review 1 · T-U1: review · T-A2: review
+yes lines: T-A2 1 · T-H1 0 · T-U1 0
+again (idempotent) — still joins, nothing landed twice:
+✅ approved plan alpha-two: 2 card(s) on record — a card filed later in a session bound to it is covered too
+   alpha-two joins this run's plan (alpha alpha-two) — drain: plan takes its cards
+✅ approved plan beta: 1 card(s) on record — a card filed later in a session bound to it is covered too
+   this run's plan is now beta — drain: plan takes its cards
+run plan: beta · alpha record untouched: yes
+a set of two hand yeses in one second never joins:
+✅ approved plan gamma-two: 1 card(s) on record — a card filed later in a session bound to it is covered too
+   this run's plan is now gamma-two — drain: plan takes its cards
+run plan: gamma-two
+the run plan with no valid record: the slug becomes the run plan:
+✅ approved plan alpha-two: 2 card(s) on record — a card filed later in a session bound to it is covered too
+   this run's plan is now alpha-two — drain: plan takes its cards
+run plan: alpha-two
+--- 2. grant takes a ready card; disjointness with ready, active and review cards, the card itself excluded
+✅ granted: lib/ → T-R1 files_owned (append-only; why recorded on the task)
+T-R1: ready · owns: lib/r1.txt lib/  · note: - grant: lib/ — the whole folder
+board commits added: 1
+⛔ grant refused: 'src/r2/x.txt' overlaps T-R2 (ready/) files_owned 'src/r2/' — ownership stays disjoint; chain the tasks (depends_on) or hand back
+⛔ grant refused: 'src/r3.txt' overlaps T-R3 (active/) files_owned 'src/r3.txt' — ownership stays disjoint; chain the tasks (depends_on) or hand back
+⛔ grant refused: 'src/r4.txt' overlaps T-R4 (review/) files_owned 'src/r4.txt' — ownership stays disjoint; chain the tasks (depends_on) or hand back
+⛔ T-R5 is not in ready/ or active/ (state: backlog) — grant amends ready or CLAIMED work only; anything else is a Planner edit
+⛔ T-R9 is not in ready/ or active/ (state: unknown) — grant amends ready or CLAIMED work only; anything else is a Planner edit
+after five refusals — board commits added: 0 · T-R1 unchanged: yes
+--- 3. note --plan files a note card through new; refusals write nothing
+T-001 done — a note for plan alpha
+file: done/T-001.md · type: note · plan: alpha
+title (99 chars): a plan fact: the second wave waits for the first one to merge, and this sentence runs well past one
+why is the whole fact: yes
+claimable: no
+⛔ usage: polaris note --plan <slug> -m "<fact>"
+⛔ note --plan refused: no such slug! is not a plan slug (letters, digits, . _ -) — nothing written
+⛔ note takes ONE line — call it once per line
+⛔ new: run it from the primary checkout — a builder never files work for itself
+after four refusals — board commits added: 0
+⛔ T-404 is not in active/ (state: unknown) — note writes on CLAIMED work only
+--- 4. help: bg wait 540, the new usages, grant says ready or claimed
+  grant <ID> <path> -m "why"     append one path to a ready or CLAIMED task's files_owned (sanctioned
+  note --plan <slug> -m "<fact>" file a plan fact as a note card straight to done/, through new
+                                 cards of <slug>. A slug filed from the same approved plan as the
+  seal --undo <date> -m "why"    undo a wave not yet in base: integrate/<date> is renamed and kept
+  surfaces --remove <glob> -m "why"
+                                 wait polls ~2s up to --max (default 540 — the tool cap less a margin), prints
+  finish [--plan <slug>] [--force]
+--- 5. old words left outside the kit: a negative-control phrase never reaches Notes
+⚠ handoff T-W1: old words this card changed are still in files it does not own — check them:
+   src/o1.sh:1 — negative control: the old check words here
+   src/o2.sh:1 — an ordinary phrase that stays behind
+rc 0
+column: review
+- old words left: src/o1.sh:1 — (a phrase about a negative control, not copied)
+- old words left: src/o2.sh:1 — an ordinary phrase that stays behind
+Notes lines holding negative control: 0

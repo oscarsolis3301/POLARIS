@@ -208,6 +208,9 @@ tree-id: -
 read: git diff main..feat/T-107
 contract: -
    rc=0
+-- the last ## Notes section only (no-dead-ends § 13)
+   R1-1: no note
+   R1-2: a note
 == D. lows and set-aside cards
 -- lows, all:
 T-101	R1-2	src/b.txt	a nit

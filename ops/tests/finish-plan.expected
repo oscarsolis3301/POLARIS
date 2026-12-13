@@ -1,0 +1,59 @@
+== 1. a fresh project: no suite-stamp error ==
+suite-stamp lines on stderr: 0
+== 2. --plan needs a slug ==
+⛔ usage: polaris finish [--force] [--no-steps] [--plan <slug>]
+rc=1
+== 3. publish: pr, finish --plan alpha while plan beta is still building ==
+finish rc=1
+⛔ finish: no plan nosuch on the board
+ship branches on origin: 2
+finish rc=0
+   other plans still open (not this close): beta
+✅ board clear — 2 done · 0 blocked · 0 queued · nothing building · nothing waiting to land
+✅ ship: open a PR from ship/alpha into main on your host (merge commit, never squash)
+✅ ship: PR text updated from .polaris/pr/alpha.md
+✅ finish: run complete — done signal fired
+ship/alpha == main: yes
+ship/beta untouched: yes
+old dated ship untouched: yes
+--- .polaris/pr/alpha.md
+# alpha
+
+## Cards
+- T-1 add the greeting
+- T-2 add the farewell
+
+This branch also carries landed work of other plans: beta
+--- gh calls
+gh pr edit ship/alpha --body-file .polaris/pr/alpha.md
+== 4. a second run reuses ship/alpha; gh signed out → the fallback line ==
+finish rc=0
+✅ ship: open a PR from ship/alpha into main on your host (merge commit, never squash)
+   ship: PR text for this plan is in .polaris/pr/alpha.md (gh could not update the PR)
+ship/alpha moved forward: yes
+ship branches on origin: 3
+PR text lists T-5: 1
+== 5. no --plan: plan beta's card holds the close ==
+finish rc=1
+⛔ pending: 1 building — T-3
+== 6. a risk: high card whose branch gained a commit after it landed ==
+"not on main" lines: 0
+== 7. the base moves while the push lands: the refusal says the push happened ==
+finish rc=1
+✅ pushed: 1 commit(s) and 0 tag(s) to origin in one push
+⛔ finish: main moved after its suite (tested tree <sha>, now <sha>) — the tested commit was pushed; no release step was run; bash ops/polaris finish
+== 8. leftover clean copies: only an old one whose process is gone is dropped ==
+odd-name
+qa-old-<live>-22
+qa-young-<gone>-11
+== 9. a plan with a record and a card filed later: has an approval on record, the uncovered card named ==
+decision D-1-abcd — plan om.ga has an approval on record; not covered: T-21
+== 10. --plan Q in a session bound to plan R, R still building: only Q's release step runs ==
+finish rc=0
+✅ release steps: qplan (approved with the plan)
+✅ finish: run complete — done signal fired
+lines naming the step of r: 0
+== 11. a bound plan and a plain finish under publish: pr: today's ship branch, no PR text ==
+finish rc=0
+refs/heads/ship/<date>
+PR text files: 0

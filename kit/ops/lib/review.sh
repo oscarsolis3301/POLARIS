@@ -168,20 +168,24 @@ _review_has() { # _review_has <word> <space-separated words> — exact membershi
 
 _review_nc() { # _review_nc <taskfile> <FID> — rc 0 when a Notes line holds `negative control: <FID>`
   # with no id character after it (R1-1 is not R1-10). A Notes line (amend-T-443 § 4) is a `- ` line
-  # BELOW the body's first `## Notes` heading, to the end of the file (`note` appends there), and
-  # never a `- ⛔` line, whose text a review or a kickback wrote. No `## Notes` heading → no notes.
+  # BELOW the body's LAST `## Notes` heading (no-dead-ends § 13), to the end of the file (`note`
+  # appends there), and never a `- ⛔` line, whose text a review or a kickback wrote. A line under an
+  # earlier `## Notes` heading is no note. No `## Notes` heading → no notes.
   awk -v key="negative control: $2" '
     fs < 2 { if ($0 ~ /^---\r?$/) fs++; next }
-    { sub(/\r$/, "") }
-    !on { if ($0 == "## Notes" || $0 ~ /^## Notes[ \t]*$/) on = 1; next }
-    substr($0, 1, 2) != "- " || index($0, "- ⛔") == 1 { next }
-    { t = $0
-      while ((i = index(t, key)) > 0) {
-        c = substr(t, i + length(key), 1)
-        if (c == "" || c !~ /[A-Za-z0-9_-]/) { ok = 1; exit }
-        t = substr(t, i + length(key))
-      } }
-    END { exit ok ? 0 : 1 }' "$1" 2>/dev/null
+    { sub(/\r$/, ""); n++; L[n] = $0; if ($0 ~ /^## Notes[ \t]*$/) h = n }
+    END {
+      if (!h) exit 1
+      for (j = h + 1; j <= n; j++) {
+        t = L[j]
+        if (substr(t, 1, 2) != "- " || index(t, "- ⛔") == 1) continue
+        while ((i = index(t, key)) > 0) {
+          c = substr(t, i + length(key), 1)
+          if (c == "" || c !~ /[A-Za-z0-9_-]/) exit 0
+          t = substr(t, i + length(key))
+        }
+      }
+      exit 1 }' "$1" 2>/dev/null
 }
 
 _review_card() { # _review_card <ID> — the card's file in ANY board column (retired/ included); rc 1 none
@@ -418,6 +422,24 @@ EOT
     c="$(fm_get contract "$tf" 2>/dev/null)" || c=""
   else c=""; fi
   printf 'contract: %s\n' "${c:--}"
+  _review_mark "$id" "${now:--}"
+  return 0
+}
+
+_review_mark() { # _review_mark <ID> <tree> — no-dead-ends § 13: --show also writes the being-reviewed mark
+  # (approve-once-amend-T-448 § 3) <primary>/.polaris/reviewing/<ID>, one line `<epoch><TAB><tree>`, the
+  # tree id --show printed (`-` when feat/<ID> does not resolve, as the Stop hook writes it). Advisory:
+  # it only tells `next` a reviewer is reading; no gate, round or finding reads it. Written only from
+  # the primary checkout off feat/* (where a reviewer reads, refusal 1's test), so a builder showing
+  # its own card from its worktree never marks it. Best effort: never prints, never fails --show.
+  local top head now
+  _review_id_ok "$1" || return 0
+  top="$(git rev-parse --show-toplevel 2>/dev/null)" || top=""
+  head="$(git symbolic-ref -q --short HEAD 2>/dev/null)" || head=""
+  case "$head" in feat/*) return 0;; esac
+  [ -n "$top" ] && [ -n "${PRIMARY:-}" ] && [ "$top" = "$PRIMARY" ] || return 0
+  now="${EPOCHSECONDS:-$(date +%s 2>/dev/null)}"
+  { mkdir -p "$PRIMARY/.polaris/reviewing" && printf '%s\t%s\n' "$now" "$2" > "$PRIMARY/.polaris/reviewing/$1"; } 2>/dev/null || :
   return 0
 }
 

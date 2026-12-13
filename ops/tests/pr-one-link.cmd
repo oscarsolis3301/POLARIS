@@ -1,3 +1,5 @@
+# 7.4.0 no-dead-ends: step 6 added — T-6 of plan walk, then `finish --plan walk` ships on ship/walk (no-dead-ends § 9) and leaves
+# the open ship/<date> branch alone; steps 1-5 (no plan) are unchanged.
 # pr-one-link — T-229 (ops/contracts/publish-modes.md § v2 "one link per run").
 #
 # Under `publish: pr` a whole run now reaches origin as ONE link: tasks claim -> build -> land ->
@@ -7,7 +9,8 @@
 #   2) three CHAINED tasks reach done/ with no human step, each seeing the earlier code;
 #   3) origin gained nothing yet; `finish` -> rc 0, ONE link, origin gains ONLY ship/<date>;
 #   4) the human merges the PR on the host (a merge commit); `triage` then syncs silently;
-#   5) a new run ships to a fresh branch; a second, unmerged run FAST-FORWARDS that same branch.
+#   5) a new run ships to a fresh branch; a second, unmerged run FAST-FORWARDS that same branch;
+#   6) a close of ONE plan (`finish --plan walk`) ships on its own ship/walk, never the dated branch.
 #
 # HERMETIC: a throwaway repo + a throwaway bare origin under mktemp -d (its path contains
 # bitbucket.org so the remote parses as Bitbucket), run from INSIDE the fixture. The origin's
@@ -100,3 +103,14 @@ S2="$(git ls-remote origin "refs/heads/ship/$D" | cut -f1)"
 echo "same branch moved forward: $([ "$S1" != "$S2" ] && git merge-base --is-ancestor "$S1" "$S2" && echo yes || echo no)"
 echo "ship branches on origin: $(refs | grep -c 'refs/heads/ship/')"
 echo "origin main untouched since the merge: $([ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$(git -C "$FIX/host" rev-parse main)" ] && echo yes || echo no)"
+
+echo "== 6 finish --plan walk ships on its own branch =="
+S3="$(git ls-remote origin "refs/heads/ship/$D" | cut -f1)"
+task 6 -
+awk '{ print } /^id: T-6$/ { print "plan: walk" }' ops/board/ready/T-6.md > "$FIX/t6" && cat "$FIX/t6" > ops/board/ready/T-6.md
+build 6
+OUT="$(bash "$KIT" finish --plan walk 2>&1)"; echo "finish rc=$?"
+printf '%s\n' "$OUT" | grep 'pull-requests/new' | Q
+echo "ship/walk == local main: $([ "$(git ls-remote origin refs/heads/ship/walk | cut -f1)" = "$(git rev-parse main)" ] && echo yes || echo no)"
+echo "dated ship untouched: $([ "$(git ls-remote origin "refs/heads/ship/$D" | cut -f1)" = "$S3" ] && echo yes || echo no)"
+echo "ship branches on origin: $(refs | grep -c 'refs/heads/ship/')"
