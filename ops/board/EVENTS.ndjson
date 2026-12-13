@@ -2618,3 +2618,4 @@
 {"ts":1797170082,"ev":"handoff","id":"T-495","who":"oscar@Dino","note":""}
 {"ts":1797170086,"ev":"handoff","id":"T-477","who":"oscar@Dino","note":""}
 {"ts":1797170138,"ev":"done","id":"T-495","who":"oscar@Dino","note":"","pts":5}
+{"ts":1797170200,"ev":"promote","id":"T-494","who":"oscar@Dino","note":"deps done: T-493, T-495","pts":3}
