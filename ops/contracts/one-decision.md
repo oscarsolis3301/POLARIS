@@ -1,4 +1,4 @@
-# CONTRACT: one-decision — decisions on the board; the owner's typed word answers; a relay is recorded, never a grant   (v4 — 2026-12-13)
+# CONTRACT: one-decision — decisions on the board; the owner's typed word answers; a relay is recorded, never a grant   (v5 — 2026-12-13)
 Owned by the Planner. Builders code against this and never invent beyond it.
 Append-only once any dependent task is claimed: breaking changes = new `## v4` section + a migration task.
 Plan: `C:\Users\oscar\.claude\plans\user-creation-multi-step-wizar-lovely-nest-of-49530d40-45ec-4f2d-a5ec-34507ef639c9.md`
@@ -18,7 +18,10 @@ on the decision with who relayed it, and grants NOTHING: the chat does with it o
 already do without it. The away guard never picks an option for a risk question.
 **Honest limits.** An agent that runs code it wrote can append a forged line to its own transcript,
 exactly as it can write the session mark; the guards here refuse the plain routes (§ 7) and nothing
-more. The backstops are the separate review of every high-risk card (review-gate § 4) and the full
+more. Two more known limits, both failing closed: after the owner asks a clarifying question, his
+one-word answer no longer counts (rule a) and he types the full line; and a covers line taken from a
+card title that ends in `?`, or a gate block the agent reformats, fails rule (c) and also falls back to
+the full line. The backstops are the separate review of every high-risk card (review-gate § 4) and the full
 check at the close. **Parked for the owner, not built:** a relay that grants by itself. Two security
 reads found every anchor for it either forgeable by an agent that runs code (the transcript and the
 session mark are plain files) or costing the owner more work per lead and per chat than it saves.
@@ -86,7 +89,9 @@ The line, on its own line OUTSIDE code fences (a line opening with ``` or ~~~ to
 record's own message content (string or text blocks), trimmed of spaces, tabs and CR at both ends,
 case-sensitive: `choice` → `POLARIS decision <DID>: <key>` · `plan` → `POLARIS decision <DID> for plan <slug>: <key>`
 (slug required, equal to the decision's). **The go word:** a human record whose WHOLE text, trimmed,
-lowercased, trailing `.` and `!` removed, is one of `go` `yes` `approved` `go ahead` `do it` answers
+lowercased, trailing `.` and `!` removed, is `go` or `go ahead` (nothing else: `yes`, `approved` and
+`do it` answer a plan decision only inside the full line, because a request worded without a question
+mark still draws a "yes" — v5, fourth security read) answers
 `go` on an open `plan` decision ONLY when ALL hold, else only the full line answers it:
 (a) exactly one `plan` decision is open in this session, and this record is the FIRST human record
     newer than that decision's opening;
@@ -100,8 +105,8 @@ lowercased, trailing `.` and `!` removed, is one of `go` `yes` `approved` `go ah
 Golden cases (each must answer nothing): `yes` typed after an unrelated question asked after the
 decision opened (fails a: not the first human record) · `yes` whose parent assistant message lacks the
 `<DID>` (fails b) · a parent from a sidechain (fails b) · a parent that ends "Shall I keep going?"
-after the decision text (fails c) · two plan decisions open (fails a). And `Go.` and `YES!` answer
-when a-c hold.
+after the decision text (fails c) · two plan decisions open (fails a) · a bare `yes` under conditions
+that would have accepted `go` (not a go word). And `Go.` and `GO AHEAD!` answer when a-c hold.
 The command searches the transcript BACK from the newest record to the decision's opening (a later
 record never hides an earlier answer) for the newest newer human or relay record carrying a line for
 that decision (or, for a plan decision, a human go word). With no `<DID>`: the session's single open
