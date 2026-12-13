@@ -2199,3 +2199,12 @@
 {"ts":1797142721,"ev":"handoff","id":"T-433","who":"oscar@Dino","note":""}
 {"ts":1797142722,"ev":"all-review","id":"T-433","who":"oscar@Dino","note":"last lane landed — board is all review"}
 {"ts":1797142739,"ev":"done","id":"T-433","who":"oscar@Dino","note":"","pts":3}
+{"ts":1797144900,"ev":"new","id":"T-434","who":"oscar@Dino","note":"ready","pts":5}
+{"ts":1797144901,"ev":"new","id":"T-435","who":"oscar@Dino","note":"ready","pts":3}
+{"ts":1797144901,"ev":"new","id":"T-436","who":"oscar@Dino","note":"backlog","pts":8}
+{"ts":1797144902,"ev":"new","id":"T-437","who":"oscar@Dino","note":"ready","pts":3}
+{"ts":1797144902,"ev":"new","id":"T-438","who":"oscar@Dino","note":"ready","pts":3}
+{"ts":1797144903,"ev":"new","id":"T-439","who":"oscar@Dino","note":"ready","pts":3}
+{"ts":1797144903,"ev":"new","id":"T-440","who":"oscar@Dino","note":"backlog","pts":3}
+{"ts":1797144904,"ev":"new","id":"T-441","who":"oscar@Dino","note":"ready","pts":3}
+{"ts":1797144904,"ev":"new","id":"T-442","who":"oscar@Dino","note":"ready","pts":3}
