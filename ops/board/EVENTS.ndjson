@@ -2477,3 +2477,4 @@
 {"ts":1797156949,"ev":"grant","id":"T-474","who":"oscar@Dino","note":"ops/tests/flow-solo.cmd"}
 {"ts":1797156954,"ev":"grant","id":"T-474","who":"oscar@Dino","note":"ops/tests/flow-solo.expected"}
 {"ts":1797157004,"ev":"claim","id":"T-484","who":"oscar@Dino","note":"","pts":1}
+{"ts":1797157184,"ev":"note","id":"T-492","who":"oscar@Dino","note":""}
