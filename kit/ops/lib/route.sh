@@ -371,7 +371,7 @@ cmd_route() { # route [<ID>] [--role <ROLE>] [--points <N>] [--risk <R>] — whi
     tier="$(tier_for "$pts" "${rsk:-normal}")"
   elif [ -n "$role" ] && [ "$role" != "BUILDER" ]; then
     case "$role" in
-      INIT|PLANNER|INTEGRATOR|EVOLVE|CONDUCTOR) tier=strong;;
+      INIT|PLANNER|INTEGRATOR|EVOLVE|CONDUCTOR|REVIEWER) tier=strong;;
       RUNNER) tier=cheap; runner=1;;
       SOLO|scout|TIDY) tier=mid;;
       *) tier=mid; rnote="unknown role '$role' — mid (routing never blocks work)";;

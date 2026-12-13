@@ -1,0 +1,21 @@
+== 1. route ==
+route --role REVIEWER
+strong
+   model: opus
+   effort: high
+rc 0
+route --role INTEGRATOR
+strong
+   model: opus
+   effort: high
+rc 0
+== 2. role REVIEWER ==
+rc 0
+serves the file: byte-identical
+# ROLE: REVIEWER — read a handed-off card, record one round, never build
+heading: # ROLE: REVIEWER — read a handed-off card, record one round, never build
+heading: ## 1. Read — one command names everything
+heading: ## 2. Judge — what you verified yourself, nothing else
+heading: ## 3. Record — exactly one round
+heading: ## 4. What your round does
+heading: ## Report (nothing else)

@@ -41,14 +41,14 @@ RULES-guarded paths off the board; line 1 is one word:
 ## FEWEST HOPS — the core principle
 - **Fewest hops.** Builders: `pack`. Others: the root map (`## Where things live`) →
   `.polaris/brain/INDEX.md` → `<dir>/CLAUDE.md` → `find`/`show` → Grep last.
-- **A layout that makes you jump is a bug.** `hops` measures it, the tidy lane fixes it — no drive-by moves.
+- **A layout that makes you jump is a bug.** `hops` measures it, the tidy lane fixes it.
 - **Ask first, then finish.** One round of questions before work; then a safe default, or park that
   piece and finish the rest: `bash ops/polaris doc PROTOCOL "SAVE HOPS"`.
 
 ## THE ONE IDEA
 All coordination is front-loaded into the Planner. Every task gets a **disjoint set of files it may
 edit** (`files_owned`), so Builders run fully parallel and merges are mechanical. An atomic
-lock breaks the one runtime race (two Builders, one task). Plan once, fan out.
+lock breaks the one runtime race (two Builders, one task).
 
 ## THE TOOL — `ops/polaris`
 Every board mechanic is ONE race-tested command — never hand-roll git. No shell? Follow the kit's
@@ -83,8 +83,8 @@ TOKEN DISCIPLINE · MODEL ROUTING · LONG COMMANDS · SIGNS OF WORK · VOICE · 
 8. **Scope = the task.** No drive-by refactors, extra features or new dependencies. Want more?
    One line in `ops/board/backlog/IDEAS.md`.
 9. **Only the integration-lease holder merges.** The lease *is* the Integrator.
-   `risk: high` merges only on the owner's yes: the plan's approval, recorded once, covers all its cards,
-   here or away; uncovered → set aside, named at close.
+   `risk: high` lands on the plan's yes (recorded once, covers all its cards) and a clean review by a
+   separate REVIEWER, never its builder; uncovered or still open → set aside, named at close.
 10. **No secrets** in the repo, board, contracts, or notes. Reference env-var names only.
 11. **RULES are yours to maintain** (owner, 2026-07-25): edit `ops/RULES.tsv` as work requires, each
     line's `#` comment naming WHO and WHY. `path`/`content` deny; `ask` denies until a human's
