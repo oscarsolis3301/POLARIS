@@ -201,3 +201,104 @@ allow:not-question
 --- arming: after it, the question tool is refused as away
 deny:away
   rc=0 stderr=0
+--- pointer: a main-session prompt writes it
+allow:not-question
+  rc=0 stderr=0
+  t1.transcript: [/home/u/.claude/projects/K/t1.jsonl] lines: 1
+--- pointer: a JSON-escaped Windows path — each \\ folds to /
+allow:not-question
+  rc=0 stderr=0
+  t1.transcript: [C:/Users/u/.claude/projects/K/t1.jsonl] lines: 1
+--- pointer: a subagent payload (agent_id) for the same session — left as it was
+allow:not-question
+  rc=0 stderr=0
+  t1.transcript: [C:/Users/u/.claude/projects/K/t1.jsonl] lines: 1
+--- pointer: agent_id AFTER the head, inside tool_input — left as it was (anywhere counts)
+allow:not-question
+  rc=0 stderr=0
+  t1.transcript: [C:/Users/u/.claude/projects/K/t1.jsonl] lines: 1
+--- pointer: a path for another session — left as it was
+allow:not-question
+  rc=0 stderr=0
+  t1.transcript: [C:/Users/u/.claude/projects/K/t1.jsonl] lines: 1
+--- pointer: a last component that only ends in the name (xt1.jsonl), or a .json — left as it was
+allow:not-question
+  rc=0 stderr=0
+  t1.transcript: [C:/Users/u/.claude/projects/K/t1.jsonl] lines: 1
+allow:not-question
+  rc=0 stderr=0
+  t1.transcript: [C:/Users/u/.claude/projects/K/t1.jsonl] lines: 1
+--- pointer: a path with .. — left as it was
+allow:not-question
+  rc=0 stderr=0
+  t1.transcript: [C:/Users/u/.claude/projects/K/t1.jsonl] lines: 1
+--- pointer: a relative path — left as it was
+allow:not-question
+  rc=0 stderr=0
+  t1.transcript: [C:/Users/u/.claude/projects/K/t1.jsonl] lines: 1
+--- pointer: an escaped quote, a \n, a \u escape in the path — left as it was
+allow:not-question
+  rc=0 stderr=0
+  t1.transcript: [C:/Users/u/.claude/projects/K/t1.jsonl] lines: 1
+allow:not-question
+  rc=0 stderr=0
+  t1.transcript: [C:/Users/u/.claude/projects/K/t1.jsonl] lines: 1
+allow:not-question
+  rc=0 stderr=0
+  t1.transcript: [C:/Users/u/.claude/projects/K/t1.jsonl] lines: 1
+--- pointer: an empty, a missing, a non-string transcript_path — left as it was
+allow:not-question
+  rc=0 stderr=0
+  t1.transcript: [C:/Users/u/.claude/projects/K/t1.jsonl] lines: 1
+allow:not-question
+  rc=0 stderr=0
+  t1.transcript: [C:/Users/u/.claude/projects/K/t1.jsonl] lines: 1
+allow:not-question
+  rc=0 stderr=0
+  t1.transcript: [C:/Users/u/.claude/projects/K/t1.jsonl] lines: 1
+--- pointer: transcript_path only inside tool_input — left as it was
+allow:not-question
+  rc=0 stderr=0
+  t1.transcript: [C:/Users/u/.claude/projects/K/t1.jsonl] lines: 1
+--- pointer: the path written into a prompt as text (escaped JSON) — left as it was
+allow:not-question
+  rc=0 stderr=0
+  t1.transcript: [C:/Users/u/.claude/projects/K/t1.jsonl] lines: 1
+--- pointer: a subagent of a fresh session, and garbage — no file at all
+allow:not-question
+  rc=0 stderr=0
+  t3.transcript: absent
+allow:error
+  t4.transcript: absent
+allow:not-question
+  t4.transcript: absent
+--- pointer: a prompt that says go writes the pointer and nothing else — no approval, no armed run
+allow:not-question
+  rc=0 stderr=0
+  t5.transcript: [/home/u/.claude/projects/K/t5.jsonl] lines: 1
+allow:not-question
+  rc=0 stderr=0
+  t5.approved: absent
+  t5.armed: absent
+  t5 state files: t5.mode t5.transcript 
+--- pointer: the sourced _pg_hook writes it exactly as the standalone script does
+  main-session prompt under --test: rc 0/0 same · stdout 19 bytes: allow:not-question
+  t6.transcript: [/home/u/.claude/projects/K/t6.jsonl] lines: 1
+--- pointer: a folder named my..app — written
+allow:not-question
+  rc=0 stderr=0
+  t7.transcript: [/home/u/my..app/K/t7.jsonl] lines: 1
+--- pointer: a /../ component, a Windows \\..\\ component, a ..\\ start — left as it was
+allow:not-question
+  rc=0 stderr=0
+  t7.transcript: [/home/u/my..app/K/t7.jsonl] lines: 1
+allow:not-question
+  rc=0 stderr=0
+  t7.transcript: [/home/u/my..app/K/t7.jsonl] lines: 1
+allow:not-question
+  rc=0 stderr=0
+  t7.transcript: [/home/u/my..app/K/t7.jsonl] lines: 1
+--- pointer: a ...name and a name.. folder are names — written
+allow:not-question
+  rc=0 stderr=0
+  t7.transcript: [/home/u/...k/a../t7.jsonl] lines: 1
