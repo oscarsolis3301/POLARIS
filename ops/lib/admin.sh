@@ -484,7 +484,184 @@ _speed_plan() { # _speed_plan <slug> [<draft.md>…] — hour.md § 5: the price
         printf "with the release checks: about %s\n", fmt(mins + r)
       }
       if (mins > M) print "over the target — re-cut once: merge each chain into one card with steps:, fold riders into the card that causes them; still over, it runs as one release and this projection is shown before approval"
-    }' "$@"
+    }' "$@" || return $?
+  while [ "$1" != draft=1 ]; do shift; done; shift   # what is left are the drafts, in the order given
+  _speed_card_map "$slug" "$@"
+}
+
+_speed_card_map() { # _speed_card_map <slug> [<draft.md>…] — faster-lanes.md § 1: the card map and the
+  # longest chain, printed after speed --plan's own lines. Read-only. ONE awk reads every open board card
+  # (backlog ready active review blocked) and every draft: the plan's cards (board by ID, LC_ALL=C, then
+  # the drafts as given) sort first, the other open cards after them, so a dependency resolves by an
+  # exact ID match. Marks come from pat_overlap over the two cards' files_owned; the chain is one awk.
+  local slug="$1" us col f n=0 np=0 i j k a b g key l pl pt d o line ent where mark seen q nodes
+  shift
+  us="$(printf '\037')"
+  set -- draft=1 "$@"
+  for col in blocked review active ready backlog; do
+    for f in "$BOARD/$col"/*.md; do [ -f "$f" ] && set -- "$f" "$@"; done
+  done
+  local -a L PL PT D O DS OA OB
+  while IFS="$us" read -r g key l pl pt d o; do
+    [ -n "$g" ] || continue
+    L[n]="$l"; PL[n]="$pl"; PT[n]="$pt"; D[n]="$d"; O[n]="$o"
+    [ "$g" = 3 ] || np=$((n + 1))
+    n=$((n + 1))
+  done <<EOF
+$(awk -v slug="$slug" -v q="'" -v US="$us" '
+    function val(s,   c) {
+      sub(/[ \t]#.*$/, "", s); sub(/^[ \t]*/, "", s); sub(/[ \t\r]*$/, "", s)
+      c = substr(s, 1, 1)
+      if (length(s) > 1 && (c == "\"" || c == q) && substr(s, length(s), 1) == c) s = substr(s, 2, length(s) - 2)
+      return s
+    }
+    function additem(s) { s = val(s); if (s == "") return; if (lk == "d") cd = cd (cd == "" ? "" : " ") s; else co = co (co == "" ? "" : " ") s }
+    function addlist(s,   k, i, p) {
+      sub(/[ \t]#.*$/, "", s); sub(/^[ \t]*/, "", s); sub(/[ \t\r]*$/, "", s)
+      if (s ~ /^\[.*\]$/) { s = substr(s, 2, length(s) - 2); k = split(s, p, ","); for (i = 1; i <= k; i++) additem(p[i]) }
+      else additem(s)
+    }
+    function flush(   b, lab, g, key) {
+      if (!open_) return
+      open_ = 0
+      b = cfile; sub(/.*\//, "", b)
+      lab = cid
+      if (cdraft) { if (lab == "" || lab == "XXX-000") lab = b; g = 2; key = sprintf("%06d", ++nd) }
+      else { if (lab == "") { lab = b; sub(/\.md$/, "", lab) }; g = (cplan == slug) ? 1 : 3; key = lab }
+      printf "%s%s%s%s%s%s%s%s%s%s%s%s%s\n", g, US, key, US, lab, US, cplan, US, (cpts == "" ? "?" : cpts), US, cd, US, co
+    }
+    FNR == 1 { flush(); open_ = 1; cfile = FILENAME; cdraft = draft + 0; cid = ""; cplan = ""; cpts = ""; cd = ""; co = ""; fs = 0; lk = "" }
+    /^---[\r]?$/ { fs++; lk = ""; next }
+    fs != 1 { next }
+    lk != "" && /^[ \t]*-[ \t]/ { s = $0; sub(/^[ \t]*-[ \t]*/, "", s); additem(s); next }
+    /^[A-Za-z_]/ { lk = "" }
+    /^id:/ { cid = val(substr($0, 4)); next }
+    /^plan:/ { cplan = val(substr($0, 6)); next }
+    /^points:/ { cpts = val(substr($0, 8)); next }
+    /^depends_on:/ { lk = "d"; addlist(substr($0, 12)); next }
+    /^files_owned:/ { lk = "o"; addlist(substr($0, 13)); next }
+    END { flush() }' "$@" | LC_ALL=C sort -t "$us" -k1,1 -k2,2)
+EOF
+  [ "$np" -gt 0 ] || return 0
+  printf 'card map:\n'
+  for ((i = 0; i < np; i++)); do
+    line="  ${L[i]} · ${PT[i]} pts · "
+    if [ -z "${D[i]}" ]; then printf '%s\n' "${line}starts at once"; continue; fi
+    line="${line}after "; ent=""
+    read -r -a DS <<< "${D[i]}"
+    for d in "${DS[@]}"; do
+      [ -n "$ent" ] && ent="$ent, "
+      j=-1
+      for ((k = 0; k < n; k++)); do [ "${L[k]}" = "$d" ] && { j=$k; break; }; done
+      if [ "$j" -ge 0 ] && [ "$j" -lt "$np" ]; then where=""; o="${O[j]}"
+      elif [ "$j" -ge 0 ]; then where=", plan ${PL[j]:-none}"; o="${O[j]}"
+      elif [ -f "$BOARD/done/$d.md" ]; then where=", done"; o="$(fm_list files_owned "$BOARD/done/$d.md" 2>/dev/null | tr '\n' ' ' || true)"
+      else ent="$ent$d (not found)"; continue; fi
+      mark=contract-only
+      read -r -a OA <<< "${O[i]}"; read -r -a OB <<< "$o"
+      for a in ${OA[@]+"${OA[@]}"}; do
+        for b in ${OB[@]+"${OB[@]}"}; do pat_overlap "$a" "$b" && { mark=same-files; break 2; }; done
+      done
+      ent="$ent$d ($mark$where)"
+    done
+    printf '%s\n' "$line$ent"
+  done
+  # the chain's nodes: this plan's cards and every open card they reach through depends_on, transitively
+  seen=" "; q=""
+  for ((i = 0; i < np; i++)); do seen="$seen$i "; q="$q $i"; done
+  nodes=""
+  set -- $q
+  while [ $# -gt 0 ]; do
+    i="$1"; shift
+    DS=(); [ -n "${D[i]}" ] && read -r -a DS <<< "${D[i]}"
+    ent=""
+    for d in ${DS[@]+"${DS[@]}"}; do
+      j=-1
+      for ((k = 0; k < n; k++)); do [ "${L[k]}" = "$d" ] && { j=$k; break; }; done
+      [ "$j" -ge 0 ] || continue
+      ent="$ent $j"
+      case "$seen" in *" $j "*) ;; *) seen="$seen$j "; set -- "$@" "$j";; esac
+    done
+    nodes="$nodes$i$us${L[i]}$us${ent# }"$'\n'
+  done
+  printf '%s' "$nodes" | awk -F "$us" '
+    { lab[$1] = $2; dl[$1] = $3; ids[++m] = $1 }
+    function reach(x, t,   k, p, z) {   # can x reach t through depends_on? (vis: stamped per start)
+      if (vis[x] == st) return 0
+      vis[x] = st
+      k = split(dl[x], p, " ")
+      for (z = 1; z <= k; z++) { if (p[z] == t) return 1; if ((p[z] in lab) && reach(p[z], t)) return 1 }
+      return 0
+    }
+    function less(a, b,   na, nb, pa, pb, z) {   # card by card, LC_ALL=C (equal lengths here)
+      na = split(a, pa, SUBSEP); nb = split(b, pb, SUBSEP)
+      for (z = 1; z <= na && z <= nb; z++) if (pa[z] != pb[z]) return pa[z] < pb[z]
+      return na < nb
+    }
+    function best(x,   k, p, z, y, bl, bp) {   # the longest path ending at x, the ID-first one on a tie
+      if (x in blen) return blen[x]
+      bl = 0; bp = ""
+      k = split(dl[x], p, " ")
+      for (z = 1; z <= k; z++) {
+        y = p[z]
+        if (!(y in lab) || (y in cyc)) continue
+        if (best(y) > bl || (best(y) == bl && less(bpath[y], bp))) { bl = best(y); bp = bpath[y] }
+      }
+      blen[x] = bl + 1; bpath[x] = (bp == "" ? lab[x] : bp SUBSEP lab[x])
+      return blen[x]
+    }
+    END {
+      for (i = 1; i <= m; i++) { st++; if (reach(ids[i], ids[i])) cyc[ids[i]] = 1 }
+      W = 0; P = ""
+      for (i = 1; i <= m; i++) {
+        x = ids[i]; if (x in cyc) continue
+        if (best(x) > W || (best(x) == W && less(bpath[x], P))) { W = best(x); P = bpath[x] }
+      }
+      if (W == 0) exit
+      gsub(SUBSEP, " → ", P)
+      printf "longest chain: %s (%d card%s)\n", P, W, (W == 1 ? "" : "s")
+    }'
+}
+
+_speed_session() { # speed --session [<title words | path>] — read-only (arc-speed.md § 2): runs the kit's
+  # session_speed.py with an --expect file of each card claimed in the last 7 days and the model
+  # `route` names for it (a card route cannot resolve is skipped). Its stdout and rc pass through.
+  local PY="" tmp ids id m rc=0 since
+  python3 -c pass >/dev/null 2>&1 && PY=python3 || { python -c pass >/dev/null 2>&1 && PY=python; } || true
+  [ -n "$PY" ] || { printf 'speed --session needs python3 (or python) on PATH\n' >&2; return 1; }
+  tmp="$(mktemp)"
+  since=$(( $(date +%s) - 7 * 86400 ))
+  ids=""
+  [ -f "$EVENTS" ] && ids="$(awk -v since="$since" '
+    { ts = ""; ev = ""; id = ""
+      if (match($0, /"ts":[0-9]+/)) ts = substr($0, RSTART + 5, RLENGTH - 5) + 0
+      if (match($0, /"ev":"[^"]*"/)) ev = substr($0, RSTART + 6, RLENGTH - 7)
+      if (match($0, /"id":"[^"]*"/)) id = substr($0, RSTART + 6, RLENGTH - 7)
+      if (ev == "claim" && id != "" && ts >= since && !seen[id]++) print id }' "$EVENTS" 2>/dev/null || true)"
+  for id in $ids; do
+    m="$( (cmd_route "$id") 2>/dev/null | sed -n 's/^ *model: *//p' | sed -n 1p || true)"
+    [ -n "$m" ] && printf '%s\t%s\n' "$id" "$m" >> "$tmp"
+  done
+  "$PY" "$(kit_file session_speed.py)" --expect "$tmp" "$@" || rc=$?
+  rm -f "$tmp"
+  return "$rc"
+}
+
+_speed_plan_waits() { # arc-speed.md § 6: one line per plan slug whose live (ready/active/review) cards
+  # plan_covers holds back for "risk: high" or "needs:" — the one command that clears them. Read-only.
+  local tf r slug out=""
+  for tf in "$BOARD/ready/"*.md "$BOARD/active/"*.md "$BOARD/review/"*.md; do
+    [ -f "$tf" ] || continue
+    r="$(plan_covers "$tf" 2>/dev/null || true)"
+    case "$r" in "risk: high"*|"needs:"*) ;; *) continue;; esac
+    slug="$(fm_get plan "$tf" 2>/dev/null || true)"
+    [ -n "$slug" ] || continue
+    out="$out$slug
+"
+  done
+  [ -n "$out" ] || return 0
+  printf '%s' "$out" | awk 'NF { if (!($0 in n)) o[++k] = $0; n[$0]++ }
+    END { for (i = 1; i <= k; i++) printf "   → %d card(s) wait for a plan yes: bash ops/polaris approve --plan %s\n", n[o[i]], o[i] }'
 }
 
 cmd_speed() { # speed — read-only (one-yes.md § 6 + fix wave 2): how the last 30 changes would be tested, from the
@@ -494,6 +671,7 @@ cmd_speed() { # speed — read-only (one-yes.md § 6 + fix wave 2): how the last
   # as skipping the test run, as none/look do (walk-away § 6). Writes nothing, runs no suite, never edits
   # config. rc 0 always. `speed --plan <slug> [<draft.md>…]` prices a plan instead (hour.md § 5).
   [ "${1:-}" = --plan ] && { shift; _speed_plan "$@"; return; }
+  [ "${1:-}" = --session ] && { shift; _speed_session "$@"; return; }
   local budget="${POLARIS_SPEED_BUDGET:-20}" start="$SECONDS" stopped=0 nm=0 hdr
   local raw p cur="" sha n=0 a=0 b=0 c=0 d s="" t="" line v skip_raw look_raw k i ns=0 allskip allskl nf
   local -a SH PA
@@ -564,8 +742,14 @@ EOF3
   _speed_ev report
   [ "$(cfg drain "")" = queue ] && printf '   → one change lands at a time, in a queue: set drain: plan in ops/CONVENTIONS.md
 '
-  [ "$(cfg autonomy trusted)" = standard ] && printf '   → every merge stops for your yes: set autonomy: trusted in ops/CONVENTIONS.md
+  # arc-speed.md § 6: the exact one-line fix, then one line per plan whose risk-high / needs cards wait
+  # on `approve --plan` (plan_covers is only asked, never changed).
+  if [ "$(cfg autonomy trusted)" = standard ]; then
+    printf '   → every merge waits for your yes, because autonomy: standard. The fix is one line: add  autonomy: trusted  to ops/CONVENTIONS.md (risk: high and RULES.tsv stay on)
 '
+  else
+    _speed_plan_waits
+  fi
   [ "$(cfg plan_gate "")" = confirm ] && printf '   → every plan waits for a confirm: set plan_gate: auto in ops/CONVENTIONS.md
 '
   v="$(cfg integration "")"
@@ -982,7 +1166,7 @@ _kit_footprint_paths() { # stdin = `git status --porcelain`; prints the path of 
     case "$p" in \"*\") p="${p#\"}"; p="${p%\"}";; esac   # git quotes paths with odd bytes
     case "$p" in
       ops/board/*|ops/contracts/*|ops/CONVENTIONS.md|ops/MAP.md|ops/SPRINT.md|ops/RULES.tsv|ops/LAYOUT.tsv|ops/ROADMAP.md|ops/tests/*) ;;
-      ops/*|.claude/settings.json|.claude/skills/polaris/*|.claude/skills/i-have-adhd/*|.claude/output-styles/polaris.md|.claude/agents/polaris-runner.md) printf '%s\n' "$p";;
+      ops/*|.claude/settings.json|.claude/skills/polaris/*|.claude/skills/i-have-adhd/*|.claude/output-styles/polaris.md|.claude/agents/polaris-reviewer.md) printf '%s\n' "$p";;
       CLAUDE.md|.gitignore|.gitattributes) printf '%s\n' "$p";;
     esac
   done
@@ -1399,8 +1583,8 @@ heal_claudemd() { # append the marked efficiency section to the repo's OWN CLAUD
   # kits wrote into every project's efficiency section, each now wrong there because a project CLAUDE.md
   # overrides the role files. The MODEL line: A "Fable and Haiku are forbidden outright", B "Fable runs
   # only when the owner picks it", C the short one heal itself used to append, and O the 6.13 line saying
-  # "Haiku is blocked" — the kit's own job runner runs on Haiku since 6.20.0 — each becomes the one line
-  # T. The HAND-OFF pair (save-hops § Token efficiency, H1+H2) sent long command lists to the owner to
+  # "Haiku is blocked" — the kit's own job runner runs on Haiku since 6.20.0 — and R, the 6.20 line naming
+  # that runner (7.4.0 ships none: faster-lanes.md § 7), each becomes the one line T. The HAND-OFF pair (save-hops § Token efficiency, H1+H2) sent long command lists to the owner to
   # paste, which contradicts "finish through publishing" the moment the owner leaves; it becomes the two
   # lines N1+N2 — run it yourself, detached, collect once. Only an EXACT whole line (the pair: both lines,
   # adjacent) changes, the first one found — a line its owner has edited is theirs and stays. Its line
@@ -1417,13 +1601,14 @@ heal_claudemd() { # append the marked efficiency section to the repo's OWN CLAUD
   local mb='- **Never name a model.** Every spawn inherits the session; Haiku is blocked, and Fable runs only when the owner picks it.'
   local mc='- **Never name a model** — every spawn inherits the session.'
   local mo='- **Size every helper** — pass the model and effort `route` prints on each spawn; Haiku is blocked, and Fable runs only when the owner picks it.'
-  local mn='- **Size every helper** — pass the model and effort `route` prints on each spawn; Haiku runs only the kit'"'"'s job runner, and Fable runs only when the owner picks it.'
+  local mr='- **Size every helper** — pass the model and effort `route` prints on each spawn; Haiku runs only the kit'"'"'s job runner, and Fable runs only when the owner picks it.'
+  local mn='- **Size every helper** — pass the model and effort `route` prints on each spawn; Haiku never runs, and Fable runs only when the owner picks it.'
   local h1='- **Long, mechanical, no judgement in it?** Hand it to the human with 🚩 and ONE paste-ready block:'
   local h2='  one command per line, never `&&` (PowerShell has no chain operators), no placeholders.'
   local n1='- **Long, mechanical, no judgement in it?** Run it yourself, detached: one command per line in a file, then'
   local n2='  `bash ops/polaris bg run <name> --steps <file>` and collect once. 🚩 only what needs a person, only while they are here.'
   local ml='' me='' mt='' mhit=0 hhit=0 hold=0 he='' ht=''
-  if grep -qF -e "$ma" -e "$mb" -e "$mc" -e "$mo" -e "$h1" -e "$p1" -e "$p2" -- "$f" 2>/dev/null; then
+  if grep -qF -e "$ma" -e "$mb" -e "$mc" -e "$mo" -e "$mr" -e "$h1" -e "$p1" -e "$p2" -- "$f" 2>/dev/null; then
     # `|| { mhit=0; hhit=0; }`: under the CLI's set -e a failed write must neither kill heal nor leave a half copy.
     # hold=1: an H1 seen and not yet printed — it changes only if the very next line is H2.
     {
@@ -1438,7 +1623,7 @@ heal_claudemd() { # append the marked efficiency section to the repo's OWN CLAUD
           printf '%s%s%s' "$h1" "$he" "$ht"
         fi
         if [ "$hhit" = 0 ] && [ "$ml" = "$h1" ]; then hold=1; he="$me"; ht="$mt"; continue; fi
-        if [ "$mhit" = 0 ] && { [ "$ml" = "$ma" ] || [ "$ml" = "$mb" ] || [ "$ml" = "$mc" ] || [ "$ml" = "$mo" ]; }; then ml="$mn"; mhit=1; fi
+        if [ "$mhit" = 0 ] && { [ "$ml" = "$ma" ] || [ "$ml" = "$mb" ] || [ "$ml" = "$mc" ] || [ "$ml" = "$mo" ] || [ "$ml" = "$mr" ]; }; then ml="$mn"; mhit=1; fi
         if [ "$phit" = 0 ] && { [ "$ml" = "$p1" ] || [ "$ml" = "$p2" ]; }; then ml="$pn"; phit=1; fi
         printf '%s%s%s' "$ml" "$me" "$mt"
       done < "$f"
@@ -2131,7 +2316,7 @@ cmd_uninstall() { # remove POLARIS from this repo. Destructive, explicit, and re
   rm -rf "$PRIMARY/.claude/skills/i-have-adhd"    # vendored by install.sh; see its SOURCE.md
   rm -f  "$PRIMARY/.claude/output-styles/polaris.md"   # ONLY ours — other styles are theirs to keep
   rmdir "$PRIMARY/.claude/output-styles" 2>/dev/null || true
-  rm -f  "$PRIMARY/.claude/agents/polaris-runner.md"   # ONLY ours (install.sh, walk-away § 3.2) — other agents are theirs
+  rm -f  "$PRIMARY/.claude/agents/polaris-reviewer.md"   # ONLY ours (install.sh, review-gate T-452) — other agents are theirs
   rmdir "$PRIMARY/.claude/agents" 2>/dev/null || true
   rmdir "$PRIMARY/.claude/skills" "$PRIMARY/.claude" 2>/dev/null || true   # only if now empty
 

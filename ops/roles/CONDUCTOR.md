@@ -78,7 +78,7 @@ What needs a person is listed exhaustively in `PLANNER.md` § Needs you before I
 named it before approval or it parks (`bash ops/polaris defer -m "<why>" -- <cmd…>`). Production
 changes, store upload and tag, user-facing content and sending messages are settled BEFORE the run:
 recorded with `bash ops/polaris step add <slug> --kind prod|publish|content -m "<what>" [-- <cmd…>]`,
-shown in the plan's `## Release steps this run will take`, approved by `approve --plan`, run by
+shown in the plan's `## Release steps this run will take`, approved with the plan's yes, run by
 `finish` after the suite and push. **On a real wait:** record it (`step add`, or `bash ops/polaris
 defer --ask -m "<question>"`), the owner is told once (`notify` fires once per notice per run), and the
 check-in is deleted (CronDelete) — never a private notes file, never the same question again. A run that
@@ -106,7 +106,7 @@ work.
    until none is left. **Away** (`presence` says `away`: auto mode alone counts, approved plan or
    not): ask nothing — take the recommended option and write it down as an `assumed:` line in
    the 0c brief; park only what has no safe default (a paid service, deleting data), or make it a
-   `spike` task. The brief gate is what makes that safe: a wrong assumption costs one message.
+   `spike` task.
    **Ask first, then finish:** this is the run's only question time. `.polaris/hops-due` says the
    layout pass is due? Fold `bash ops/polaris hops --questions` (≤ 3) into this SAME round — never a
    separate one — and carry the answers verbatim into the TIDY kickoff (step 2.5).
@@ -117,7 +117,7 @@ work.
    first: "Next on your roadmap: <line> — plan it?". It substitutes ONLY for the typed objective:
    0b, 0c and the plan gate (step 3) still run in full. Agents never write or check off ROADMAP.md.
 
-**Entered from an approved plan?** The plan IS the brief: skip step 1's interview and the 0c brief (the human approved the text), carry the plan path verbatim into the planner kickoff, and treat step 3 as passed unless the plan names a `risk: high` task or a STOP-AND-ASK item — those are still relayed. Budget caps and every other rule stand.
+**Entered from an approved plan?** The plan IS the brief: skip step 1's interview and the 0c brief (the human approved the text), carry the plan path verbatim into the planner kickoff, and treat step 3 as passed: the yes came before the cards existed, so `new` writes it into the plan record when the planner files them, and every card of the plan is covered — a `risk: high` one too. Your first progress line after filing quotes `bash ops/polaris preflight <slug> --covers`, so the owner sees what their yes covers. A card it does not cover is set aside (`defer --ask`), never asked about mid-run. Budget caps and every other rule stand.
 
 2. **Plan (subagent).** Spawn ONE planner:
    > You are the PLANNER, conductor-entered. Run `bash ops/polaris role PLANNER` and execute it. The interview
@@ -126,9 +126,13 @@ work.
    > Read .polaris/brain/INDEX.md FIRST, repo second (no brain → ops/MAP.md). `bash ops/polaris
    > find <symbol>` locates code in one hop; `show <path>#<symbol>` prints one body, not the file.
    > Both before any Grep. Working a specific task? `bash ops/polaris pack <ID>` beats all of it.
-   > Long command? Anything that may take over a minute runs as `bash ops/polaris watch -- <cmd>` (or `bg run` + chunked `bg wait --max 120`), never `&`, a background call or a long timeout (`bash ops/polaris doc PROTOCOL "SIGNS OF WORK"`). A subagent never ends its turn with a job still running.
-   It grooms the board, runs `drift`, returns the plan. If it returns a question instead: ask the
-   human, spawn a fresh planner with the brief + the answer appended.
+   > Long command? Anything that may take over a minute runs as `bash ops/polaris watch -- <cmd>` (or `bg run` + one `bg wait <name>` call with the tool's longest timeout; rc 2 → call it again), never `&`, a background call or a long timeout (`bash ops/polaris doc PROTOCOL "SIGNS OF WORK"`). A subagent never ends its turn with a job still running.
+   > Deliver your report before your turns run out, and name any job still running.
+   It grooms the board, runs `drift`, returns the plan. Release the first wave as soon as its cards are filed; plan the rest beside it. If it returns a question instead: ask the
+   human, spawn a fresh planner with the brief + the answer appended. If it returns a contract for a
+   security read (a sign-in, permission or rate-limit card, `PLANNER.md` step 8): spawn ONE
+   `polaris-reviewer` (routed `route --role REVIEWER`) on that contract alone, then resume the
+   planner with its findings to fix IN the contract before it files the card.
 2.5 **Lane — one command, then branch on its first line.** After the planner's report run
    `bash ops/polaris triage`. Line 1 is the lane. The conditions live in that command and nowhere
    else — it reads points, risk, `express:`, `publish:` and the RULES-guarded paths off the board —
@@ -147,14 +151,15 @@ work.
      > find <symbol>` locates code in one hop; `show <path>#<symbol>` prints one body, not the file.
      > Both before any Grep. Working a specific task? `bash ops/polaris pack <ID>` beats all of it.
      > you are a pinned-cwd subagent: work via absolute paths under .polaris/wt/<ID> (EnterWorktree will refuse) — never touch the primary checkout.
-     > Long command? Anything that may take over a minute runs as `bash ops/polaris watch -- <cmd>` (or `bg run` + chunked `bg wait --max 120`), never `&`, a background call or a long timeout (`bash ops/polaris doc PROTOCOL "SIGNS OF WORK"`). A subagent never ends its turn with a job still running.
+     > Long command? Anything that may take over a minute runs as `bash ops/polaris watch -- <cmd>` (or `bg run` + one `bg wait <name>` call with the tool's longest timeout; rc 2 → call it again), never `&`, a background call or a long timeout (`bash ops/polaris doc PROTOCOL "SIGNS OF WORK"`). A subagent never ends its turn with a job still running.
+     > Deliver your report before your turns run out, and name any job still running.
    - `express` → at the plan gate (step 3 — which still runs per `plan_gate`; express changes the
      build/integrate shape, not the gate) disclose with the verbatim line
      `small change — taking the express lane`, then spawn ONE builder subagent → ONE integrator
      subagent whose kickoff names `land --express <ID>` in place of the batch land recipe → and YOU
      still run `bash ops/polaris finish` yourself as the finish line. Skip the QA scout AND EVOLVE —
      a single task carries no signal (the EVOLVE skip rule already exists). Both subagents still
-     carry the two standing kickoff lines (brain-first + long-commands).
+     carry the two standing kickoff lines (brain-first + long-commands) and end with the report line above.
    - `full` → steps 3–8, silently.
    - `tidy` → ONE TIDY subagent (routed per the preamble rule), then YOU run
      `bash ops/polaris finish`. Any lane can end on this verb, once per session — run
@@ -165,7 +170,8 @@ work.
      > find <symbol>` locates code in one hop; `show <path>#<symbol>` prints one body, not the file.
      > Both before any Grep. Working a specific task? `bash ops/polaris pack <ID>` beats all of it.
      > you are a pinned-cwd subagent: work via absolute paths under .polaris/wt/<ID> (EnterWorktree will refuse) — never touch the primary checkout.
-     > Long command? Anything that may take over a minute runs as `bash ops/polaris watch -- <cmd>` (or `bg run` + chunked `bg wait --max 120`), never `&`, a background call or a long timeout (`bash ops/polaris doc PROTOCOL "SIGNS OF WORK"`). A subagent never ends its turn with a job still running.
+     > Long command? Anything that may take over a minute runs as `bash ops/polaris watch -- <cmd>` (or `bg run` + one `bg wait <name>` call with the tool's longest timeout; rc 2 → call it again), never `&`, a background call or a long timeout (`bash ops/polaris doc PROTOCOL "SIGNS OF WORK"`). A subagent never ends its turn with a job still running.
+     > Deliver your report before your turns run out, and name any job still running.
 3. **Plan gate — the one human gate.** Present the plan in `voice:`: what gets built, in how many
    parallel lanes and how many waves, how long it will take — the `projected:` line of `bash ops/polaris
    speed --plan <slug>`, verbatim, never a guess — what waits on what, anything `risk: high` (flag it NOW, not at merge time). With
@@ -180,24 +186,29 @@ work.
    to this in-conversation gate, never a substitute) and wait for the go. `auto` → after the SAME
    full disclosure, proceed WITHOUT waiting ONLY when BOTH hold: no `risk: high` task in the plan
    or in the disclosed drain depth · nothing on the STOP-AND-ASK list touched by any of it; either
-   present → wait exactly as `confirm`. The proceed line must SAY it proceeded: "plan_gate: auto —
+   present → wait exactly as `confirm`; that one yes then covers them. The proceed line must SAY it proceeded: "plan_gate: auto —
    proceeding; say stop to halt". After the go you run autonomously and never stop to ask: a
-   builder question, a `risk: high` the plan did not cover, or a STOP-AND-ASK item parks, and the
+   builder question, a card the plan's yes does not cover, or a STOP-AND-ASK item is set aside, and the
    close names it (steps 5, 6, 8) — `autonomy: standard` still asks right away.
    **Away** (`presence` says `away`), never ask: take the recommended option and write it down as an
    `assumed:` line; park only what has no safe default and finish everything else; never stop for a
-   busy lane, a taken task or another chat's work; finish through publishing. A `risk: high` task of
-   the approved plan merges on the plan's yes — or, a card created during an armed run, on the run's
-   approval; its handoff prints an `away:` line, and the close names it. Still waiting on a person:
-   deleting data that predates the run, spending money, a force-push, a `risk: high` card that
-   predates the run.
+   busy lane, a taken task or another chat's work; finish through publishing. A covered `risk: high`
+   card lands on the plan's yes, here or away, auto or not; its handoff prints
+   `approved: <ID> lands on plan <slug>'s approval (risk: high) — the close names it`. Still waiting on a person:
+   deleting data that predates the run, spending money, a force-push, a `risk: high` card no plan
+   record lists (it predates the run, or its plan was approved in another session).
+   - **Show what the yes covers.** The plan you present carries the block `bash ops/polaris preflight
+     <slug> --covers [<draft.md>…]` prints, under its own first line `## What your yes covers`,
+     verbatim — every high-risk card, schema change, new dependency, deletion, protected path, release
+     step and account it touches, or `- nothing beyond ordinary code changes`. The plan gate shows preflight <slug> --covers whole, including its autonomy and lane cap lines — the two settings a run cannot change later.
    - **Before you present it: `bash ops/polaris preflight <slug>`** (read-only). Each `⛔ needs you:`
      line goes into the plan gate as one of the "Needs you before I start" items (`PLANNER.md`), so
      the human settles it now, while they are here — never three hours into an away run.
-   - **One yes covers the plan.** After the go, once, in the primary checkout: `bash ops/polaris approve --plan <slug> -m "<the human's words, quoted>"`. It records every scope the approved plan named (`merge`, `need:<v>`, `ask` rules) on its tasks and approves every recorded release step (`+ <k> release step(s)`), so nothing the plan named asks again mid-run. Overlap with another plan's tasks is ready-gate sequencing, never an owner question (at most one caveat line). Claude Code's own auto-mode classifier may still refuse an action; POLARIS cannot lift that, so say so in one line. `autonomy: standard` keeps the per-merge stop.
-   - **An unapproved `ask` scope is a human gate here, like `risk: high`.** `ask` = the same denial
-     as `path`, lifted only by a human's recorded approval on the task — so a task the planner parked
-     for want of one is a decision only the human can make, and it is cheap HERE and expensive later.
+   - **One yes covers the plan — there is nothing to run.** `new` records the yes when it files the plan's first card: the plan record (`ops/board/approvals/<slug>.tsv`) lists every card of the plan, and a card filed later in this session is listed too, so a covered `risk: high`, `needs:` or `ask` card lands with no further word, and the release steps recorded by then are approved with it. A card the record does not cover (`⚠ <ID>: not covered — …`) is set aside; the rest goes on. Never end a turn on an approval question: set it aside with `bash ops/polaris defer --ask -m "<question>"` and the close lists it. `approve --plan <slug>` is the owner's hand path, never a conductor step. Overlap with another plan's tasks is ready-gate sequencing, never an owner question (at most one caveat line). Claude Code's own auto-mode classifier may still refuse an action; POLARIS cannot lift that, so say so in one line. `autonomy: standard` keeps the per-merge stop.
+   - **An `ask` scope the plan does not cover is a human gate here.** `ask` = the same denial
+     as `path`, lifted only by a human's recorded approval — a card its plan record lists is covered
+     for every `ask` scope its files meet, so only a card outside the record (parked from before the
+     run) is a decision only the human can make, and it is cheap HERE and expensive later.
      Disclose it with the scope and why the task needs it, fire `bash ops/polaris notify-gate
      question <ID>` (additive — the ask still happens in this conversation),
      and on a literal yes record it yourself in the primary checkout: `bash ops/polaris approve <ID>
@@ -227,21 +238,21 @@ work.
 
 ## Protocol, after the gate — steps 4-8: build, snags, integrate, waves, report
 4. **Build (parallel subagents).** Under `pace: fast` (the default) one builder per independent ready
-   card, capped only by `autolaunch_max` (default 5); under `pace: thrifty` also by the `lanes:` value
+   card, capped only by the lane cap — the number `bash ops/polaris fleet --cap` prints (the setting
+   behind it is `autolaunch_max`, default 5; `autolaunch_max: max` lets a run use every independent
+   ready card up to the machine); under `pace: thrifty` also by the `lanes:` value
    `bash ops/polaris speed` prints. A card whose dependencies have LANDED on the open wave is ready —
    `bash ops/polaris next --do` promotes it at once; never wait for a seal to spawn it. Spawn ALL
    lanes in ONE message, and arm the pulse (step 3) with the first, in the background, each pinned to a distinct task ID from the ready queue
    (top-wsjf first — you know the queue; the lock still protects against races). Route each lane
    first — `bash ops/polaris route <ID>`, per the preamble rule — so every builder spawns at its
-   own task's tier. The entry line below names the FALLBACK on purpose: a spawned subagent's cwd is
-   pinned at launch, so the harness's worktree-entry tool refuses every time — and a kickoff step
-   that always fails is how builders learn to skip the step entirely (shared-checkout v2 §4). Do not
-   add it back here; top-level sessions get it from `claim` and from `BUILDER.md` step 1b.
+   own task's tier. The brief names the pinned-cwd fallback, never the worktree-entry tool (it
+   always refuses a subagent); top-level sessions get it from `claim` and `BUILDER.md` step 1b.
    > You are a BUILDER, conductor-entered. Run `bash ops/polaris role BUILDER` and execute it. Claim <ID> and
    > complete it end to end. A spec ambiguity → return the question as your result instead of asking
    > the human. Ship per BUILDER.md step 5: `bash ops/polaris bg run ship-<ID> -- bash ops/polaris
-   > handoff --saw "<the after shot vs the bar>"`, then `bash ops/polaris bg wait ship-<ID> --max
-   > 120` repeated until the rc is not 2 — under `landing: self` (the default) that handoff lands
+   > handoff --saw "<the after shot vs the bar>"`, then one `bash ops/polaris bg wait ship-<ID>` call
+   > with the tool's longest timeout; rc 2 → call it again — under `landing: self` (the default) that handoff lands
    > your task through the integration lease and, last lane out, starts the seal as its own job. Stop after the
    > collect; return: ID · branch · one-line summary · test results · landed / queued / in review.
    > FIRST run `bash ops/polaris pack <ID>` — that output IS your context: the task, its contract,
@@ -250,10 +261,13 @@ work.
    > Touching a visual: path? run the shot: line pack printed BEFORE you edit and again after, READ both against ops/DESIGN.md — the bar — and carry --saw "<the after shot vs that bar — PASS / WEAK / FAIL>" inline on the ship line (--no-before "<why>" for a brand-new screen); handoff refuses without two fresh captures, or without --saw.
    > you are a pinned-cwd subagent: work via absolute paths under .polaris/wt/<ID> (EnterWorktree will refuse) — never touch the primary checkout.
    > Signs of work: `bash ops/polaris beat <ID> -m "<what>"` at least every 10 minutes of work and before any wait; `bg wait` exit 4 (hung, retried, hung again) → `bash ops/polaris release <ID> --to blocked -m "<job> hung: <the ⛔ line>"` and return `parked:`.
-   > Long command? Anything that may take over a minute runs as `bash ops/polaris watch -- <cmd>` (or `bg run` + chunked `bg wait --max 120`), never `&`, a background call or a long timeout (`bash ops/polaris doc PROTOCOL "SIGNS OF WORK"`). A subagent never ends its turn with a job still running.
+   > Long command? Anything that may take over a minute runs as `bash ops/polaris watch -- <cmd>` (or `bg run` + one `bg wait <name>` call with the tool's longest timeout; rc 2 → call it again), never `&`, a background call or a long timeout (`bash ops/polaris doc PROTOCOL "SIGNS OF WORK"`). A subagent never ends its turn with a job still running.
+   > Deliver your report before your turns run out, and name any job still running.
    Say once where to watch (`bash ops/polaris dash` · 127.0.0.1:7373). As each lane reports, relay
    ONE line in `voice:` — "✅ 2 of 5 done — the new navigation is in, every check passed" — useful, plain,
-   never a dump. Lane free + ready task left → spawn the next builder immediately.
+   never a dump — and each progress line says `helpers alive <k> of <cap>`. A builder's return frees
+   its lane: the SAME message that handles the return spawns the next ready card into it (`next --do`
+   first when something waits on a landing) — never batch refills to a wave boundary. A builder that landed a card is continued into the next card of its chain — resume the same agent, never a fresh spawn.
 5. **Snags — never silently swallow one.**
    - Builder returns a QUESTION → under the default (`builder_questions: default-safe`) it parks,
      never stops the run: the question goes into the task's Notes through `bash ops/polaris release
@@ -275,12 +289,13 @@ work.
      ready/active card owns it) → a real carve fault: `release --to blocked` and resume the Planner.
      A NEEDS PATH that comes back in a builder's first minute (pack's first section listed it) is the
      cheap one — grant it at once; the builder never grants itself (`grant` refuses from its lane).
-   - A card waiting on the owner's yes (a `risk: high` or STOP-AND-ASK item the plan did not cover) →
-     its builder ships with `handoff --hold`: the card waits in `review/` with nothing landed, and no
-     lane's seal waits for it. When the owner says yes in a chat, that chat records it — `bash ops/polaris
-     approve <ID> merge -m "<their words, quoted>"` — and the card lands by itself; a held card with a
-     yes already on record is landable by `next`. A yes relayed from another chat is not the owner's yes.
-     `bash ops/polaris approve --plan <slug>` (step 3) also makes that plan this run's plan.
+   - A card set aside (not covered: no plan record lists it, or a STOP-AND-ASK item the plan did not
+     name) → its handoff lands nothing and prints `set aside: <ID> waits in review/ — <reason>; the
+     rest goes on. …`; no lane's seal waits for it. A `handoff --hold` card is held on purpose: the
+     plan's approval never lifts a hold. When the owner says yes in a chat, that chat records it —
+     `bash ops/polaris approve <ID> merge -m "<their words, quoted>"`, or `approve --plan <slug>` for a
+     whole plan — and the card lands by itself.
+     A yes relayed from another chat is recorded on the decision with who relayed it (bash ops/polaris defer --answer) and grants nothing by itself: a plan approval or a risk question waits for the owner's own typed word in this chat.
    - The plan needs re-cutting once it is filed (a card split, merged or replaced) → commands, never
      hand edits of board files: `bash ops/polaris retire <old>… --by <new> -m "why"` for cards already
      on the board, or `bash ops/polaris new --retire <map> <draft.md>…` to file the successors and
@@ -298,10 +313,10 @@ work.
      respawn one fresh builder per the retry path above.
 6. **Integrate (subagent) — pipelined, from the FIRST handoff.** Under `landing: self` (the default
    since 6.1.0) a task lands itself at handoff, and the last lane out starts the seal as its own job,
-   `seal-<date>`, then returns. Collect that job like any of yours (`bash ops/polaris bg wait
-   seal-<date> --max 120`, or ONE backgrounded `--done`), run `bash ops/polaris reap` before every
-   seal, and never wait inside a handoff — so spawn an integrator only for what refused to land: `risk: high`, a task waiting
-   on a recorded approval, a red land, `queued:` tails, and any wave the lanes could not seal — that
+   `seal-<date>`, then returns. Collect that job like any of yours (one `bash ops/polaris bg wait
+   seal-<date>` call with the tool's longest timeout; rc 2 → call it again), run `bash ops/polaris reap` before every
+   seal, and never wait inside a handoff — so spawn an integrator only for what refused to land: a card set aside
+   for want of a yes, a red land, `queued:` tails, and any wave the lanes could not seal — that
    is, only when `review/` is non-empty after the lanes close. Trust the content check: `done` and
    `seal` prove each task's files are on main and re-land them if not, so no agent checks main's
    files by hand or copies files across branches. Under `landing: integrator` the classic choreography below applies unchanged: spawn the
@@ -315,20 +330,49 @@ work.
    runs, and no gate weakens.
    > You are the INTEGRATOR, conductor-entered. Run `bash ops/polaris role INTEGRATOR` and execute it. Land
    > tasks as they arrive in review/, in dependency order — a task whose depends_on has not yet landed
-   > waits, everything else lands on arrival. Do NOT merge `risk: high` tasks the approved plan does
-   > not cover — list them in your result, with every `away:` line you saw. The all-review `Integrate now` notice is your signal the wave is complete: run the suite
+   > waits, everything else lands on arrival. Do NOT merge `risk: high` tasks the plan record does
+   > not cover — list them in your result, with every `approved:` line you saw. The all-review `Integrate now` notice is your signal the wave is complete: run the suite
    > once, then seal.
    > Read .polaris/brain/INDEX.md FIRST, repo second (no brain → ops/MAP.md). `bash ops/polaris
    > find <symbol>` locates code in one hop; `show <path>#<symbol>` prints one body, not the file.
    > Both before any Grep. Working a specific task? `bash ops/polaris pack <ID>` beats all of it.
-   > Long command? Anything that may take over a minute runs as `bash ops/polaris watch -- <cmd>` (or `bg run` + chunked `bg wait --max 120`), never `&`, a background call or a long timeout (`bash ops/polaris doc PROTOCOL "SIGNS OF WORK"`). A subagent never ends its turn with a job still running.
+   > Long command? Anything that may take over a minute runs as `bash ops/polaris watch -- <cmd>` (or `bg run` + one `bg wait <name>` call with the tool's longest timeout; rc 2 → call it again), never `&`, a background call or a long timeout (`bash ops/polaris doc PROTOCOL "SIGNS OF WORK"`). A subagent never ends its turn with a job still running.
    > Return your report: merged · kicked back + why · suite status · newly promoted · line 1 of your last `next --do`.
-   - `risk: high` in its report (not covered by the approved plan, or `autonomy: standard`) →
+   > Deliver your report before your turns run out, and name any job still running.
+   - A set-aside `risk: high` card in its report (no plan record covers it, or `autonomy: standard`) →
      `bash ops/polaris notify-gate risk <ID>`. By default it then stays in review/ and goes to the
      close (step 8) — the run never stops for it; under `autonomy: standard` ask "approve <ID>?"
      right away. Either way only the human's own yes merges it (Invariant 9): the chat they say it in
      records it — `bash ops/polaris approve <ID> merge -m "<their words, quoted>"` — and the card lands
-     by itself; a yes relayed from another chat is not theirs. No approval → it stays parked, say so.
+     by itself.
+     A yes relayed from another chat is recorded on the decision with who relayed it (bash ops/polaris defer --answer) and grants nothing by itself: a plan approval or a risk question waits for the owner's own typed word in this chat.
+     No approval → it stays parked, say so.
+   - **A `risk: high` handoff → one REVIEWER, beside the other lanes.** Its handoff prints
+     `review: <ID> needs a separate reviewer before it lands …`. Route it (`bash ops/polaris route
+     --role REVIEWER`) and in the SAME message spawn ONE subagent of agent type `polaris-reviewer` at
+     that model and effort — never the agent that built the card, never yourself. Relay nothing into
+     its verdict (no builder summary, no opinion of yours). Kickoff:
+     > You are the REVIEWER for <ID>, conductor-entered. Run `bash ops/polaris role REVIEWER` and execute
+     > it from the primary checkout. Run `bash ops/polaris audit <ID> --review --show` and read, at the
+     > tree it prints, the diff its `read:` line names, the contract and the security acceptance list.
+     > Record exactly ONE round with that tree: `bash ops/polaris audit <ID> --review --tree <the tree-id
+     > it printed> --clean` or `--finding "<severity>|<where>|<text>"`; a later round names every earlier
+     > finding with `--fixed <FID>` or `--open <FID>` (`--withdraw <FID> -m "<why>"` takes back one you
+     > now judge wrong). Record only what you verified yourself. Return the verdict line it printed.
+   > Deliver your report before your turns run out, and name any job still running.
+     A hook refuses a verdict from the agent that built the card. The verdict decides the rest:
+     `clean` → it lands on the next integrate step (`bash ops/polaris next`). Findings (`open`, the card
+     back in active/) → resume its builder ("fix the ⛔ review lines in its Notes, prove each fix with
+     `note <ID> -m "negative control: <FID> — …"`, hand off"); that handoff spawns the next round, which
+     re-checks the earlier findings and reads only what changed since. After `review_rounds` rounds
+     (default 3) with a medium or worse finding still open the card is set aside: it waits in review/,
+     the run goes on, and the close names it — `approve <ID> review` is the owner's alone. Low findings
+     never block: `finish` lists them at the close and files each as a card.
+   - **Early full run.** When the plan's widest card (most `files_owned` entries; tie → most points;
+     tie → lowest id) lands on the open wave, start `bash ops/polaris bg run early-proof -- bash
+     ops/polaris qa --full --clean --ref integrate/<date> --label early:<ID>` and collect it later
+     (one `bg wait early-proof` call, beside the next collect). Red never blocks landing: file
+     a fix card for it.
    - Kickbacks → treat as a RED snag (one fresh-builder retry via its Notes, then re-integrate the
      survivors).
    - **A `queued:` line in its report (rc 3) means the lane was busy, not broken.**
@@ -339,8 +383,7 @@ work.
    taken on faith — but the deterministic re-check (`bash ops/polaris qa`, one command for the
    whole suite, the build, board hygiene and the env check on base) runs ONCE per run, at the very
    end, in step 7.5, after EVOLVE — never here at a mid-run wave boundary. Running it here too would
-   pay for the same suite twice: EVOLVE's own commit between the two calls is docs-only, and `qa`'s
-   stamp already carries forward across a change that small. It does NOT license a second agent to
+   pay for the same suite twice. It does NOT license a second agent to
    re-check it by hand; that is a different mechanism, and the scout below was grandfathered in
    alongside the rule, not by it.
    **QA scout — `qa_scout:` in `ops/CONVENTIONS.md`, default `auto`.** `auto` spawns the scout ONLY
@@ -349,18 +392,16 @@ work.
    always does — keep `always` for webapps where console noise and broken flows genuinely evade the
    suite. The scout is the least bounded agent in this protocol ("exercise the flows a user would"
    has no token ceiling), so it must be earned, not assumed.
-   The scout is NOT worthless and this is not a cut for its own sake: `ops/contracts/cli-docs-parity.md`
-   exists because a scout caught `polaris help` and `kit/CLAUDE.md` rotting in both directions. That
-   is the whole lifecycle — the scout finds a class of defect ONCE, and the fix converts it into a
-   permanent `verify:` grep, after which it never needs to look again. `auto` encodes exactly that.
+   A scout finds a class of defect ONCE; the fix turns it into a permanent `verify:` grep.
    When it does run (`always`, or `auto` with both conditions met), spawn ONE bounded scout:
    > You are a QA scout, conductor-entered. Read-only — you fix NOTHING. Exercise the flows this
    > plan changed, the way a user would. Hunt for runtime errors, broken flows, console noise.
    > Read .polaris/brain/INDEX.md FIRST, repo second (no brain → ops/MAP.md). `bash ops/polaris
    > find <symbol>` locates code in one hop; `show <path>#<symbol>` prints one body, not the file.
    > Both before any Grep. Working a specific task? `bash ops/polaris pack <ID>` beats all of it.
-   > Long command? Anything that may take over a minute runs as `bash ops/polaris watch -- <cmd>` (or `bg run` + chunked `bg wait --max 120`), never `&`, a background call or a long timeout (`bash ops/polaris doc PROTOCOL "SIGNS OF WORK"`). A subagent never ends its turn with a job still running.
+   > Long command? Anything that may take over a minute runs as `bash ops/polaris watch -- <cmd>` (or `bg run` + one `bg wait <name>` call with the tool's longest timeout; rc 2 → call it again), never `&`, a background call or a long timeout (`bash ops/polaris doc PROTOCOL "SIGNS OF WORK"`). A subagent never ends its turn with a job still running.
    > Return findings as path:line one-liners, or "clean".
+   > Deliver your report before your turns run out, and name any job still running.
    Anything red — from `qa` or the scout — starts a **fix wave**: spawn a planner subagent to file
    the failures as bug task(s), then build → integrate → re-run `qa`. Cap: **`run_fix_waves`, default 2**;
    still red after that → park the offenders in `blocked/` and tell the human plainly what is red
@@ -397,7 +438,8 @@ work.
    > Read .polaris/brain/INDEX.md FIRST, repo second (no brain → ops/MAP.md). `bash ops/polaris
    > find <symbol>` locates code in one hop; `show <path>#<symbol>` prints one body, not the file.
    > Both before any Grep. Working a specific task? `bash ops/polaris pack <ID>` beats all of it.
-   > Long command? Anything that may take over a minute runs as `bash ops/polaris watch -- <cmd>` (or `bg run` + chunked `bg wait --max 120`), never `&`, a background call or a long timeout (`bash ops/polaris doc PROTOCOL "SIGNS OF WORK"`). A subagent never ends its turn with a job still running.
+   > Long command? Anything that may take over a minute runs as `bash ops/polaris watch -- <cmd>` (or `bg run` + one `bg wait <name>` call with the tool's longest timeout; rc 2 → call it again), never `&`, a background call or a long timeout (`bash ops/polaris doc PROTOCOL "SIGNS OF WORK"`). A subagent never ends its turn with a job still running.
+   > Deliver your report before your turns run out, and name any job still running.
    Its proposals go into the close report, numbered — the human applies one by replying
    "approve <n>" (relay that literally to a follow-up EVOLVE session), or ignores them. Spawn it
    only when the run had a kickback, a blocked task, a red proof or more than five Learned bullets;
@@ -411,7 +453,7 @@ work.
    right now — then EVOLVE's numbered proposals ("reply approve <n> to apply"). One report; the
    board holds the detail. It quotes the plan's `projected:` line beside the real time, says where
    the time went (`bash ops/polaris speed`), lists the owner-only "record" items (they are never
-   cards) and the release steps `finish` ran (`bash ops/polaris step list <slug>`) and names each task an `away:` line reported (merged on the approved plan's yes).
+   cards) and the release steps `finish` ran (`bash ops/polaris step list <slug>`) and names each task an `approved:` line reported (landed on the plan's yes).
    **Run it yourself:** a command goes to the owner only after the kit or Claude Code refused it for
    you, and you quote that refusal — `prefs --set auto_major=on` is run, never handed over. The
    "yours" list holds only quoted refusals and steps that need a person by nature (another machine,
@@ -441,14 +483,11 @@ work.
 
 ## Cost discipline
 A conductor run spends N builders' tokens in parallel — that's the point, but stay honest: lanes are
-capped by `autolaunch_max`; builders get their classic minimal context and NOTHING extra; you read
+capped by the number `bash ops/polaris fleet --cap` prints (`autolaunch_max` behind it), and a freed
+lane is refilled in the same message that handles the return; builders get their classic minimal context and NOTHING extra; you read
 board summaries, never the repo; one retry per task, never loops of retries. **Never spend a strong
 turn waiting:** a job of yours measured ≥ 300 s is `bg run <name> -- <cmd>` plus ONE `bg wait <name>
---done` issued with `run_in_background: true`, then end the turn. No background wake-up in this
-harness? `bash ops/polaris route --role RUNNER` and spawn the agent it names (`agent: polaris-runner`,
-Haiku — the one place Haiku runs) with just the job name: it waits and returns `rc=` plus the last 15
-log lines. You start the job and name the command; the runner never does. No `agent:` line (`runner:
-off`, Haiku refused) → the chunked `bg wait <name> --max 540`. When a run degrades
+--done` issued with `run_in_background: true`, then end the turn. A long wait is one bash ops/polaris bg wait <name> call with the tool's longest timeout; rc 2 → call it again. No helper is spawned to wait. When a run degrades
 (you're re-reading your own summaries), say so and hand the remainder to fresh sessions via
 `ops/polaris fleet` instead of grinding on.
 

@@ -1,4 +1,4 @@
-<!-- POLARIS:BEGIN — managed block, replaced by `ops/polaris update`. Put your own rules BELOW the END marker. [kit 7.3.1] -->
+<!-- POLARIS:BEGIN — managed block, replaced by `ops/polaris update`. Put your own rules BELOW the END marker. [kit 7.4.0] -->
 # POLARIS v5 — Parallel Sprint Protocol
 
 N coding agents, one repo, zero merge conflicts.
@@ -18,8 +18,8 @@ Your kickoff names your role. Run `bash ops/polaris role <ROLE>` and execute it.
 | "You are the CONDUCTOR" | `role CONDUCTOR` | 1 — runs the whole loop via role subagents |
 | "You are EVOLVE" | `role EVOLVE` | 1, between sprints |
 
-**`triage` decides the lane — you never weigh it by hand.** It reads points, risk, `express:` and
-RULES-guarded paths off the board; line 1 is one word:
+**`triage` decides the lane — you never weigh it by hand.** It reads the card's points, risk and
+paths off the board; line 1 is one word:
 
 | line 1 | you are | why |
 |---|---|---|
@@ -42,17 +42,16 @@ RULES-guarded paths off the board; line 1 is one word:
 ## FEWEST HOPS — the core principle
 - **Fewest hops.** Builders: `pack`. Others: the root map (`## Where things live`) →
   `.polaris/brain/INDEX.md` → `<dir>/CLAUDE.md` → `find`/`show` → Grep last.
-- **A layout that makes you jump is a bug.** `hops` measures it, the tidy lane fixes it — no drive-by moves.
+- **A layout that makes you jump is a bug.** `hops` measures it, the tidy lane fixes it.
 - **Ask first, then finish.** One round of questions before work; then a safe default, or park that
   piece and finish the rest: `bash ops/polaris doc PROTOCOL "SAVE HOPS"`.
 
 ## THE ONE IDEA
 All coordination is front-loaded into the Planner. Every task gets a **disjoint set of files it may
-edit** (`files_owned`), so Builders run fully parallel and merges are mechanical. An atomic
-lock breaks the one runtime race (two Builders, one task). Plan once, fan out.
+edit** (`files_owned`).
 
 ## THE TOOL — `ops/polaris`
-Every board mechanic is ONE race-tested command — never hand-roll git. No shell? Follow the kit's
+Every board mechanic is ONE command — never hand-roll git. No shell? Follow the kit's
 MANUAL.md. `help` lists all; `bash ops/polaris doc PROTOCOL "THE TOOL"` says when.
 ```
 claim [ID] → build → verify → handoff   # a Builder's whole life
@@ -84,12 +83,12 @@ TOKEN DISCIPLINE · MODEL ROUTING · LONG COMMANDS · SIGNS OF WORK · VOICE · 
 8. **Scope = the task.** No drive-by refactors, extra features or new dependencies. Want more?
    One line in `ops/board/backlog/IDEAS.md`.
 9. **Only the integration-lease holder merges.** The lease *is* the Integrator.
-   `risk: high` NEVER merges without the owner's approval: a recorded yes, the approved plan while away, or
-   — a card created during an armed run — the run's approval.
+   `risk: high` lands on the plan's yes (recorded once, covers all its cards) and a clean review by a
+   separate REVIEWER, never its builder; uncovered or still open → set aside, named at close.
 10. **No secrets** in the repo, board, contracts, or notes. Reference env-var names only.
 11. **RULES are yours to maintain** (owner, 2026-07-25): edit `ops/RULES.tsv` as work requires, each
     line's `#` comment naming WHO and WHY. `path`/`content` deny; `ask` denies until a human's
-    recorded approval — never run `approve` yourself. **Never delete a rule because it blocked you**
+    recorded approval — outside a plan, never run `approve` yourself. **Never delete a rule because it blocked you**
     — ask, or hand back. `.github/` needs a human's word first. **Converting a rule between `path`
     and `ask` is a HUMAN decision.** Why: `bash ops/polaris doc PROTOCOL "STATE = THE BOARD"`.
 
@@ -98,10 +97,11 @@ TOKEN DISCIPLINE · MODEL ROUTING · LONG COMMANDS · SIGNS OF WORK · VOICE · 
 `assumed:` line, park what has no safe default. Here, ask before:
 Deleting any file (a move proven by `hops --proof` is not a delete; a merge is) · adding a dependency · changing DB schema or migrations · editing outside
 `files_owned` · touching auth/payments/prod config not explicitly owned · any force-push · merging
-any `risk: high` task · converting a `RULES.tsv` rule between `path` and `ask` — each unless the approved plan named it. Ask before the run, never during: the plan names it, or it parks.
+any `risk: high` task · converting a `RULES.tsv` rule between `path` and `ask` — each unless the plan's yes covers it. Ask before the run, never during: uncovered → set aside.
+A decision waits on the board (defer --ask … --option …); the owner answers by typing in this chat; a relayed answer is recorded, never an approval.
 **Not on it:** git/workspace mechanics are never ask material after plan approval — the CLI prints the next step; follow it.
 **Never offer a menu of execution strategies** — `triage` answered it; the interview is about the PRODUCT.
-Taken lock · busy lane · dirty tree → `bash ops/polaris doc PROTOCOL "N CHATS, ONE REPO"`. Real asks stay: spec ambiguity, `risk: high`, `ask` scopes.
+Taken lock · busy lane · dirty tree → `bash ops/polaris doc PROTOCOL "N CHATS, ONE REPO"`. Real asks stay: spec ambiguity; `risk: high`/`ask` at the plan gate.
 
 ## PROGRESS FORMAT
 After each meaningful step, one line: `✅ <what> — <file>`. On any stop: `⛔ <why> — <what you need>`.
@@ -137,7 +137,7 @@ little as possible.
 
 - **Two costs: your time and tokens.** Independent cards build in parallel by default (`pace: fast`); thrift targets waste — re-reading, a whole suite for a small diff, a strong model running plain commands, idle waiting.
 - **Run the smallest check that proves the change** — never a full suite for a small diff.
-- **Size every helper** — pass the model and effort `route` prints on each spawn; Haiku runs only the kit's job runner, and Fable runs only when the owner picks it.
+- **Size every helper** — pass the model and effort `route` prints on each spawn; Haiku never runs, and Fable runs only when the owner picks it.
 - **Long, mechanical, no judgement in it?** Run it yourself, detached: one command per line in a file, then
   `bash ops/polaris bg run <name> --steps <file>` and collect once. 🚩 only what needs a person, only while they are here.
 - **Ask early** rather than burning tokens guessing.

@@ -55,8 +55,9 @@ else. Long command? `bash ops/polaris doc PROTOCOL "LONG COMMANDS"`; never end a
    `bash ops/polaris hops --proof .polaris/hops-plan.tsv`, plus the proving check ONLY when it is
    `typecheck:` or the harness line (`verify` refuses a bare `test:` or `build:`; step 8's suite
    proves those) · `map_delta:` one `<dir>/ — <what it holds>` per folder the moves create ·
-   `needs: [delete]` ONLY for an approved merge, its yes recorded before the claim:
-   `bash ops/polaris approve --plan hops-<version> -m "<their answer, quoted>"`. Claim the ID `new`
+   `needs: [delete]` ONLY for an approved merge, its yes on record before the claim: `new` records it
+   when this session already holds the owner's yes (`approved: plan hops-<version> — …`); otherwise
+   the hand path, once, after `new`: `bash ops/polaris approve --plan hops-<version> -m "<their answer, quoted>"`. Claim the ID `new`
    printed (`backlog`: open work holds some of those files — stop, and report it), then work in the
    worktree, as the current directory (SOLO.md step 2b).
 6. **Steps of ≤ 5 plan rows**, in proposal order; importer and mention edits ride along, uncounted.
@@ -83,7 +84,8 @@ else. Long command? `bash ops/polaris doc PROTOCOL "LONG COMMANDS"`; never end a
      `<old path><TAB>moved<TAB>→ <new path> · hops-<version>` per move (`merged` for a merge) and
      `<path><TAB>keep<TAB><why>` per noted keep row — in-flight paths get none. Commit.
    - The full suite once, when `test:` is set: `bash ops/polaris bg run test` FROM the task worktree,
-     then `bash ops/polaris bg wait test` until the rc is not 2. Red → `git revert --no-edit` the
+     then one `bash ops/polaris bg wait test` call with the tool's longest timeout; rc 2 → call it
+     again. Red → `git revert --no-edit` the
      move commits, their rows become keep rows `broke test: <first line>` (guides citing them
      follow); run it again.
    - The after-score: line 1 of `POLARIS_ROOT=<task worktree> bash ops/polaris hops`.

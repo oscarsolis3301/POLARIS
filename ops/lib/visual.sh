@@ -185,8 +185,8 @@ visual_gate() { # visual_gate <ID> <mode> <need> <saw> — the capture gate, ONE
   # WHERE it looks is visual_shots_for's three-location search, so a capture already filed under its
   # screen folder counts exactly as much as one still lying flat from a pre-6.6 shot: line.
   # `mode` alone decides the git anchor AND the ending, and they are the ONLY differences: `die`
-  # (cmd_handoff) reads the PRIMARY's $BASE...feat/<ID> and refuses; `warn` (cmd_verify) reads the
-  # worktree's $BASE...HEAD, prints the SAME sentence behind the warning mark instead of
+  # (cmd_handoff) reads the PRIMARY's <base>...feat/<ID> and refuses; `warn` (cmd_verify) reads the
+  # worktree's <base>...HEAD (<base>: the card's own, § 19 below), prints the SAME sentence behind the warning mark instead of
   # `⛔ handoff refused: `, ignores <saw> entirely and never refuses — mid-flight the shots may not be
   # taken yet. The two sentences are deliberate near-duplicates and only the handoff one is pinned by
   # a golden, so a careless edit here changes the half nothing is watching.
@@ -200,20 +200,29 @@ visual_gate() { # visual_gate <ID> <mode> <need> <saw> — the capture gate, ONE
   local need="${3:-2}"
   local saw="${4:-}"
   local vdir vhead
-  local vis shot vf vhit vbase vcount vmsg
+  local vis shot vf vhit vbase vcount vmsg vcut
   if [ "$mode" = die ]; then vdir="$PRIMARY"; vhead="feat/$id"; else vdir="."; vhead=HEAD; fi
   case "$need" in ''|*[!0-9]*) need=2 ;; esac
   vis="$(cfg visual "")"; shot="$(cfg shot "")"
   if [ -n "$vis" ] && [ -n "$shot" ]; then
+    # The card's OWN base (no-dead-ends.md § 19): the cut claim recorded for feat/<ID> (_cut_of),
+    # else $BASE — `<base>...<head>` then diffs from merge-base(<base>, <head>), today's comparison.
+    # A card cut from a wave tip is judged by its own change only, never by its siblings' screens.
+    # A recorded cut that no longer resolves keeps today's comparison and says so, once.
+    vcut="$(_cut_of "$id")"
+    if [ "$vcut" != "$BASE" ] && ! git -C "$vdir" rev-parse -q --verify "$vcut^{commit}" >/dev/null 2>&1; then
+      note "⚠ feat/$id's recorded cut $(printf '%.7s' "$vcut") is gone — the picture check compares with $BASE as before"
+      vcut="$BASE"
+    fi
     vhit=0
     while IFS= read -r vf; do
       [ -n "$vf" ] || continue
       if printf '%s\n' "$vis" | tr ' ' '\n' | owned_match "$vf"; then vhit=1; break; fi
     done <<EOF_VGATE
-$(git -C "$vdir" diff --name-only --no-renames "$BASE...$vhead")
+$(git -C "$vdir" diff --name-only --no-renames "$vcut...$vhead")
 EOF_VGATE
     if [ "$vhit" -eq 1 ]; then
-      vbase="$(git -C "$vdir" log -1 --format=%ct "$(git -C "$vdir" merge-base "$BASE" "$vhead")" 2>/dev/null || echo 0)"
+      vbase="$(git -C "$vdir" log -1 --format=%ct "$(git -C "$vdir" merge-base "$vcut" "$vhead")" 2>/dev/null || echo 0)"
       vcount="$(visual_shots_for "$id" "${vbase:-0}" | awk 'END{print NR+0}')"
       case "$vcount" in ''|*[!0-9]*) vcount=0 ;; esac
       if [ "$vcount" -lt "$need" ]; then

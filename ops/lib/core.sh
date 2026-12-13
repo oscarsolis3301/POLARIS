@@ -30,7 +30,7 @@ cfg() { # cfg <key> <default>  — repo ops/CONVENTIONS.md > this machine's pref
     function val(s) { sub(/\r$/,"",s); sub(/^[ \t]*/,"",s); if (s ~ /^#/) return ""
                       sub(/[ \t]#.*$/,"",s); sub(/[ \t]*$/,"",s); return s }
     BEGIN { mf = two ? ARGV[ARGC-1] : ""
-            ok = index(" voice adhd autolaunch autolaunch_max builders model_strong model_mid model_cheap effort_strong effort_mid effort_cheap autonomy plan_gate builder_questions evolve_apply drain drain_slices run_max_tasks run_max_minutes run_max_agents run_fix_waves qa_scout qa_parallel landing handover express auto_update notify heavy_slots target_minutes runner model_runner stall_minutes pulse_minutes reentry reentry_hours reentry_max away_gate bg_retries auto_setup owners idle_warn_minutes idle_minutes job_cap_minutes pace auto_major ", " " k " ")
+            ok = index(" voice adhd autolaunch autolaunch_max builders model_strong model_mid model_cheap effort_strong effort_mid effort_cheap autonomy plan_gate builder_questions evolve_apply drain drain_slices run_max_tasks run_max_minutes run_max_agents run_fix_waves qa_scout qa_parallel landing handover express auto_update notify heavy_slots target_minutes runner model_runner stall_minutes flatline_minutes pulse_minutes reentry reentry_hours reentry_max away_gate bg_retries auto_setup owners idle_warn_minutes idle_minutes job_cap_minutes pace auto_major ", " " k " ")
             trio = index(" plan_gate builder_questions evolve_apply ", " " k " ") }
     mf != "" && FILENAME == mf {
       if (!ok || mask) exit
@@ -565,6 +565,8 @@ surface_run_landed() { # surface_run_landed — files changed by the commits THI
     [ -f "$f" ] || continue
     st="$(fm_get plan "$f" 2>/dev/null || true)"
     [ "$st" = "$plan" ] || continue
+    # no-dead-ends § 16: a note card (type: note, nothing owned) lands nothing — no [ID] commit to find
+    if [ "$(fm_get type "$f" 2>/dev/null || true)" = note ] && [ -z "$(fm_list files_owned "$f" 2>/dev/null || true)" ]; then continue; fi
     id="$(fm_get id "$f" 2>/dev/null || true)"; [ -n "$id" ] || id="$(basename "$f" .md)"
     sha="$(landed_sha "$id")" || return 1
     [ -n "$sha" ] || return 1
@@ -783,6 +785,12 @@ _wave_cut() { # _wave_cut <ID> — safe-landing.md v2: the ref feat/<ID> is cut 
   if [ -n "$deps" ] && [ -n "$(_wave_landed "$br" $deps)" ]; then
     git -C "$PRIMARY" rev-parse "refs/heads/$br"; return 0
   fi
+  # no-dead-ends § 2: a card whose `fixes:` names a card landed on the open wave is cut from its tip —
+  # the fix lands on that same wave, so it needs no depends_on and cannot deadlock with the seal.
+  deps="$(fm_list fixes "$tf" | tr ',[]' '   ')"
+  if [ -n "${deps// /}" ] && [ -n "$(_wave_landed "$br" $deps)" ]; then
+    git -C "$PRIMARY" rev-parse "refs/heads/$br"; return 0
+  fi
   list="$(git -C "$PRIMARY" diff --name-only --no-renames "$BASE...$br" 2>/dev/null | tr -d '\r')" || list=""
   owned="$(fm_list files_owned "$tf")"
   while IFS= read -r p; do
@@ -894,7 +902,7 @@ mutex_on() {
   trap on_die EXIT
 }
 has_remote() { git -C "$PRIMARY" remote get-url origin >/dev/null 2>&1; }
-landed_content_ok() { # landed_content_ok <ID> [<ref>] — did the task's files really arrive on <ref>
+landed_content_ok() { # landed_content_ok <ID> [<ref>] [<feat-sha>] — did the task's files really arrive on <ref>
   # (default $BASE)? ops/contracts/safe-landing.md § 4. PURE READ: no write, no lease (callers hold
   # it). The task's paths are `git diff --name-only --no-renames <merge-base> feat/<ID>` (a rename is
   # a delete + an add); each must be byte- and mode-equal between <ref> and the feat tip, and a path
@@ -903,10 +911,17 @@ landed_content_ok() { # landed_content_ok <ID> [<ref>] — did the task's files 
   # stdout: the mismatching paths, one per line. rc 0 every path arrived (an empty diff is rc 0) ·
   # rc 1 at least one mismatch · rc 2 cannot check (no feat/<ID> locally or on origin, no merge-base
   # — no base is recorded on the task) — callers proceed silently, exactly as before this existed.
-  local id="${1:?usage: landed_content_ok <ID> [<ref>]}" ref="${2:-$BASE}" feat mb own diff bad
-  feat="$(git -C "$PRIMARY" rev-parse -q --verify "refs/heads/feat/$id^{commit}" 2>/dev/null)" \
-    || feat="$(git -C "$PRIMARY" rev-parse -q --verify "refs/remotes/origin/feat/$id^{commit}" 2>/dev/null)" \
-    || return 2
+  local id="${1:?usage: landed_content_ok <ID> [<ref>] [<feat-sha>]}" ref="${2:-$BASE}" feat mb own diff bad
+  # <feat-sha> (review-gate-amend-T-445 § 8): the commit the card LANDED from (its Landed-from: trailer),
+  # so a commit made to feat/<ID> after it landed is never read as the card's content. Omitted → the
+  # branch tip as before. Given but unresolvable → rc 2, never a fall back to the branch.
+  if [ -n "${3:-}" ]; then
+    feat="$(git -C "$PRIMARY" rev-parse -q --verify "$3^{commit}" 2>/dev/null)" || return 2
+  else
+    feat="$(git -C "$PRIMARY" rev-parse -q --verify "refs/heads/feat/$id^{commit}" 2>/dev/null)" \
+      || feat="$(git -C "$PRIMARY" rev-parse -q --verify "refs/remotes/origin/feat/$id^{commit}" 2>/dev/null)" \
+      || return 2
+  fi
   git -C "$PRIMARY" rev-parse -q --verify "$ref^{commit}" >/dev/null 2>&1 || return 2
   mb="$(git -C "$PRIMARY" merge-base "$ref" "$feat" 2>/dev/null)" || return 2
   own="$(git -C "$PRIMARY" -c core.quotepath=off diff --name-only --no-renames "$mb" "$feat" -- 2>/dev/null)" || return 2

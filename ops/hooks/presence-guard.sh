@@ -28,10 +28,28 @@
 #   (mkdir -p on a first write, date on an approval write where bash has no EPOCHSECONDS, rm when a
 #   new plan is being drafted).
 #
-#   --test as $1: print ONE word instead (deny:away · allow:here · allow:not-question · allow:error)
-#   after the SAME state writes.
+#   --test as $1: print ONE word instead (deny:away · deny:away-risk · allow:here · allow:not-question
+#   · allow:error) after the SAME state writes.
+#
+# ONE-DECISION — ops/contracts/one-decision.md § 0, § 5, § 7 (7.4.0)
+#   <sid>.transcript  one line: this chat's transcript path, the ONLY place `defer --answer` learns it.
+#     Written from a main-session payload only (no "agent_id" anywhere in it, transcript_path from the
+#     payload head, last component <sid>.jsonl); any other payload writes nothing and never moves it.
+#     Nothing here ever writes an approval because of what a prompt says.
+#   While away, a question whose text, or one of whose options' label or description, matches the § 5
+#     risk pattern is refused with PG_RISK, never PG_SAY: the agent parks it as a decision instead of
+#     picking an option. A payload the hook cannot judge (sed or grep missing or failing) parks too.
+#   Every pass over the whole payload is linear: one regex match, or (the risk check, while away
+#   only) one sed and one grep in a pipe; no bash pattern substitution or #/% cut is added on it.
 
 PG_SAY='The owner approved the plan and left. Do not ask. Take the recommended option and write it down as an assumed: line; if there is no safe default, park that one piece and finish the rest.'
+# § 5's risk words: the FINAL pattern of ops/contracts/one-decision-amend-T-486.md § 1, verbatim
+# (shared with handover-hook.sh, so both hooks judge a question the same way); deliberately not in it:
+# table, column, price, reset, remov. The contract's leading (^|[^a-z]) is supplied in section 3, where
+# this is matched case-insensitive in a question, label or description text; plain ERE, no \b.
+PG_RISK_W='(merge|approv|schema|migrat|delet|drop|wipe|truncat|purg|erase|overwrit|rm -rf|database|not null|dependenc|secret|password|token|credential|\.env|api.?key|ssh|private key|production|prod([^a-z]|$)|deploy|publish|release|go live|ship([^a-z]|$)|land([^a-z]|$)|push|force.push|payment|billing|money|refund|charg|invoice|subscri|permission|account|sign.?in|login|auth([^a-z]|$)|authent|authoriz|oauth|sso([^a-z]|$)|2fa|mfa([^a-z]|$))'
+# § 5, exact — JSON-escaped here (\" for each "), because it is printed inside a JSON string as is.
+PG_RISK='The owner is away and this is a risk question: do not pick an option yourself and do not write an assumed: line for it. Park it as a decision: bash ops/polaris defer --ask -m \"<the question>\" --option <key>=<text> (2 to 5 options), set aside what depends on it, and finish the rest. The owner answers by typing in this chat; the close lists it.'
 
 pg_end() { # pg_end <word> — the test word under --test (into HOUT), otherwise nothing; its caller returns 0
   [ -n "$PG_TEST" ] && printf -v HOUT '%s\n' "$1"
@@ -156,6 +174,31 @@ case "$PG_MODE" in *[!A-Za-z]*) PG_MODE='';; esac
 PG_F="${CLAUDE_CONFIG_DIR:-${HOME:-.}/.claude}/polaris/model-state/$PG_SID"
 PG_P=''
 
+# --- 0. the transcript pointer (one-decision § 0, § 7): <sid>.transcript, one line, written the way
+#     <sid>.mode is (only on change); no verdict. Main session only: a payload that does not open with {
+#     and close with } (cut short), or with "agent_id" anywhere in it (a subagent's) → nothing. The path
+#     comes from the payload HEAD (never tool_input), JSON-escaped: each \\ folds to / (as the cwd does);
+#     any other escape, a `..` path component, a control character, a relative path, over 4096 characters, or a last
+#     component other than <sid>.jsonl → nothing, and a pointer already there is left as it was.
+#     Inline, not a helper: the four guards' function set is pinned (hook-dispatch § d).
+PG_T=''
+pg_re='"agent_id"'
+if [[ $IN =~ ^[[:space:]]*\{ ]] && [[ $IN =~ \}[[:space:]]*$ ]] && ! [[ $IN =~ $pg_re ]]; then
+  pg_re='"transcript_path": *"([^"]*)"'; [[ $PG_H =~ $pg_re ]] && PG_T="${BASH_REMATCH[1]}"
+fi
+[ "${#PG_T}" -le 4096 ] || PG_T=''
+PG_T="${PG_T//\\\\//}"                        # a bounded string (<= 4096), never the payload
+case "$PG_T" in *\\*|*/../*|../*|*/..|..|*[[:cntrl:]]*) PG_T='';; esac   # `my..app` is a name, `/../` is not
+case "$PG_T" in /*|[A-Za-z]:/*) ;; *) PG_T='';; esac
+case "$PG_T" in */"$PG_SID.jsonl") ;; *) PG_T='';; esac
+if [ -n "$PG_T" ]; then
+  PG_WAS=''; { IFS= read -r PG_WAS < "$PG_F.transcript"; } 2>/dev/null
+  if [ "$PG_T" != "${PG_WAS%$'\r'}" ]; then
+    [ -d "${PG_F%/*}" ] || mkdir -p "${PG_F%/*}" 2>/dev/null
+    { printf '%s\n' "$PG_T" > "$PG_F.transcript"; } 2>/dev/null
+  fi
+fi
+
 # --- 1. record the mode; plan → other is an approval, plan itself drops the old one ---
 PG_WAS=''
 { IFS= read -r PG_WAS < "$PG_F.mode"; } 2>/dev/null
@@ -187,6 +230,23 @@ fi
 if [ "$PG_EV" = PreToolUse ] && [ "$PG_TOOL" = AskUserQuestion ]; then
   case "$PG_MODE" in
     auto|bypassPermissions|dontAsk)             # never-stall § 11.1: auto mode alone counts as away
+      # one-decision § 5 (amended, review round 1): a "question" text in tool_input, or an option's
+      # "label" or "description" (never a "header"), matching the risk pattern, case-insensitive, gets
+      # PG_RISK — never an option picked; one risky option makes the whole call a risk question. Linear,
+      # and only here: tool_input is the payload past the head (a substring by length); ONE sed folds
+      # every JSON escape (\" \\ \n \uXXXX …) to a space, so no quote is left inside a string and a raw
+      # non-letter stays a non-letter; ONE grep -Eiq (no backtracking) runs the pattern from such a
+      # text's opening quote to its closing one — the contract's (^|[^a-z]) is that opening quote or a
+      # non-letter. grep 1 with sed 0 is "no risk"; any other status (sed or grep missing or failing)
+      # cannot judge, and a question the hook cannot judge is parked as a risk question.
+      printf '%s' "${IN:${#PG_H}}" | sed 's/\\./ /g' 2>/dev/null \
+        | grep -Eiq "\"(question|label|description)\" *: *\"([^\"]*[^a-z\"])?$PG_RISK_W" 2>/dev/null
+      pg_ps="${PIPESTATUS[1]}:${PIPESTATUS[2]}"
+      if [ "$pg_ps" != 0:1 ]; then
+        [ -n "$PG_TEST" ] && { pg_end deny:away-risk; return 0; }
+        printf -v HOUT '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' "$PG_RISK"
+        return 0
+      fi
       [ -n "$PG_TEST" ] && { pg_end deny:away; return 0; }
       printf -v HOUT '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' "$PG_SAY"
       return 0;;

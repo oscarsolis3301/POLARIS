@@ -225,8 +225,16 @@ ra_polaris_ok() {
                      shift 3
                      for RA_SP in "$@"; do case "$RA_SP" in -*|*[!A-Za-z0-9._/:~-]*) return 1;; esac; done
                      return 0;;
+             # `speed --session [<title words | path>]` only reads transcripts, EVENTS and the board
+             # (arc-speed.md § 2): zero or more plain words or paths, nothing shell-shaped.
+             --session) shift 2
+                     for RA_SP in "$@"; do case "$RA_SP" in *[!A-Za-z0-9._/:~\ -]*) return 1;; esac; done
+                     return 0;;
              *) return 1;;
            esac;;
+    # `fleet --cap` prints the lane cap and launches nothing (arc-speed.md § 3); every other fleet
+    # form spawns panes, and `--cap` with anything after it is not the proven shape — both keep their prompt.
+    fleet) [ "${2:-}" = --cap ] && [ $# -eq 2 ] && return 0 || return 1;;
     # `depth` reads the board/git and prints; `--commit <sha>` takes ONE hex sha or ref name, nothing
     # else (change-sized.md § 6) — any other shape of argument keeps its prompt.
     depth) case "${2:-}" in

@@ -26,6 +26,9 @@ test_depth:              # optional; two values do anything. `full` forces the w
 model:                   # optional; strong|mid|cheap tier word, or a literal model name — overrides
                          # the tier `polaris route` derives for this task. ops/contracts/model-routing.md
 status: backlog          # mirrors the folder; folder is the source of truth
+                         # review: (risk: high cards) is written by POLARIS only — handoff and
+                         # audit --review set pending|clean|open|set-aside <n>; never set it by hand:
+                         # it is display only, the gate reads ops/board/reviews/<ID>.tsv
 owner: null              # set by `polaris claim`
 branch: null             # set by `polaris claim`: feat/<ID>
 files_owned:             # ONLY paths this task may create/edit — disjoint vs all ready+active.
@@ -36,6 +39,8 @@ needs:                   # optional list: schema | dependency | delete, the STOP
                          # will do; `approve --plan` covers each the approved plan named (need:<v>).
                          # Release steps (prod changes, store upload/tag, user-facing content) are
                          # not needs: — record them: `step add <slug> --kind prod|publish|content`
+affects:                 # optional list: accounts and outside systems this task touches (a store
+                         # account, a payment provider) — the plan gate lists them under what the yes covers
 approved:                # optional; human-granted exceptions to `ask` rules. `polaris approve`
                          # writes these — a Planner never hand-edits them. Empty = no approvals.
   -                      # <scope> — <who>, <date>: <why>
@@ -55,6 +60,17 @@ surface:                 # optional; rows `polaris done` appends to ops/SURFACES
 ## Acceptance criteria (binary — each becomes a test; put the runnable ones in verify:)
 - [ ]
 - [ ]
+
+<!-- ## Security acceptance — a card whose title, scope: or affects: touches sign-in, accounts,
+permissions, sessions, tokens or rate limits carries this section uncommented, boxes verbatim
+(ops/contracts/review-gate.md § 7); every risk: high card carries its own short list here too.
+- [ ] Every table, cache and input this card adds has an upper bound (rows, bytes, entries, length).
+- [ ] A check and the count it guards happen in one step (no read-then-write race).
+- [ ] Nothing an outsider sends is trusted as proof (headers, ids, tokens, client clocks).
+- [ ] A mistyped setting cannot take the service down (bad values fall back safely, loudly).
+- [ ] A new cap does not make a wider lockout cheaper (one caller cannot exhaust it for others).
+- [ ] User text is cleaned before it is logged (no control characters, no secrets, length-capped).
+-->
 
 ## Notes
 <!-- Builders append one-line discoveries here; Integrator pastes failures here (path:line only). -->

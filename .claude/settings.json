@@ -40,6 +40,16 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "matcher": "ScheduleWakeup|CronCreate|.*[Ss]chedul.*|.*[Cc]ron.*|.*[Ww]akeup.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/ops/hooks/review-guard.sh\" schedule",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "Stop": [

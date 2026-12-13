@@ -385,7 +385,7 @@ drill_selfland() {
     # ---- T-089 selfland drill (ops/contracts/shared-checkout.md v2 §5) ----
     # `landing:` unset composes to self — DEFAULT IN CODE, because `update` never rewrites an
     # installed CONVENTIONS.md (the 6.0.0 lesson) — so a handoff CONTINUES into land, and the last
-    # lane out seals + finishes the wave. Hard stop no knob softens: risk: high never self-lands.
+    # lane out seals + finishes the wave. Hard stop no knob softens: risk: high is set aside unless covered.
     # landing: integrator restores the classic notice byte-for-byte.
     # FIXTURES DECLARE risk: EXPLICITLY — self_land fails CLOSED and refuses SILENTLY on a task
     # carrying no risk: frontmatter at all (T-088's recorded decision: unclassified cannot prove it
@@ -467,7 +467,9 @@ drill_selfland() {
     printf -- '---\nid: T-SL2\ntitle: self land high\ntype: feature\nscope: src\npoints: 1\nwsjf: 5\nrisk: high\nowner: null\nbranch: null\nstatus: ready\nfiles_owned:\n  - src/sl2.txt\nverify: []\n---\n' > ops/board/ready/T-SL2.md
     "$SELF" claim T-SL2 >/dev/null
     ( cd .polaris/wt/T-SL2 && echo sl2 > src/sl2.txt && git add -A && git commit -qm ok && "$SELF" handoff T-SL2 > "$T/sl2.out" 2>&1 ) || { cat "$T/sl2.out"; echo "SELFLAND HIGH RC FAIL (a refused self-land is still a clean handoff)"; exit 1; }
-    grep -q 'risk: high never self-lands — a human must approve the merge; task stays in review/' "$T/sl2.out" || { cat "$T/sl2.out"; echo "SELFLAND HIGH MSG FAIL (the pinned refusal must print ON ONE LINE)"; exit 1; }
+    # 7.4.0 approve-once § 4: the refusal is the set-aside line, with plan_covers' reason and — T-SL2 has
+    # no plan: — this card's own merge command in the remedy slot
+    grep -qF 'set aside: T-SL2 waits in review/ — risk: high and the plan did not approve merge; the rest goes on. The owner'"'"'s one yes for the plan: bash ops/polaris approve T-SL2 merge -m "<their words>"' "$T/sl2.out" || { cat "$T/sl2.out"; echo "SELFLAND HIGH MSG FAIL (the pinned set-aside line must print ON ONE LINE)"; exit 1; }
     [ -f ops/board/review/T-SL2.md ] || { echo "SELFLAND HIGH BOARD FAIL (the task must stay in review/)"; exit 1; }
     git log --format=%s main | grep -q '\[T-SL2\]$' && { echo "SELFLAND HIGH LAND FAIL (a refused self-land must land NOTHING)"; exit 1; }
     # (c) landing: integrator → byte-for-byte the classic handoff: the integrate notice, no
@@ -485,6 +487,14 @@ drill_selfland() {
     # teardown: drain the two review fixtures through the CLASSIC lane — the exact path both
     # refusals point at (in a drill, this process stands in for the human's yes on T-SL2) — then
     # CONVENTIONS + SPRINT back byte-exactly; the sealed wave stays, like the spine's own.
+    # 7.4.0 review-gate (T-445): a risk: high card lands only on the owner's yes AND a clean review of the
+    # tree it lands (review-gate.md § 4). With neither, the land is refused and nothing moves; the drill
+    # then plays the owner (the hand `merge` entry) and a separate reviewer (one clean round), then lands.
+    "$SELF" land T-SL2 > "$T/sl2-land.out" 2>&1 && { echo "SELFLAND DRAIN GATE FAIL (a high card with no yes and no review must not land)"; exit 1; }
+    grep -qF 'land refused: T-SL2 — ' "$T/sl2-land.out" || { cat "$T/sl2-land.out"; echo "SELFLAND DRAIN GATE MSG FAIL (want the land refused line)"; exit 1; }
+    "$SELF" approve T-SL2 merge -m "drill" >/dev/null 2>&1 || { echo "SELFLAND DRAIN APPROVE FAIL (T-SL2)"; exit 1; }
+    sl2_tree="$("$SELF" audit T-SL2 --review --show 2>/dev/null | sed -n 's/^tree-id: //p')"
+    "$SELF" audit T-SL2 --review --tree "$sl2_tree" --clean >/dev/null 2>&1 || { echo "SELFLAND DRAIN REVIEW FAIL (T-SL2)"; exit 1; }
     "$SELF" land T-SL2 >/dev/null 2>&1 || { echo "SELFLAND DRAIN LAND FAIL (T-SL2)"; exit 1; }
     "$SELF" land T-SL3 >/dev/null 2>&1 || { echo "SELFLAND DRAIN LAND FAIL (T-SL3)"; exit 1; }
     "$SELF" seal >/dev/null 2>&1 || { echo "SELFLAND DRAIN SEAL FAIL"; exit 1; }

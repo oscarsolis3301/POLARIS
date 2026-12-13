@@ -24,7 +24,63 @@ EOF
   return 0
 }
 
-cmd_triage() { # triage [<ID…>] — print the LANE this board's work belongs in: solo | express | full | tidy.
+chain_split_files() { # chain_split_files <taskfile> — arc-speed.md § 5, the ONE predicate triage's
+  # hint and drift's advisory share. A chain card's step files = every token of a `steps:` line that
+  # contains a `/` or ends in `.<1-4 letters>` (backticks stripped). SPLITTABLE = 2+ steps, at least
+  # two of them name files, and no file is named by two of those steps. Splittable → prints the
+  # distinct files space-separated (first-seen order), rc 0; otherwise prints nothing, rc 1.
+  local line t n=0 named=0 seen=" " all="" mine
+  local -a toks
+  [ -f "${1:-}" ] || return 1
+  while IFS= read -r line; do
+    line="${line%$'\r'}"; [ -n "$line" ] || continue
+    n=$((n + 1)); mine=" "
+    line="${line//\`/}"
+    read -r -a toks <<< "$line"
+    for t in ${toks[@]+"${toks[@]}"}; do
+      case "$t" in
+        */*|*.[A-Za-z]|*.[A-Za-z][A-Za-z]|*.[A-Za-z][A-Za-z][A-Za-z]|*.[A-Za-z][A-Za-z][A-Za-z][A-Za-z]) ;;
+        *) continue;;
+      esac
+      case "$mine" in *" $t "*) continue;; esac
+      case "$seen" in *" $t "*) return 1;; esac
+      mine="$mine$t "
+    done
+    [ "$mine" = " " ] && continue
+    named=$((named + 1)); seen="$seen${mine# }"; all="$all${mine# }"
+  done <<EOF
+$(fm_list steps "$1" 2>/dev/null)
+EOF
+  [ "$n" -ge 2 ] && [ "$named" -ge 2 ] || return 1
+  printf '%s\n' "${all% }"
+}
+
+_triage_hints() { # _triage_hints [<ID…>] — arc-speed.md § 5: one `hint:` note per splittable chain
+  # card in triage's scope (the named IDs, else ready/ + active/), printed AFTER the lane's own lines
+  # so line 1 never changes. No chain card → prints nothing, no fork.
+  local f id files
+  if [ $# -gt 0 ]; then
+    set -- $(for id in "$@"; do task_file "$id" ready || task_file "$id" active; printf '\n'; done)
+  else
+    set -- "$BOARD"/ready/*.md "$BOARD"/active/*.md
+  fi
+  for f in "$@"; do
+    [ -f "$f" ] || continue
+    id="${f##*/}"; id="${id%.md}"; [ "$id" = IDEAS ] && continue
+    grep -q '^steps:' "$f" 2>/dev/null || continue
+    files="$(chain_split_files "$f")" || continue
+    note "hint: $id's steps name separate files (${files// / · }) — cut it into one card per part to build side by side"
+  done
+  return 0
+}
+
+cmd_triage() { # triage [<ID…>] — the lane (line 1, _triage_lane), then arc-speed.md § 5's chain-split
+  # hints under it. Line 1 is _triage_lane's alone and never changes.
+  _triage_lane "$@" || return
+  _triage_hints "$@"
+}
+
+_triage_lane() { # triage [<ID…>] — print the LANE this board's work belongs in: solo | express | full | tidy.
   # The six conditions below were prose in CONDUCTOR.md, which meant a model re-derived them from
   # the board every run — reading task files, weighing points, re-reading CONVENTIONS — and paid
   # tokens to reach an answer the CLI already had. It is data, so it is a command.
@@ -315,7 +371,7 @@ cmd_route() { # route [<ID>] [--role <ROLE>] [--points <N>] [--risk <R>] — whi
     tier="$(tier_for "$pts" "${rsk:-normal}")"
   elif [ -n "$role" ] && [ "$role" != "BUILDER" ]; then
     case "$role" in
-      INIT|PLANNER|INTEGRATOR|EVOLVE|CONDUCTOR) tier=strong;;
+      INIT|PLANNER|INTEGRATOR|EVOLVE|CONDUCTOR|REVIEWER) tier=strong;;
       RUNNER) tier=cheap; runner=1;;
       SOLO|scout|TIDY) tier=mid;;
       *) tier=mid; rnote="unknown role '$role' — mid (routing never blocks work)";;
@@ -364,26 +420,16 @@ cmd_route() { # route [<ID>] [--role <ROLE>] [--points <N>] [--risk <R>] — whi
   else
     eff=""
   fi
-  # The job runner (walk-away § 3.4): its model comes from model_runner alone, so the tier's model
-  # note gives way to it — effort and the rest stay the usual cheap lines. `runner: off` → no model
-  # and no agent line, and the note naming the wait the caller falls back to.
+  # RUNNER (faster-lanes § 7): the kit ships no job runner any more, so the role names the one
+  # collect command instead of a model or an agent — the effort line stays the usual cheap one, and
+  # `runner` / `model_runner` are no longer read (KEYS.tsv marks both retired).
   if [ -n "$runner" ]; then
     mdl=""; rdeny=""
-    if [ "$(cfg runner "")" = off ]; then
-      rnote="runner off — wait with bg wait --max 540"
-    else
-      rraw="$(cfg model_runner haiku)"
-      _model_runner_ok "$rraw" || rraw=sonnet
-      [ "$rraw" = inherit ] && rraw=""
-    fi
+    rnote="collect: bash ops/polaris bg wait <name> — one call, it repeats its own wait (give it the tool's longest timeout)"
   fi
   [ -n "$mdl" ] && note "model: $mdl"
   [ -n "$eff" ] && note "effort: $eff"
   [ -n "$rdeny" ] && note "model REFUSED: '$rdeny' is forbidden (owner, 2026-09-15) — this spawn names no model and inherits the session's"
-  if [ -n "$runner" ] && [ -z "$rnote" ]; then
-    [ -n "$rraw" ] && note "model: $rraw"
-    note "agent: polaris-runner"
-  fi
   [ -n "$rnote" ] && note "$rnote"
   return 0
 }

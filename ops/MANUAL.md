@@ -119,9 +119,9 @@ git worktree add .polaris/wt/<ID> -b feat/<ID> <base> && cd .polaris/wt/<ID>
 ```bash
 git diff --name-only <base>...HEAD     # run INSIDE your worktree
 ```
-Every path MUST match a `files_owned` pattern (exact · `dir/` prefix · glob). Then, per non-comment line of `ops/RULES.tsv` (TAB-separated `scope · path|ask|content · ERE · message`) — three kinds, not two: no changed path may match a `path` rule's scope; for each `content` rule, `git diff -U0 <base>...HEAD -- <scope>`'s ADDED lines must not match the ERE; and `ask` = the same denial as `path`, lifted only by a human's recorded approval on the task — so for each `ask` rule, a changed path matching the scope is a violation UNLESS the task you claimed carries an `approved:` entry covering it: take the entry's leading whitespace-delimited token as its scope (everything after it is provenance for humans, never parsed), match it against the changed path with the same pattern semantics as `files_owned`, and pass only on a hit. No `approved:` list, no covering entry, or no claimed task at all → deny, exactly as `path` would. Then run every `verify:` command from the task file; all must exit 0. Stray path, rule hit, or red command → fix or hand back. Never proceed past a violation.
+Every path MUST match a `files_owned` pattern (exact · `dir/` prefix · glob). Then, per non-comment line of `ops/RULES.tsv` (TAB-separated `scope · path|ask|content · ERE · message`) — three kinds, not two: no changed path may match a `path` rule's scope; for each `content` rule, `git diff -U0 <base>...HEAD -- <scope>`'s ADDED lines must not match the ERE; and `ask` = the same denial as `path`, lifted by the plan's yes or a human's recorded approval on the task — so for each `ask` rule, a changed path matching the scope is a violation UNLESS the task you claimed is listed in its plan's record (its `plan:` slug names `ops/board/approvals/<slug>.tsv` on the board ref, whose line 1 is a well-formed `approved` row and which holds a `card<TAB><its id:>` row — that covers every `ask` scope) OR carries an `approved:` entry covering it: take the entry's leading whitespace-delimited token as its scope (everything after it is provenance for humans, never parsed), match it against the changed path with the same pattern semantics as `files_owned`, and pass only on a hit. No plan record listing the card, no covering entry, or no claimed task at all → deny, exactly as `path` would. Then run every `verify:` command from the task file; all must exit 0. Stray path, rule hit, or red command → fix or hand back. Never proceed past a violation.
 Then the stale-tests proof, from `ops/SURFACES.tsv` (TAB-separated `surface · tests · cmd · note`; `#` lines and blank lines ignored; no file or no rows → skip this proof entirely — an unmapped path is silent by design). Per row, over the same changed-path list: **T** = the changed paths matching `tests` (any change counts); **S** = the changed paths matching `surface` and NOT `tests` whose added lines (`git diff -U0 <base>...HEAD -- <path>`, the `+` lines minus the `+++` header) include at least one that is neither blank nor starts with `#` or `//`. The row is violated when S is non-empty and T is empty — a mapped surface changed and its tests did not — UNLESS the task's `approved:` list covers every path in S (the same matching as the `ask` proof above; announce each clearance as `⚠ SURFACES exception used`). Docs-only and comment-only edits leave S empty, so they never violate; a refactor that touched no test violates by design. Fix it by changing the tests, or a human records the exception — `polaris approve <ID> <surface> -m "why"` — never by editing the row: `ops/SURFACES.tsv` is RULES-guarded and written only by `done`.
-`ops/RULES.tsv` is yours to maintain (Invariant 11) — but never delete or weaken a rule because it blocked you, and never approve your own way past one: the approval is a human's, recorded on the task by `polaris approve <ID> <scope> -m "why"`, which refuses inside a `feat/*` worktree. Converting a rule between `path` and `ask` is a HUMAN decision, never an agent's.
+`ops/RULES.tsv` is yours to maintain (Invariant 11) — but never delete or weaken a rule because it blocked you, and never approve your own way past one: the approval is a human's — the plan's yes, recorded once by `new`, or outside a plan one recorded on the task by `polaris approve <ID> <scope> -m "why"`, which refuses inside a `feat/*` worktree. Converting a rule between `path` and `ask` is a HUMAN decision, never an agent's.
 
 ## Handoff (Builder)
 The tool's signature is `handoff [ID] [--saw "<what the after shot shows>"] [--no-before "<why
@@ -146,16 +146,16 @@ caption yourself — the task title, your `--saw` text, `before:`/`after:` basen
 inspected. `VISUAL.md` in the POLARIS kit is the short version of all of this.
 
 ## Hold — stop a handoff at review/
-What `ops/polaris handoff [ID] --hold` does by hand, for a card that waits on the owner's yes (a
-`risk: high` or STOP-AND-ASK item the approved plan did not cover). Everything Handoff above does, up to
+What `ops/polaris handoff [ID] --hold` does by hand, for a card held on purpose: the plan's approval does
+not land it, and `approve --plan`, run again, never lifts the hold. Everything Handoff above does, up to
 and including its board commit — and inside that same commit: add `held: yes` to the card's
-frontmatter, append `- held at handoff: waits in review/ for a yes — after the owner's yes: bash ops/polaris approve <ID> merge -m "<their words>" — it lands by itself`
+frontmatter, append `- held: <ID> waits in review/ — held on purpose, so the plan's approval does not land it; to lift the hold: bash ops/polaris approve <ID> merge -m "<their words>" — it lands by itself`
 to its Notes and the telemetry line `{"ts":<epoch>,"ev":"hold","id":"<ID>","who":"<you@host>","note":""}`.
 Then STOP: nothing lands. A held card is never counted as landable, never holds back another lane's
 seal and is skipped by the self-landing fan-out. When the owner says yes in a chat, that chat records it
 — `bash ops/polaris approve <ID> merge -m "<their words, quoted>"` — and the card lands by itself (as Land
-below); a held card with a yes already on record is landable by `next`. A yes relayed from another chat
-is not the owner's yes.
+below); a held card with a yes already on record is landable by `next`.
+A yes relayed from another chat is recorded on the decision with who relayed it (bash ops/polaris defer --answer) and grants nothing by itself: a plan approval or a risk question waits for the owner's own typed word in this chat.
 
 ## Release / abort (Builder)
 In the PRIMARY checkout: `mv` the task back to `ops/board/ready/` (or `ops/board/blocked/` + a note),
@@ -267,6 +267,24 @@ rewired `ready/` card that now waits on a card not in `done/` moves to `backlog/
 ONE `board_commit "chore(board): retire <old> <old>… → <new>"` (`… (map)` for a map) + `sync_board`.
 Nothing else on the board reads `retired/` but `status --all`; a retired ID is never reused.
 
+## Unblock — a blocked card back to ready/
+What `ops/polaris unblock <ID> -m "why"` does by hand — `release --to blocked` in reverse
+(ops/contracts/kit-gaps.md § 1). From the primary checkout, after pulling the board, under the board lock.
+Refuse and change NOTHING when: no ID or no reason · you are on a `feat/*` branch (a builder never
+unblocks work) · the card is not in `ops/board/blocked/`. Then hold it to the SAME ready gate
+`next --do` uses, checking every item and noting each that fails:
+1. `depends_on` — every listed ID is in `done/`;
+2. `contract` — a named contract file exists;
+3. `size` — points 1-5, or up to 13 with `steps:` adding up to them;
+4. `ask scope` — no `files_owned` pattern falls under an `ask` rule the card has not had approved;
+5. `shared file` — no `files_owned` pattern can claim a path owned by any card in `ready/`, `active/`
+   or `review/`.
+The card's `plan:` is not checked. Any check fails → STOP: name each failed check, move nothing.
+All pass → `mv` it to `ops/board/ready/<ID>.md`, set `status: ready` and `owner: null`, append
+`- unblocked by <you>: <why>` to its Notes and the telemetry line
+`{"ts":<epoch>,"ev":"unblock","id":"<ID>","who":"<you@host>","note":"<why>"}`, then ONE
+`board_commit "chore(board): unblock <ID>"` + `sync_board`. A leftover `feat/<ID>` branch is left alone.
+
 ## Integrate (Integrator) — audit → land-per-task → suite → seal
 List `ops/board/review/`, topologically sort by `depends_on` — that is the merge order. On `integrate/<date>` (never on `<base>`), per task in order: audit it (same ownership + RULES proof as above, run against `feat/<ID>` — before ANY merge; a violation kicks the task back, never merges it), then squash-land it (see Land below). Batch mode: run the full suite ONCE after all lands are in. Paranoid mode (suite <2 min): run the full suite after EVERY land.
 Suite red → find the offender by halving, not by re-testing every land: `git reset --hard <base>`, re-land the first half of the list, run the suite, recurse into whichever half is red (log₂N runs — one commit per task, no merge topology to fight). Offender found → `git reset --hard HEAD~1` to drop its land, kick it back with the failing output (path:line only), skip anything that `depends_on` it, re-land the survivors, re-run the suite.
@@ -306,6 +324,8 @@ Inside the PRIMARY checkout, on the `integrate/<date>` branch — NEVER on `<bas
 4. `git commit` with that message plus a trailing blank line and a `Landed-from: <feat/<ID> tip SHA>` trailer.
 
 Land makes NO board write, NO evt, NO board commit — the board stays clean so a red task on `integrate/<date>` unwinds completely with `git reset --hard HEAD~1`, nothing uncommitted lost. `done` stamps `landed: <sha>` onto the task file later, once it moves review → done. Re-land after a kickback simply repeats these four steps.
+
+A `risk: high` card lands only on its plan's yes AND a clean separate review — `land` refuses otherwise with `⛔ land refused: <ID> — <reason>`, nothing merged. The review record is `ops/board/reviews/<ID>.tsv` on the board ref, written only by `audit --review`, `handoff` and `finish` — never by hand. The REVIEWER (`role REVIEWER`) is a separate `polaris-reviewer` agent, read-only on code, in the PRIMARY checkout: `bash ops/polaris audit <ID> --review --show` prints the round, `tree-id: <full tree id>` and the `read:` diff; it reads that diff and records ONE round with that same id — `audit <ID> --review --tree <full tree id> --clean [--fixed <FID>]… [--finding "low|<where>|<text>"]…` or `audit <ID> --review --tree <full tree id> --finding "<severity>|<where>|<text>"… [--fixed <FID>]… [--open <FID>]…`, either with `[--withdraw <FID>… -m "<why>"]`. A card changed since `--show` → `⛔ review refused: <ID> changed since you read it (<t7> → <u7>) — read it again, then record with the new tree`. Every earlier open finding is named `--fixed` or `--open`; `--fixed <FID>` needs a `negative control: <FID>` line under the card's `## Notes`. A hook refuses the record from the agent that built or handed off the card (`.polaris/agents/<ID>.tsv`). A card with no builder record, or one the owner lands anyway, takes the owner's `bash ops/polaris approve <ID> review -m "<their words>"` — only that hand entry overrides a review. After `review_rounds` rounds (default 3) with a critical, high or medium finding open the card is set aside and the run goes on; low findings are listed at the close and filed as cards.
 
 ## Report (Integrator/anyone) — what `ops/polaris report [--sprint <n> | --all]` does by hand
 Renders the management-readable per-sprint record from board state; mutates ONLY the report file(s), never the board, never a board commit. Output dir = `reports:` in `ops/CONVENTIONS.md` (default `docs/sprints/`); one file `<reports>/sprint-<n>.md`, regenerated WHOLE each run (idempotent — a later wave overwrites it). No flag = the current sprint (top `# SPRINT <n>` header of `ops/SPRINT.md`).
@@ -395,7 +415,11 @@ the wave's tip sha (say `already green`), or when the change set is docs, looks 
    the integration lease. Nothing merged, tagged or reported, the stamp not written; the cards stay
    landed in `review/`, so a fix card lands on the same wave and the next seal checks again.
 **`seal --no-check -m "why"`** — only for a red that is not the wave's code, never from a `feat/*`
-branch, never without the why: skip steps 1-6, say `wave check: skipped by hand — <why>`, and add one
+branch, never without the why: never run the whole `test:`, but still run the targeted checks — the
+`test_select:` lines for the wave's changed paths, else the SURFACES rows' own commands — and say
+`wave check: skipped by hand — <why>; the targeted checks still run (<n>)`. A red one keeps the wave
+open, as in step 6. When any check ran, the tree that merges must be the tree it tested: a moved tip
+is checked once more, and a second mismatch refuses the seal with nothing merged. Add one
 `{"ev":"wave-check-skipped","id":"integrate/<date>",…,"note":"<why>"}` line to the seal's board writes.
 `finish` still runs the whole suite.
 

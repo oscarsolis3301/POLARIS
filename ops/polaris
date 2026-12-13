@@ -62,7 +62,7 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
   claim [ID]                     lock + ready→active + worktree  (no ID = top wsjf; skips locked)
   resume [ID]                    re-enter an already-claimed active task (crash/kickback/new session)
   verify [ID]                    diff ⊆ files_owned + run verify: commands (in worktree)
-  handoff [ID] [--saw "<what the after shot shows>"] [--no-before "<why>"] [--hold]
+  handoff [ID] [--saw "<what the after shot shows>"] [--no-before "<why>"] [--hold] [--ack-old "<path>: <why>"]
                                  verify + push + active→review   (lock stays). A task that changed a
                                  visual: path needs TWO captures newer than the branch base and one
                                  --saw line, which becomes the caption filed beside the pictures;
@@ -72,14 +72,19 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
   release <ID> [--to ready|blocked|backlog] [-m note]   abort: give the task back cleanly;
                                  --to blocked|backlog also parks a task sitting UNCLAIMED in ready/;
                                  a feat/<ID> branch that holds no commits is removed, not kept
+  unblock <ID> -m "why"          move a blocked/ card back to ready/ — the full ready gate first (deps
+                                 in done/ · contract · size · ask scopes · no shared file); a failed
+                                 gate moves nothing and names each check that failed
   park [-m why]                  stash the primary's dirty tree (tracked + untracked) as
                                  polaris/park-<epoch> — a dirty shared checkout is parked, never
                                  asked about; reversible in ONE command
   unpark                         restore the newest polaris/park-* stash (says what came back)
-  grant <ID> <path> -m "why"     append one path to a CLAIMED task's files_owned (sanctioned
-                                 amendment; REFUSES any overlap with another ready/active task's
-                                 ownership — refusal mutates nothing; RULES.tsv still binds)
+  grant <ID> <path> -m "why"     append one path to a ready or CLAIMED task's files_owned (sanctioned
+                                 amendment; REFUSES any overlap with another ready/active/review
+                                 task's ownership — refusal mutates nothing; RULES.tsv still binds)
   note <ID> -m "<line>"          append ONE Notes line (an assumed: default) to a CLAIMED task, own board commit
+  note --plan <slug> -m "<fact>" file a plan fact as a note card straight to done/, through new
+                                 (title = the fact cut to 100 characters); never claimable
   amend <ID> --verify <n> -m "why" -- <cmd…>
         | --verify <n> --drop -m "why" | --verify --add -m "why" -- <cmd…>
         | --deps +<ID>|-<ID> -m "why"
@@ -95,16 +100,26 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  clears a policy gate — and only approve needs a human. REFUSES
                                  when no ask rule gates <scope> and on any feat/* branch, so a
                                  Builder can never approve itself; refusal mutates nothing)
-  approve --plan <slug> -m "why"  the owner's ONE yes at the plan gate: records the approval on
-                                 every task of the plan for each scope it needs (merge for
-                                 risk: high, need:<v> for its needs:, any ask rule it hits).
-                                 Same refusals as approve (feat/*, no -m); re-running adds nothing
+  approve <ID> review -m "why"   the owner's one-off override of a risk: high card's review: it
+                                 lands without a clean review (lifts a hold too). Owner-only, as approve
+  approve --plan <slug> -m "why"  the owner's ONE yes for a plan, by hand: writes the plan's record
+                                 (ops/board/approvals/<slug>.tsv) listing every card of the plan;
+                                 a card filed later in a session bound to it is covered too. Stamps
+                                 no card and never lifts a held card's hold. Same refusals as
+                                 approve (feat/*, no -m); re-running adds nothing. Lands only
+                                 cards of <slug>. A slug filed from the same approved plan as the
+                                 run's plan joins it (the run's plan stays); another becomes the run's plan
   approve --denied <n|all> -m "<the owner's words>"  the owner's answer to a refused tool call, n as
                                  finish numbers it: appended to .polaris/run/denied-acked.tsv
                                  (denied.tsv untouched) and finish stops naming it. Same refusals
                                  as approve (feat/*, no -m); a row already answered adds nothing
   kickback <ID> [-m note]        Integrator: red merge → review→active
   audit <ID>                     Integrator: ownership check of feat/<ID>
+  audit <ID> --review --show | --tree <tree> --clean|--finding "<severity>|<where>|<text>" …
+                                 REVIEWER, from the primary checkout: --show prints what to read
+                                 for a risk: high card in review/; the other flags record ONE review
+                                 round (refused from a worktree or feat/* branch). Open medium or
+                                 worse → back to its builder; clean → it lands
   run-verify <ID>                Integrator: re-run task verify: commands in CWD
   done <ID>                      Integrator: review→done + map_delta as docs(map): on base + cleanup
   task-commit-msg <task-file>    print the task's landed-commit message (pure; `land` consumes it)
@@ -126,6 +141,8 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  open for a fix card. --no-check -m "why" skips it, the why on record.
                                  publish: pr (CONVENTIONS key, default direct): staged LOCALLY — same merge + tag as
                                  direct, nothing pushed; finish ships the run as ONE link
+  seal --undo <date> -m "why"    undo a wave not yet in base: integrate/<date> is renamed and kept
+                                 (undone/<date>-<epoch>), its cards stay in review/ for a fresh wave
   sync                           publish: pr only — after the human merges the ship PR, catch base up; silent unless it acts
   seal --sync [<date>]           publish: pr only — finish the wave after the human merges the PR
                                  (MERGE COMMIT strategy, never squash): verify every [<ID>] subject
@@ -230,7 +247,8 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  origin answers · gh signed in (publish: pr, or the plan names gh) ·
                                  every risk: high card and ask scope the plan's yes does not cover ·
                                  the measured suite time. ✅ / ⛔ needs you: lines, then preflight: clear
-                                 (rc 0) or preflight: <n> need you (rc 1)
+                                 (rc 0) or preflight: <n> need you (rc 1). --covers [<draft.md>…]: prints
+                                 what the plan's yes covers instead (## What your yes covers), rc 0
   defer -m "why" -- <cmd…>       park a command for the close: one line in .polaris/run/deferred.tsv;
                                  finish lists it. No -m or no command → usage, rc 1, nothing written
   step add <slug> --kind prod|publish|content -m "<what>" [-- <cmd…>]
@@ -249,6 +267,9 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  line per slowing setting. --plan: a plan's cards (board + drafts named),
                                  waves on its critical path and lanes, priced with this project's medians
                                  against target_minutes: (default 60); over it → the re-cut line. Read-only
+  speed --session [<title|path>]
+                                 one Claude Code session (the newest, or by title words or .jsonl path):
+                                 where its time went, helpers alive, and helpers that ran off their routed model
   tune                           what slows this project, one line each with the one step that fixes it
                                  (cards: waiting chains that fold · layout: the pass is due · lanes ·
                                  landing · checks · behind · context). rc 0 = nothing to do, 1 = findings.
@@ -304,6 +325,8 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  listed as skipped; writes nothing. --apply writes those rows
                                  (tagged [scaffold]) and sets test_select: when it is unset — on
                                  <base> only; nothing is committed for you
+  surfaces --remove <glob> -m "why"
+                                 remove every row whose surface is exactly <glob>, committed; primary only
   shots                          rebuild .polaris/shots/INDEX.md — every screenshot this repo has
                                  taken, grouped by screen, newest first, before beside after with
                                  the caption underneath. Open it in VS Code's Markdown preview.
@@ -319,6 +342,9 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  the changed paths map to (every changed path needs a row, else
                                  the whole suite runs); the stamp records full|scoped.
                                  --full runs test: verbatim. `finish` runs this for you at the close.
+                                 --clean runs it in a clean copy of the commit (tracked files only;
+                                 default <base>), --ref <ref> picks the commit, --label <scope>
+                                 records the tested tree under that scope
   bg run <name> [--force] [--budget <s>] [--idle <s>] [--serve] [--steps <file>] [-- <cmd…>]
                                  detach a suite past the harness's 600s tool cap and keep working:
                                  a bare CONVENTIONS suite key (test test_fast lint typecheck build
@@ -343,13 +369,15 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  collect it in bounded chunks: status is rc-file-FIRST (0 green ·
                                  1 red · 2 running · 3 unknown: dead pid + no rc — crashed, or
                                  Windows reused the pid); tail = last N (default 20) log lines;
-                                 wait polls ~2s up to --max (default 300 — half the cap), prints
+                                 wait polls ~2s up to --max (default 540 — the tool cap less a margin), prints
                                  the tail + verdict and exits 0/1, or ONE resumable `still
                                  running` line + rc 2 — chunk-resumable, NEVER a question.
                                  Exit 4 = timed out: killed past its budget, one ⛔ line naming the
                                  log and the defer command that parks it. --done waits with no
                                  --max cap (the budget bounds it). reap = do a dead watchdog's kill
-                                 for this folder's jobs past their budget; silent when none
+                                 for this folder's jobs past their budget; silent when none.
+                                 reap <name> also closes a job whose runner died with no verdict:
+                                 rc 1 (red), a log line saying so, and finish stops waiting on it
   reap [--dry-run]               stop what POLARIS started and left behind — leaked jobs, goldens past
                                  any deadline, lanes of cards no longer active — whole tree, never by
                                  name; one reaped: line each (.polaris/bg/reaped.tsv). --dry-run lists
@@ -361,18 +389,22 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  run a long command safely: bg run + bg wait in one call (wait up to
                                  --max, default 150 s; name w-<epoch>), exits with bg wait's code
                                  (0 green · 1 red · 2 running · 3 unknown · 4 hung/timed out); still
-                                 running → ONE line: still running — bash ops/polaris bg wait <n> --max 120
-  finish [--force]               is the RUN over? The LAST command of every lane. Nothing building,
+                                 running → ONE line: still running — bash ops/polaris bg wait <n>
+  finish [--plan <slug>] [--force]
+                                 is the RUN over? The LAST command of every lane. Nothing building,
                                  nothing waiting to land, ready/ drained per drain:, no unmerged
                                  integrate/<date>, no orphan lock, clean tree on base, qa green.
                                  rc 0 = complete (the notify: done hook fires, exactly once per
                                  finished state) and the agent may open its reply with the
                                  `# 🎉 Complete!` H1; rc 1 names every pending thing, and there is
                                  no H1. `caveat:` lines are not gates — the close must mention them.
+                                 --plan <slug> closes that plan only: its cards are counted, other
+                                 plans' open cards are named, never waited on
   dash [--port N]                live read-only board at http://127.0.0.1:7373 (needs python3)
-  fleet <N> [--loop] [--launch] [--dry-run]
+  fleet <N> [--loop] [--launch] [--dry-run] | fleet --cap
                                  print N Builder kickoffs; --launch opens a session per task in
-                                 tmux windows or Windows Terminal panes (--dry-run previews the command)
+                                 tmux windows or Windows Terminal panes (--dry-run previews the command).
+                                 --cap: prints the lane cap (autolaunch_max, or max = CPUs minus 1, at least 2)
   upgrade                        migrate an OLD BOARD (v3/v4→v5). Idempotent. Downloads NOTHING.
                                    want a newer KIT? that is `update` — one letter, unrelated job.
   adopt                          append a COMMENTED stub to ops/CONVENTIONS.md for every key this
@@ -583,6 +615,7 @@ case "${1:-}" in
   verify)     shift; cmd_verify "$@";;
   handoff)    shift; awake_ensure || true; cmd_handoff "$@";;
   release)    shift; cmd_release "$@";;
+  unblock)    shift; cmd_unblock "$@";;
   park)       shift; cmd_park "$@";;
   unpark)     shift; cmd_unpark "$@";;
   tune)       shift 2>/dev/null || true; cmd_tune "$@";;   # no update_check_maybe: read-only report, its one write is .polaris/tune-due

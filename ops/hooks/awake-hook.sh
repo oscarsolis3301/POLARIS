@@ -249,6 +249,34 @@ EOF
   ( cd "$p" 2>/dev/null && bash "$p/ops/polaris" notify-gate stall ) </dev/null >/dev/null 2>&1 &
   return 0
 }
+_ah_flat() { # $1 repo, $2 now: the flatline alarm (arc-speed § 7), armed or not. Cards in active/, no rc-less
+  # job, and the repo's newest session beat (AH_RB) flatline_minutes old → .polaris/run/flatline + ONE notify-gate
+  # stall. Told once per beat: it fires again only after a newer beat than the one the file records.
+  local p="$1" now="$2" f k=0 d beat=0 line m fm fb='' x
+  for f in "$p"/ops/board/active/*.md; do [ -f "$f" ] && k=$(( k + 1 )); done
+  [ "$k" -gt 0 ] || return 0
+  for d in "$p"/.polaris/bg/*/; do [ -d "$d" ] && [ ! -f "${d}rc" ] && return 0; done
+  _ah_cfg "$p" flatline_minutes 10; fm="$REPLY"; case "$fm" in ''|*[!0-9]*) fm=10;; esac
+  [ "$fm" -gt 0 ] || return 0
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    [ "${line%%	*}" = "$p" ] || continue
+    m="${line##*	}"; case "$m" in ''|*[!0-9]*) continue;; esac
+    [ "$m" -gt "$beat" ] && beat="$m"
+  done <<EOF
+$AH_RB
+EOF
+  [ $(( now - beat )) -ge $(( fm * 60 )) ] || return 0
+  if [ -f "$p/.polaris/run/flatline" ]; then
+    IFS='	' read -r x fb x < "$p/.polaris/run/flatline" 2>/dev/null || true
+    fb="${fb%$'\r'}"; case "$fb" in ''|*[!0-9]*) fb='';; esac
+    [ -n "$fb" ] && [ "$beat" -le "$fb" ] && return 0
+  fi
+  mkdir -p "$p/.polaris/run" 2>/dev/null || true
+  printf '%s\t%s\t%s\n' "$now" "$beat" "no output for $fm min with $k card(s) active" > "$p/.polaris/run/flatline" 2>/dev/null || return 0
+  ( cd "$p" 2>/dev/null && bash "$p/ops/polaris" notify-gate stall ) </dev/null >/dev/null 2>&1 &
+  return 0
+}
 ah_verdict() { # ONE pass over the registry → AH_VERDICT active|quiet, plus the counts for `status`.
   # A session's real beat is its transcript's mtime OR the newest <sid>/subagents/*.jsonl: the
   # top-level transcript goes stale for the whole length of a subagent run, which is exactly when
@@ -280,6 +308,7 @@ ah_verdict() { # ONE pass over the registry → AH_VERDICT active|quiet, plus th
     p=''; read -r p < "$f" || true
     if [ -z "$p" ] || [ ! -d "$p" ]; then rm -f "$f"; continue; fi
     AH_REPOS=$(( AH_REPOS + 1 ))
+    _ah_flat "$p" "$now"
     if _ah_armed "$p" "$now"; then AH_ACTIVE=$(( AH_ACTIVE + 1 )); _ah_run "$p" "$now" "$REPLY"; fi
     [ "$AH_ACTIVE" -gt 0 ] && continue
     for d in "$p"/.polaris/bg/*/; do

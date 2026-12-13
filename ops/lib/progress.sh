@@ -227,9 +227,10 @@ cmd_beat() { # beat <ID> -m "<what>" | beat --job <name> -m "<what>" — a sign 
 
 cmd_watch() { # watch [--name <n>] [--max <s>] [--idle <s>] -- <cmd…> — `bg run` + `bg wait` in one
   # call (never-stall § 4.2): the command runs as a watched background job; the wait is bounded
-  # (default 150 s) and exits with bg wait's code. Still running → ONE resumable `--max 120` line.
+  # (default 150 s) and exits with bg wait's code. Still running → bg wait's ONE resumable line, as is
+  # (faster-lanes § 6: the plain `bg wait <n>` collects the rest in one call).
   # --idle <s> rides through to bg run (this job's no-progress kill, § 2.4).
-  local u='usage: polaris watch [--name <n>] [--max <s>] -- <cmd…>' n="" max=150 idle="" dd="" l r
+  local u='usage: polaris watch [--name <n>] [--max <s>] -- <cmd…>' n="" max=150 idle="" dd=""
   while [ $# -gt 0 ]; do
     case "$1" in
       --name) [ $# -ge 2 ] || die "$u"; n="$2"; shift 2;;
@@ -243,12 +244,7 @@ cmd_watch() { # watch [--name <n>] [--max <s>] [--idle <s>] -- <cmd…> — `bg 
   case "$max" in ''|*[!0-9]*) die "watch: --max takes seconds, got '$max'";; esac
   [ -n "$n" ] || n="w-$(date +%s)"
   if [ -n "$idle" ]; then bg_run "$n" --idle "$idle" -- "$@"; else bg_run "$n" -- "$@"; fi
-  bg_wait "$n" --max "$max" | while IFS= read -r l; do
-    [ "$l" != "still running — bash ops/polaris bg wait $n" ] || l="$l --max 120"
-    printf '%s\n' "$l"
-  done
-  r="${PIPESTATUS[0]}"
-  return "$r"
+  bg_wait "$n" --max "$max"
 }
 
 _progress_long() { # _progress_long <name> <dir> — bg wait's green verdict (never-stall § 4.3): a job

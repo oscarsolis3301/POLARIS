@@ -82,7 +82,7 @@ if grep -q '^update_hops_hint()' "$TARGET/ops/lib/admin.sh" 2>/dev/null \
    && grep -q 'tune-due' "$TARGET/ops/lib/admin.sh" 2>/dev/null; then PRE_HINT_FN=1; fi
 
 # --- ops/ ---------------------------------------------------------------------
-KIT_CODE="polaris dashboard.py index.py bench.sh PROTOCOL.md MANUAL.md PROMPTS.md VISUAL.md install.sh VERSION KEYS.tsv"  # + roles/ templates/ hooks/ ci/
+KIT_CODE="polaris dashboard.py session_speed.py index.py bench.sh PROTOCOL.md MANUAL.md PROMPTS.md VISUAL.md install.sh VERSION KEYS.tsv"  # + roles/ templates/ hooks/ ci/
                                                                    # (pack.py stays in the kit — never shipped)
 # KEYS.tsv is kit DATA, not board state: the registry of every CONVENTIONS.md key, which `doctor`
 # reads to report what an installed repo is missing and `adopt` reads to offer it. It belongs on
@@ -307,9 +307,12 @@ if [ -f "$KIT/.claude/output-styles/polaris.md" ]; then
   mkdir -p "$TARGET/.claude/output-styles"
   cp "$KIT/.claude/output-styles/polaris.md" "$TARGET/.claude/output-styles/polaris.md"
 fi
-# Agents — the kit's own subagent definitions (walk-away § 3.2: polaris-runner, the job runner).
+# Agents — the kit's own subagent definitions (review-gate: polaris-reviewer, the separate reviewer).
 # Ours by path, replaced on every install; any other agent file in the folder is the human's. Silent:
 # it rides the .claude/ line below, and a fresh install prints no extra line for it.
+# The job runner the kit shipped before 7.4.0 is gone (faster-lanes § 7): its one exact file goes at
+# the next update, silently; no other agent file is touched.
+rm -f "$TARGET/.claude/agents/polaris-runner.md"
 for _f in "$KIT"/.claude/agents/*.md; do
   [ -f "$_f" ] || continue
   mkdir -p "$TARGET/.claude/agents"

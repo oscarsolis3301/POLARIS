@@ -263,8 +263,10 @@ bgwatch_reap() { # bgwatch_reap [<name>] — `bg reap`: for every rc-less job of
   # watchdog is dead, or overdue by 15 s (stuck: a slept laptop). Inside the budget, the idle rule
   # (never-stall § 2.6): watchdog dead or its wtick over 180 s old, and no sign of work (prog/silent,
   # else the attempt's start) for the idle kill → the hung line + the idle verdict, never a retry. A
-  # live watchdog owns its job; a --serve job is never reaped. One `reaped: <name>` line per job;
-  # nothing to reap → silent, rc 0. A crashed job (dead runner) has nothing to kill: it stays rc 3.
+  # live watchdog owns its job; a --serve job, or one whose record shows it ended (an rc or an end
+  # file, no-dead-ends § 19), is never reaped. One `reaped: <name>` line per job;
+  # nothing to reap → silent, rc 0. A crashed job (dead runner) has nothing to kill: bare `bg reap`
+  # leaves it rc 3; `bg reap <name>` closes it red (_bgwatch_crashed, kit-gaps.md § 3).
   local root="$PRIMARY/.polaris/bg" d n c me b s a p wp now="" t k m x f B='\'
   me="${PWD//"$B"//}"
   for d in "$root"/*/; do
@@ -272,9 +274,12 @@ bgwatch_reap() { # bgwatch_reap [<name>] — `bg reap`: for every rc-less job of
     [ -e "$d" ] || break
     d="${d%/}"; n="${d##*/}"
     [ -z "${1:-}" ] || [ "$n" = "$1" ] || continue
-    [ -f "$d/rc" ] || [ -f "$d/serve" ] && continue
+    [ -f "$d/rc" ] || [ -f "$d/end" ] || [ -f "$d/serve" ] && continue
     p=""; read -r p 2>/dev/null < "$d/pid" || true; p="${p%$'\r'}"
-    bg_alive "$p" && _bgwatch_mine "$p" "$d/stamp" || continue
+    if ! { bg_alive "$p" && _bgwatch_mine "$p" "$d/stamp"; }; then
+      [ -n "${1:-}" ] && _bgwatch_crashed "$d" "$n"
+      continue
+    fi
     c=""; IFS= read -r c 2>/dev/null < "$d/cwd" || true; c="${c%$'\r'}"; c="${c//"$B"//}"
     _bgwatch_same "$c" "$me" || continue
     b=""; read -r b 2>/dev/null < "$d/budget" || true; b="${b%$'\r'}"
@@ -312,6 +317,23 @@ bgwatch_reap() { # bgwatch_reap [<name>] — `bg reap`: for every rc-less job of
   return 0
 }
 
+_bgwatch_crashed() { # _bgwatch_crashed <dir> <name> — `bg reap <name>` on an rc-less, non-serve job whose
+  # runner is already gone (kit-gaps.md § 3): when its watchdog is not alive either and its attempt
+  # started over 10 s ago, write rc 1 + a log line and say so. Nothing is killed; the job's cwd is not
+  # checked (a dead runner has no owner left to protect). Anything else → silent, nothing written.
+  local d="$1" w="" s="" now
+  read -r w 2>/dev/null < "$d/wpid" || true; w="${w%$'\r'}"
+  bg_alive "$w" && return 0
+  read -r s 2>/dev/null < "$d/astart" || read -r s 2>/dev/null < "$d/start" || true; s="${s%$'\r'}"
+  case "$s" in ''|*[!0-9]*) return 0;; esac
+  now="$(date +%s)"
+  [ $(( now - s )) -gt 10 ] || return 0
+  printf 'bg: runner gone with no verdict — closed as crashed by bg reap\n' >> "$d/log"
+  printf '1\n' > "$d/rc"
+  printf 'reaped: %s (crashed — runner gone, no verdict; closed red)\n' "$2"
+  return 0
+}
+
 _bgwatch_same() { # _bgwatch_same <path> <path> — the same folder? `\` already folded to `/`; a leading
   # /<letter>/ reads as <letter>:/, and the compare ignores case (Windows spells one folder both ways).
   local x="$1" y="$2" m=0 k=1
@@ -325,13 +347,14 @@ _bgwatch_same() { # _bgwatch_same <path> <path> — the same folder? `\` already
 
 _bgwatch_reaper() { # _bgwatch_reaper [--dry-run] — `polaris reap` (never-stall § 12.3): stops ONLY what
   # POLARIS started and marked, each whole tree through _bgwatch_kill, never by name, never this shell or
-  # a caller of it: (1) a job of THIS repo (its dir's pid/wpid) — runner alive with no rc and its
-  # watchdog gone, or either still alive a minute past the rc (a --serve job never); (2) a golden — its
+  # a caller of it: (1) a job of THIS repo (its dir's pid) — runner alive and still the process its stamp
+  # names, its watchdog gone. A job whose record shows it ended (an rc or an end file), a job with no
+  # stamp, or a --serve job is never proposed or killed (no-dead-ends § 19); (2) a golden — its
   # POLARIS_GOLDEN_TAG=<name>-<epoch>-<n> older than any check deadline (1 h); (3) a dead lane — started
   # in (PWD) this repo's .polaris/wt/<ID> while card <ID> is not active. Only the top of each marked tree
   # is named. One `reaped: <why> (pid <p>)` line each, appended to .polaris/bg/reaped.tsv as
   # <epoch>\t<pid>\t<why>; --dry-run says `would reap:` and stops nothing. Nothing → silent, rc 0.
-  local dry="" now me d n p w x e s v t id h="" sp="" L="" T="$POLARIS_TAB" N=$'\n' B='\' o="$PRIMARY/.polaris/bg"
+  local dry="" now me d n p w x s v t id h="" sp="" L="" T="$POLARIS_TAB" N=$'\n' B='\' o="$PRIMARY/.polaris/bg"
   [ "${1:-}" = --dry-run ] && dry=1
   now="$(date +%s)"; _BGW_PS="$(ps -ef 2>/dev/null)"; export _BGW_PS
   me=" $(awk -v r="$$" 'BEGIN { n = split(ENVIRON["_BGW_PS"], a, "\n"); for (i = 2; i <= n; i++) { split(a[i], f, " "); pp[f[2]] = f[3] }
@@ -339,15 +362,12 @@ _bgwatch_reaper() { # _bgwatch_reaper [--dry-run] — `polaris reap` (never-stal
   for d in "$o"/*/; do
     [ -e "$d" ] || break
     d="${d%/}"; n="${d##*/}"; [ -f "$d/serve" ] && continue
-    e=""; read -r e 2>/dev/null < "$d/end" || true; e="${e%$'\r'}"; case "$e" in ''|*[!0-9]*) e="$now";; esac
+    [ -f "$d/rc" ] || [ -f "$d/end" ] && continue
+    [ -s "$d/stamp" ] || continue
     w=""; read -r w 2>/dev/null < "$d/wpid" || true; w="${w%$'\r'}"
-    for x in pid wpid; do
-      p=""; read -r p 2>/dev/null < "$d/$x" || true; p="${p%$'\r'}"
-      bg_alive "$p" || continue
-      t=stamp; [ "$x" = wpid ] && t=wstamp; _bgwatch_mine "$p" "$d/$t" || continue
-      if [ -f "$d/rc" ]; then [ $(( now - e )) -gt 60 ] && L="$L$p${T}job $n: its $x still runs $(bg_age $(( now - e ))) after the job ended$N"
-      elif [ "$x" = pid ] && ! bg_alive "$w"; then L="$L$p${T}job $n: running with no watchdog and no verdict$N"; fi
-    done
+    p=""; read -r p 2>/dev/null < "$d/pid" || true; p="${p%$'\r'}"
+    bg_alive "$p" && _bgwatch_mine "$p" "$d/stamp" || continue
+    bg_alive "$w" || L="$L$p${T}job $n: running with no watchdog and no verdict$N"
   done
   sp="$PRIMARY$N/${PRIMARY:0:1}${PRIMARY:2}$N${PRIMARY:1:1}:${PRIMARY:2}"
   command -v cygpath >/dev/null 2>&1 && sp="$sp$N$(cygpath -u "$PRIMARY" 2>/dev/null)"

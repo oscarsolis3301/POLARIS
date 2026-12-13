@@ -1021,8 +1021,33 @@ find_claude_windows() { # pane command wt.exe can actually launch. wt hands its 
   fi
   return 1
 }
-cmd_fleet() { # fleet <N> [--loop] [--launch] [--dry-run] — print N Builder kickoffs; --launch opens them
+_lane_cpus() { # the machine's logical CPUs (arc-speed.md § 3): POLARIS_LANE_CAP_CPUS → nproc → getconf → $NUMBER_OF_PROCESSORS → 4
+  local c="${POLARIS_LANE_CAP_CPUS:-}"
+  case "$c" in ''|*[!0-9]*) c="$(nproc 2>/dev/null || true)";; esac
+  case "$c" in ''|*[!0-9]*) c="$(getconf _NPROCESSORS_ONLN 2>/dev/null || true)";; esac
+  case "$c" in ''|*[!0-9]*) c="${NUMBER_OF_PROCESSORS:-}";; esac
+  case "$c" in ''|*[!0-9]*|0) c=4;; esac
+  printf '%s\n' "$c"
+}
+lane_cap() { # prints ONE integer: autolaunch_max when a number; `max` → logical CPUs minus 1, at least 2; else 5
+  local v c; v="$(cfg autolaunch_max 5)"
+  case "$v" in
+    max) c="$(_lane_cpus)"; c=$((c - 1)); [ "$c" -ge 2 ] || c=2; printf '%s\n' "$c";;
+    ''|*[!0-9]*) printf '5\n';;
+    *) printf '%s\n' "$((10#$v))";;
+  esac
+}
+cmd_fleet() { # fleet <N> [--loop] [--launch] [--dry-run] | fleet --cap — print N Builder kickoffs; --launch opens them
   local n="" loop="" launch="" dry="" i
+  if [ "${1:-}" = "--cap" ] && [ $# -eq 1 ]; then   # arc-speed.md § 3: ONE line, rc 0, no launch
+    local v; v="$(cfg autolaunch_max 5)"
+    case "$v" in
+      max) printf 'lanes: %s (autolaunch_max: max — %s CPUs)\n' "$(lane_cap)" "$(_lane_cpus)";;
+      ''|*[!0-9]*) printf 'lanes: %s (autolaunch_max: 5)\n' "$(lane_cap)";;
+      *) printf 'lanes: %s (autolaunch_max: %s)\n' "$(lane_cap)" "$(lane_cap)";;
+    esac
+    return 0
+  fi
   while [ $# -gt 0 ]; do
     case "$1" in
       --loop)    loop=" Run in loop mode.";;
@@ -1060,7 +1085,7 @@ cmd_fleet() { # fleet <N> [--loop] [--launch] [--dry-run] — print N Builder ki
   fi
 
   # Cap auto-launched sessions — screen + cost discipline. The printed kickoff above stays uncapped.
-  local cap launch_n; cap="$(cfg autolaunch_max 5)"; case "$cap" in ''|*[!0-9]*) cap=5;; esac   # T-088: 3 → 5, re-sized for 5 lanes
+  local cap launch_n; cap="$(lane_cap)"   # T-088: 3 → 5, re-sized for 5 lanes; T-420: `max` → the machine (arc-speed.md § 3)
   launch_n="$n"; [ "$launch_n" -gt "$cap" ] && launch_n="$cap"
 
   # Model routing (ops/contracts/model-routing.md § Consumers): panes claim RACILY — any pane may

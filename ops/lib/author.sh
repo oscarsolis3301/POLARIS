@@ -15,7 +15,7 @@ cmd_new() { # new [--retire <map>] <draft.md> [<draft.md>…] — every check fi
   # per-draft and per-board-task arrays, plus the helpers' out-values — the _new_* helpers fill these
   # by dynamic scope, so nothing outlives the call
   local _np _nid _npts _nown _ndep _ncol _nout _nplan _bid _bcol _bown _NV _NO _NM _NX _nxt _nxl _NS _NW
-  local _RP="" _RK=0 _RL="" _RS="" _nrw nd
+  local _RP="" _RK=0 _RL="" _RS="" _nrw nd _nnote
   # smooth.md § 2.3: a draft waiting on another draft's preset id files after it, whatever order they
   # were named in — so a later draft is never refused for a dependency the call itself holds
   _new_sort "$@"; set -- "${_NS[@]}"
@@ -68,10 +68,18 @@ cmd_new() { # new [--retire <map>] <draft.md> [<draft.md>…] — every check fi
       _new_own "$f"; _bown[$nb]="$_NO"; nb=$((nb+1))
     done
   done
+  # approve-once.md § 2.1: the plan record, BEFORE the ready gate reads the board — a card the record lists
+  # is approved for its `ask` scopes there. Rides the one board commit below; lines go to stderr. Until that
+  # commit holds the cards, a die undoes every record write of this call (amend-T-434 § 2.1, low 4).
+  local _nrec="" _nrec_slugs="" _nrec_made="" _nrec_np=0 _nrec_p _nrec_c _nnobind _nrec_unb="" _nrec_fut=""
+  trap '_new_record_undo; on_die' EXIT
+  i=0
+  while [ "$i" -lt "$n" ]; do _new_record "$i"; i=$((i+1)); done
   i=0
   while [ "$i" -lt "$n" ]; do _new_place "$i"; ids="$ids ${_nid[$i]}"; i=$((i+1)); done
   # the moved set carries EVENTS.ndjson, so every `evt new` rides this one commit
   board_commit "chore(board): new${ids}${_RL:+ · retire$_RL}"
+  trap on_die EXIT   # the cards are on the board ref with their record rows: nothing to undo any more
   printf '%s' "$_RS"
   # The lines go out once the commit holds the tasks, BEFORE the push: if sync_board then gives up, the
   # caller still learns the IDs it filed — re-running `new` on the same drafts would file them twice.
@@ -81,15 +89,154 @@ cmd_new() { # new [--retire <map>] <draft.md> [<draft.md>…] — every check fi
     if [ -n "${_nxl[$i]:-}" ]; then printf '%s' "${_nxl[$i]}" >&2; fi   # § 1.1: stderr, so `check` pins stay put
     i=$((i+1))
   done
+  if [ -n "$_nrec" ]; then printf '%s' "$_nrec" >&2; fi   # § 2.1: stderr, so `new`'s stdout stays byte-unchanged
   # away.md § 4: a task filed in this session after the plan's approval is that plan's — bind its slug
   # to the approval on record (none on record ⇒ nothing; builtins only, no output).
   i=0
-  while [ "$i" -lt "$n" ]; do _presence_bind "${_nplan[$i]}"; i=$((i+1)); done
+  # amend-T-434 § 2.1: an unbound plan-mode mark this call met and used for no record is spent — a line
+  # no slug can be, so every later plan is refused by it (_presence_has never matches it). no-dead-ends
+  # § 14: only a card that reached the mark's own step (7: no record, a plan mark) sets _nrec_unb — a call
+  # whose cards were all refused by steps 2-5, or were follow-ups of a bound plan (4), spends nothing.
+  if [ -n "$_nrec_unb" ] && [ -z "$_nrec_made" ]; then
+    _presence_file
+    if [ -n "$PRESENCE_F" ] && [ -f "$PRESENCE_F.approved" ]; then { printf '#spent\n' >> "$PRESENCE_F.approved"; } 2>/dev/null || true; fi
+  fi
+  # amend-T-434 § 2.1: a card the record refused is not bound — a plan-mode yes stays one plan's yes
+  while [ "$i" -lt "$n" ]; do [ -n "${_nnobind[$i]:-}" ] || _presence_bind "${_nplan[$i]}"; i=$((i+1)); done
   sync_board
   mutex_off; trap - EXIT
   # smooth.md § 1.3: advice, read off the filed cards once the board is free again — it never moves one
   _new_reach_block
   _new_sibling_block   # never-stall § 16.2: the usual sibling a card does not hold
+}
+
+_NEW_MARK_FRESH_S=7200   # amend-T-434: an unbound plan-mode mark creates a record within 2 hours of its epoch
+                         # only (POLARIS_MARK_FRESH_S overrides it for goldens — nothing else sets it)
+
+_new_record() { # _new_record <i> — approve-once.md § 2.1 (+ amend-T-437, amend-T-434) for draft <i>: write
+  # its plan record rows, or nothing. Only a session mark counts as the owner's yes, and it is needed only
+  # to CREATE a record: a session already bound (a `session` row) keeps adding `card` rows after its mark
+  # is cleared. A plan-source mark creates ONE plan's record — the plan its lines 2+ name, or the first
+  # one filed; an auto mark covers every plan of its run. A session with no `session` row on an existing
+  # record never adds itself. Caller holds the mutex; lines into _nrec; a refused card gets _nnobind.
+  local slug="${_nplan[$1]}" id="${_nid[$1]}" sid="${CLAUDE_CODE_SESSION_ID:-}" ep="" src="" words="" day
+  local f l1="" first now ttl en=0
+  # no-dead-ends § 16: a note card owns nothing and is never covered — no row, no record, no bind, no spend
+  if [ -n "${_nnote[$1]:-}" ]; then _nnobind[$1]=1; return 0; fi
+  [ "$(cfg autonomy trusted)" = standard ] && return 0          # 1. the opt-out stays a full opt-out
+  case "$sid" in ''|*[!A-Za-z0-9_-]*) return 0;; esac            # 2a. no valid session
+  if _presence_mark; then   # the kit's one reader of line 1 (presence.sh): the source as the kit reads it
+    ep="$PRESENCE_MARK_EPOCH"; src="$PRESENCE_MARK_SRC"
+    now="${EPOCHSECONDS:-$(date +%s)}"
+    case "$now" in ''|*[!0-9]*) now=0;; esac
+    # the epoch as base 10 without its leading zeros (a bare 0… would read as octal); longer than now's
+    # digits is ahead of now whatever its value, so the arithmetic below never overflows
+    en="${ep#"${ep%%[!0]*}"}"; [ -n "$en" ] || en=0
+    # no-dead-ends § 14: a mark more than 300 s ahead of now is no mark (fail closed); so is a clock not read
+    # — and the card is not bound to it either, so that mark never becomes this plan's yes later
+    if [ "$now" -eq 0 ] || [ "${#en}" -gt "${#now}" ] || [ $((en - now)) -gt 300 ]; then
+      ep=""; src=""; en=0; _nnobind[$1]=1
+      if [ -z "$_nrec_fut" ]; then _nrec_fut=1   # said once per call, so the owner hears it now, not at landing
+        _nrec="${_nrec}⚠ this session's approval is dated more than 300 s ahead of the clock, so it was not used — check the clock; the rest goes on$_NL"
+      fi
+    fi
+  fi
+  case "$src" in
+    auto) words="a run started in auto mode with no plan shown";;
+    plan) words="the owner approved the plan in this session";;
+  esac
+  if ! f="$(_plan_record_path "$slug")"; then                    # a slug no record can be kept for
+    if [ -n "$src" ]; then _nnobind[$1]=1
+      _nrec="${_nrec}⚠ $id: not covered — plan: $slug is not a plan slug (letters, digits, . _ -), so no approval can be kept for it; the rest goes on$_NL"
+    fi
+    return 0
+  fi
+  if [ -e "$f" ]; then
+    { IFS= read -r l1 < "$f"; } 2>/dev/null || true
+    if ! _plan_record_ok "${l1%$'\r'}"; then                     # not a record at all: fail closed
+      if [ -n "$src" ]; then _nnobind[$1]=1
+        _nrec="${_nrec}⚠ $id: not covered — the record for plan $slug is not valid (its line 1 is no approved row); it is set aside when it needs a yes, the rest goes on$_NL"
+      fi
+      return 0
+    fi
+    if _plan_record_lists "$slug" session "$sid"; then           # 4. this session is bound to it
+      # a fresh, unbound plan mark is a NEW yes for some other plan: a follow-up (covered by its session
+      # row already) must not bind its plan onto it, or the plan that yes was for would be refused
+      if [ "$src" = plan ] && [ -z "$PRESENCE_MARK_USED" ]; then _nnobind[$1]=1; fi
+      _plan_record_lists "$slug" card "$id" && return 0
+      _new_record_keep "$f"
+      _plan_record_append "$slug" card "$id" "$sid" "$(date +%F)" || die "new: could not write the plan record for $slug"
+      return 0
+    fi
+    [ -n "$src" ] || return 0                                     # 2b. no mark, not bound
+    _nnobind[$1]=1                                                # 5. another session's approval
+    _nrec="${_nrec}⚠ $id: not covered — plan $slug was approved in another session; it is set aside when it needs a yes, the rest goes on$_NL"
+    return 0
+  fi
+  [ -n "$src" ] || return 0                                       # 2b. no mark: nothing to create
+  if [ "$src" = plan ]; then                                      # one plan-source mark, one plan
+    # 7. this card reached an unbound mark: if the call creates no record at all, cmd_new spends it
+    [ -n "$PRESENCE_MARK_USED" ] || _nrec_unb=1
+    first="$PRESENCE_MARK_FIRST"
+    [ -n "$first" ] || first="${_nrec_slugs%% *}"   # this call already created the first plan's record
+    if [ -n "$PRESENCE_MARK_USED$first" ] && ! _presence_has "$slug"; then
+      _nnobind[$1]=1
+      if [ -n "$first" ]; then
+        _nrec="${_nrec}⚠ $id: not covered — this session's approval was for plan $first; plan $slug needs its own yes, the rest goes on$_NL"
+      else   # lines 2+ hold only `#spent`
+        _nrec="${_nrec}⚠ $id: not covered — this session's approval was used up with no plan; plan $slug needs its own yes, the rest goes on$_NL"
+      fi
+      return 0
+    fi
+    if [ -z "$PRESENCE_MARK_USED$first" ]; then                    # unbound: fresh for _NEW_MARK_FRESH_S only
+      ttl="${POLARIS_MARK_FRESH_S:-}"
+      case "$ttl" in ''|*[!0-9]*) ttl="$_NEW_MARK_FRESH_S";; esac   # anything odd → the constant, never open
+      if [ "$now" -eq 0 ] || [ $((now - en)) -gt "$ttl" ]; then
+        _nnobind[$1]=1
+        _nrec="${_nrec}⚠ $id: not covered — this session's approval is more than 2 hours old and was never used for a plan; plan $slug needs its own yes, the rest goes on$_NL"
+        return 0
+      fi
+    fi
+  fi
+  day="$(date +%F)"                                               # 3. create it
+  who
+  _nrec_made="$_nrec_made$f$_NL"; _nrec_slugs="$_nrec_slugs${_nrec_slugs:+ }$slug"
+  _plan_record_append "$slug" approved "$ep" "$src" "$sid" "$WHO" "$day" "$words" \
+    && _plan_record_append "$slug" session "$sid" "$day" \
+    && _plan_record_append "$slug" card "$id" "$sid" "$day" \
+    || die "new: could not write the plan record for $slug"
+  # never-stall § 14.1: a plan shown and approved covers the release steps recorded now; auto shows none
+  if [ "$src" = plan ]; then
+    _new_record_keep "$(_steps_file "$slug")"
+    _steps_approve "$slug" "$WHO" "$day"
+  fi
+  _nrec="${_nrec}approved: plan $slug — the owner's yes ($src) is on record; it covers every card of this plan, whenever it is filed$_NL"
+  return 0
+}
+
+_new_record_keep() { # _new_record_keep <file> — keep <file>'s bytes once per call, before the first write,
+  # so _new_record_undo can put them back. A file that does not exist yet is not kept (undo removes it
+  # only when this call created it as a record). Builtins only: bash 3.2 arrays, no fork.
+  local k=0 c="" l
+  [ -f "$1" ] || return 0
+  while [ "$k" -lt "$_nrec_np" ]; do [ "${_nrec_p[$k]}" = "$1" ] && return 0; k=$((k+1)); done
+  while IFS= read -r l || [ -n "$l" ]; do c="$c$l$_NL"; done < "$1"
+  _nrec_p[$_nrec_np]="$1"; _nrec_c[$_nrec_np]="$c"; _nrec_np=$((_nrec_np+1))
+  return 0
+}
+
+_new_record_undo() { # _new_record_undo — EXIT trap while `new` holds record writes not yet committed: remove
+  # the records this call created and put back every file it kept. rc 0 always, never a die.
+  # restore first, remove second: a record created AND then kept by a later card of this call goes
+  local f k=0
+  while [ "$k" -lt "${_nrec_np:-0}" ]; do
+    printf '%s' "${_nrec_c[$k]}" > "${_nrec_p[$k]}" 2>/dev/null || true
+    k=$((k+1))
+  done
+  while IFS= read -r f; do [ -n "$f" ] && rm -f "$f"; done <<EOF
+${_nrec_made:-}
+EOF
+  return 0
 }
 
 _new_reach_block() { # _new_reach_block — § 1.3: ONE stderr block of what touches cmd_new's filed cards'
@@ -98,11 +245,37 @@ _new_reach_block() { # _new_reach_block — § 1.3: ONE stderr block of what tou
   while [ "$i" -lt "$n" ]; do
     r="$(_card_reach "$BOARD/${_ncol[$i]}/${_nid[$i]}.md")"
     if [ -n "$r" ]; then
-      out="$out$(printf '%s\n' "$r" | awk -F'\t' -v id="${_nid[$i]}" '
+      # faster-lanes.md § 3.2: a one-file test line names the first line of that file (the primary's
+      # working tree) holding the name — trimmed, TAB as one space, cut to 80 characters with …. Bytes
+      # under LC_ALL=C; a UTF-8 continuation byte (128-191) is no character of its own, so the cut counts
+      # characters on every awk. Unreadable or no match → the line as before.
+      out="$out$(printf '%s\n' "$r" | POLARIS_PRIM="$PRIMARY" LC_ALL=C awk -F'\t' -v id="${_nid[$i]}" '
+        BEGIN { for (c = 128; c < 192; c++) cont[sprintf("%c", c)] = 1 }
+        function cut(s,   i, m, b) {
+          m = 0
+          for (i = 1; i <= length(s); i++) {
+            b = substr(s, i, 1)
+            if (!(b in cont) && ++m > 80) return substr(s, 1, i - 1) "\342\200\246"
+          }
+          return s
+        }
+        function pinned(p, nm,   f, line, l, got) {
+          f = ENVIRON["POLARIS_PRIM"] "/" p; l = 0; got = ""
+          while ((getline line < f) > 0) {
+            l++
+            if (index(line, nm)) {
+              sub(/\r$/, "", line); sub(/^[ \t]+/, "", line); sub(/[ \t]+$/, "", line); gsub(/\t/, " ", line)
+              got = " \342\200\224 line " l ": " cut(line); break
+            }
+          }
+          close(f)
+          return got
+        }
         function say(k, p, nm) {
           if (k == "test" && p ~ /^[0-9]+ test files$/) { sub(/ test files$/, "", p); return "   " id ": " p " test files name " nm }
           if (k == "uses" && p ~ /^[0-9]+ files$/) { sub(/ files$/, "", p); return "   " id ": " p " files use " nm }
-          return "   " id ": " p (k == "test" ? " names " : " uses ") nm
+          if (k == "test") return "   " id ": " p " names " nm pinned(p, nm)
+          return "   " id ": " p " uses " nm
         }
         NF >= 3 { print say($1, $2, $3) }')$_NL"
     fi
@@ -110,6 +283,7 @@ _new_reach_block() { # _new_reach_block — § 1.3: ONE stderr block of what tou
   done
   [ -n "$out" ] || return 0
   printf '%s\n%s' "files that touch these cards' files and are not on files_owned — a builder that must change one returns NEEDS PATH in its first minute:" "$out" >&2
+  printf '%s\n' "   resolve each one: re-cut the card to own the file, or write in the card's Notes why it stays off" >&2
   return 0
 }
 
@@ -304,9 +478,17 @@ _new_check() { # _new_check <i> <arg> — § 3 for ONE draft, in the contract's 
   v=""; IFS= read -r v < "$p" || true
   [ "${v%$'\r'}" = "---" ] || die "new: $a: no frontmatter — the first line must be ---"
   _new_val title "$p"; [ -n "$_NV" ] || die "new: $a: title: is empty"
+  # no-dead-ends § 16: `type: note` with nothing in files_owned is a note card — a plan fact, filed to done/;
+  # it needs no points, risk or contract, and it takes no risk: high and no approval (it changes nothing)
+  local nt=""
+  _new_val type "$p"; v="${_NV%%#*}"; v="${v%"${v##*[! ]}"}"
+  if [ "$v" = note ]; then _new_own "$p"; [ -n "$_NO" ] || nt=1; fi
+  _nnote[$1]="$nt"
   _new_val points "$p"; v="$_NV"
   # hour.md § 6: the one size rule next and drift share — 1-5, or a chain card of up to 13 with steps:
-  if ! _card_ok "$v" "$(fm_list steps "$p")"; then
+  if [ -n "$nt" ]; then
+    [ -z "$v" ] || die "new: $a: points: a note card (type: note, no files_owned) has no points — it changes nothing (got $v)"
+  elif ! _card_ok "$v" "$(fm_list steps "$p")"; then
     case "$_CARD" in
       points) die "new: $a: points: must be 1-5, or up to 13 with steps: (got $v) — split anything bigger";;
       count) die "new: $a: steps: a card over 5 points lists its steps (2 or more, each 1-5 points)";;
@@ -318,22 +500,54 @@ _new_check() { # _new_check <i> <arg> — § 3 for ONE draft, in the contract's 
   _new_val plan "$p"; [ -n "$_NV" ] || die "new: $a: plan: is empty — every task names the plan it belongs to"
   _nplan[$1]="$_NV"
   _new_val risk "$p"
-  case "$_NV" in normal|high) ;; *) die "new: $a: risk: must be normal or high (got $_NV)";; esac
-  _new_own "$p"; [ -n "$_NO" ] || die "new: $a: files_owned: lists nothing"
-  _new_auto; _nxt[$1]="$_NX"
+  if [ -n "$nt" ]; then
+    case "$_NV" in ''|normal) ;; *) die "new: $a: risk: a note card (type: note, no files_owned) is never risk: $_NV — it changes nothing";; esac
+    while IFS= read -r x; do
+      case "$x" in ''|'#'*) ;; *) die "new: $a: approved: a note card (type: note, no files_owned) carries no approval — it changes nothing";; esac
+    done <<EOF
+$(fm_list approved "$p" 2>/dev/null || true)
+EOF
+    _NO=""; _nxt[$1]=""
+  else
+    case "$_NV" in normal|high) ;; *) die "new: $a: risk: must be normal or high (got $_NV)";; esac
+    _new_own "$p"; [ -n "$_NO" ] || die "new: $a: files_owned: lists nothing"
+    _new_auto; _nxt[$1]="$_NX"
+  fi
   _new_val contract "$p"
   [ -z "$_NV" ] || [ -f "$PRIMARY/$_NV" ] || die "new: $a: contract: $_NV does not exist"
+  # faster-lanes.md § 3.1: a quoted verify item runs as one word and fails — the first one refuses the draft
+  x=0
+  while IFS= read -r v; do [ -n "$v" ] || continue
+    x=$((x+1))
+    if v="$(_verify_quoted "$v")"; then die "new: $a: verify: line $x is quoted — write it unquoted: $v"; fi
+  done <<EOF
+$(fm_list verify "$p" 2>/dev/null || true)
+EOF
+  # the plan gate (pulse.sh) lists needs: schema, dependency and delete only — any other value would be filed
+  # without a word and fail much later, so it refuses the draft here; a note card needs nothing at all
+  while IFS= read -r v; do
+    case "$v" in ''|'#'*) continue;; esac
+    [ -z "$nt" ] || die "new: $a: needs: a note card (type: note, no files_owned) needs nothing — it changes nothing (got $v)"
+    case "$v" in schema|dependency|delete) ;; *) die "new: $a: needs: $v is not a value the plan gate knows — use schema, dependency or delete";; esac
+  done <<EOF
+$(fm_list needs "$p" 2>/dev/null || true)
+EOF
   _new_val id "$p"; v="$_NV"; x="${v#T-}"
-  case "$v" in
-    ''|XXX-000) v="";;
-    T-*) case "$x" in ''|*[!0-9]*) die "new: $a: id: $v is not T-<number>";; esac;;
-    *) die "new: $a: id: $v is not T-<number>";;
-  esac
+  if _new_idph "$v"; then v=""   # no-dead-ends § 15: a placeholder is blank — § 4 assigns the next id
+  else
+    case "$v" in
+      T-*) case "$x" in ''|*[!0-9]*) die "new: $a: id: $v is not T-<number>";; esac;;
+      *) die "new: $a: id: $v is not T-<number>";;
+    esac
+  fi
   if [ -n "$v" ]; then
     if task_file "$v" >/dev/null || _new_held "$v" "$1"; then die "new: $a: id: $v is taken"; fi
   fi
   while IFS= read -r x; do [ -n "$x" ] || continue
     task_file "$x" >/dev/null || _new_held "$x" "$1" || die "new: $a: depends_on: $x is no task on the board"
+    [ -z "$nt" ] || die "new: $a: depends_on: a note card (type: note, no files_owned) waits on nothing — it changes nothing (got $x)"
+    # a note is no work: a card waiting on one would count as ready with nothing done
+    if _new_is_note "$x" "$1"; then die "new: $a: depends_on: $x is a note card — it is no work, so nothing can wait on it"; fi
     dl="$dl${dl:+ }$x"
   done <<EOF
 $(dep_ids "$p")
@@ -348,6 +562,15 @@ _new_place() { # _new_place <i> — § 5 + § 6 for draft <i>: a shared file joi
   local id="${_nid[$1]}"
   local own="${_nown[$1]}"
   local deps="${_ndep[$1]}"
+  if [ -n "${_nnote[$1]:-}" ]; then   # no-dead-ends § 16: a note card goes straight to done/ — never claimable
+    f="$BOARD/done/$id.md"
+    cp "${_np[$i]}" "$f"
+    fm_stamp id "$id" "$f"; fm_stamp status done "$f"
+    _ncol[$i]=done
+    evt new "$id" done
+    _nout[$i]="$id done — a note for plan ${_nplan[$i]}"
+    return 0
+  fi
   while [ "$k" -lt "$nb" ]; do _new_add "${_bid[$k]}" "${_bcol[$k]}" "${_bown[$k]}"; k=$((k+1)); done
   k=0
   while [ "$k" -lt "$i" ]; do _new_add "${_nid[$k]}" "${_ncol[$k]}" "${_nown[$k]}"; k=$((k+1)); done
@@ -502,6 +725,26 @@ _new_held() { # _new_held <ID> <n> — rc 0 when one of the first <n> drafts of 
   return 1
 }
 
+_new_idph() { # _new_idph <id> — no-dead-ends § 15: rc 0 when <id> is blank or a placeholder — XXX-000, TBD,
+  # new, NEW, T- and only zeros, or T- and no digit at all. Exact matches only; anything else is rc 1.
+  case "$1" in ''|XXX-000|TBD|new|NEW) return 0;; T-*) ;; *) return 1;; esac
+  case "${1#T-}" in *[0-9]*) ;; *) return 0;; esac   # T-, T-NEW: no digit at all
+  case "${1#T-}" in *[!0]*) return 1;; esac          # a digit and something other than 0: not a placeholder
+  return 0                                           # T-0, T-000: only zeros
+}
+
+_new_is_note() { # _new_is_note <ID> <n> — rc 0 when <ID> is a note card: one of the first <n> drafts of this
+  # `new` call (_nnote), or a board task with type: note and nothing in files_owned. Exact ids only.
+  local j=0 f
+  while [ "$j" -lt "$2" ]; do
+    if [ "${_nid[$j]:-}" = "$1" ]; then [ -n "${_nnote[$j]:-}" ]; return; fi
+    j=$((j+1))
+  done
+  f="$(task_file "$1")" || return 1
+  [ "$(fm_get type "$f" 2>/dev/null || true)" = note ] || return 1
+  [ -z "$(fm_list files_owned "$f" 2>/dev/null || true)" ]
+}
+
 _new_top() { # _new_top <digits> — raise cmd_new's `top` to this number (leading zeros read as base 10)
   case "$1" in ''|*[!0-9]*) return 0;; esac
   if [ $((10#$1)) -gt "$top" ]; then top=$((10#$1)); fi
@@ -544,7 +787,7 @@ _new_sort() { # _new_sort <draft>… — smooth.md § 2.3: the drafts into _NS i
     esac
     _sa[$k]="$x"; _sid[$k]=""; _sdep[$k]=""
     if [ -f "$p" ]; then
-      _new_val id "$p"; case "$_NV" in T-*) _sid[$k]="$_NV";; esac
+      _new_val id "$p"; case "$_NV" in T-*) _new_idph "$_NV" || _sid[$k]="$_NV";; esac   # § 15: a placeholder is no preset
       _sdep[$k]="$(dep_ids "$p" | tr '\n' ' ')"
     fi
     k=$((k+1))
@@ -663,6 +906,7 @@ EOF
       *) die "retire refused: $o is in $c/ — only waiting cards retire";;
     esac
     case "$all" in *" $w "*) die "retire refused: $w is retired too";; esac
+    if _new_is_note "$w" "${n:-0}"; then die "retire refused: $w is a note card — it is no work, so it replaces nothing"; fi
     if ! task_file "$w" >/dev/null; then
       case " $1 " in *" $w "*) ;; *) die "retire refused: $w is no task on the board";; esac
     fi

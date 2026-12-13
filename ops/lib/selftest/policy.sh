@@ -326,7 +326,13 @@ drill_drift() {
     dcd="$(git commit-tree "$dctree" -p main -m 'feat: T-CD work')"
     dcdl="$(printf 'feat(src): cruft drill [T-CD]\n\nLanded-from: %s\n' "$dcd" | git commit-tree "$dctree" -p main)"
     git update-ref refs/heads/main "$dcdl"
-    git branch -f feat/T-CD "$(git commit-tree "$dctree" -p "$dcd" -m 'feat: T-CD unlanded extra')" >/dev/null 2>&1
+    # no-dead-ends § 11 (T-476): the unlanded extra carries a REAL change main lacks (src/cd-extra.txt,
+    # a blob on a private index, so the working tree never moves) — an empty commit holds nothing main
+    # lacks, and drift now says so; this fixture must stay a real divergence.
+    dcdb="$(echo extra | git hash-object -w --stdin)"
+    GIT_INDEX_FILE="$T/idx-cd" git read-tree "$dctree"
+    GIT_INDEX_FILE="$T/idx-cd" git update-index --add --cacheinfo "100644,$dcdb,src/cd-extra.txt"
+    git branch -f feat/T-CD "$(git commit-tree "$(GIT_INDEX_FILE="$T/idx-cd" git write-tree)" -p "$dcd" -m 'feat: T-CD unlanded extra')" >/dev/null 2>&1
     printf -- '---\nid: T-CD\npoints: 1\nstatus: done\nlanded: %s\n---\n' "$dcdl" > ops/board/done/T-CD.md
     dcw="$(git commit-tree "$dctree" -p main -m 'feat: T-CW work')"
     git branch -f feat/T-CW "$dcw" >/dev/null 2>&1
@@ -454,7 +460,13 @@ drill_qa() {
     qcd="$(git commit-tree "$qctree" -p main -m 'feat: T-QD work')"
     qcdl="$(printf 'feat(src): qa cruft drill [T-QD]\n\nLanded-from: %s\n' "$qcd" | git commit-tree "$qctree" -p main)"
     git update-ref refs/heads/main "$qcdl"
-    git branch -f feat/T-QD "$(git commit-tree "$qctree" -p "$qcd" -m 'feat: T-QD unlanded extra')" >/dev/null 2>&1
+    # no-dead-ends § 11 (T-476): the unlanded extra carries a REAL change main lacks (src/qd-extra.txt,
+    # a blob on a private index, so the working tree never moves) — an empty commit holds nothing main
+    # lacks, and drift now says so; this fixture must stay a real divergence.
+    qcdb="$(echo extra | git hash-object -w --stdin)"
+    GIT_INDEX_FILE="$T/idx-qd" git read-tree "$qctree"
+    GIT_INDEX_FILE="$T/idx-qd" git update-index --add --cacheinfo "100644,$qcdb,src/qd-extra.txt"
+    git branch -f feat/T-QD "$(git commit-tree "$(GIT_INDEX_FILE="$T/idx-qd" git write-tree)" -p "$qcd" -m 'feat: T-QD unlanded extra')" >/dev/null 2>&1
     printf -- '---\nid: T-QD\npoints: 1\nstatus: done\nlanded: %s\n---\n' "$qcdl" > ops/board/done/T-QD.md
     qcw="$(git commit-tree "$qctree" -p main -m 'feat: T-QW work')"
     git branch -f feat/T-QW "$qcw" >/dev/null 2>&1
@@ -980,7 +992,7 @@ drill_bg() {
     #    crash nobody collected — and either way the run is NOT over. Invariant 4, mechanically.
     "$SELF" finish > "$T/bx3.out" 2>&1 || true
     grep -q 'background job bxghost' "$T/bx3.out" || { cat "$T/bx3.out"; echo "BG FINISH GUARD FAIL (an uncollected job must be a pending item)"; exit 1; }
-    grep -q 'bg status bxghost' "$T/bx3.out" || { cat "$T/bx3.out"; echo "BG FINISH GUARD FAIL (a dead-pid unknown must name bg status, not bg wait)"; exit 1; }
+    grep -q 'bg reap bxghost' "$T/bx3.out" || { cat "$T/bx3.out"; echo "BG FINISH GUARD FAIL (a dead-pid unknown must name bg reap, not bg wait)"; exit 1; }
     # 7) sweep: a job dir whose start is >24h old is leftover runtime state. BACKDATE it — a drill
     #    that sleeps for a threshold is a drill nobody runs. --fix rotates it; it never deletes.
     printf '%s\n' "$(( $(date +%s) - 90000 ))" > .polaris/bg/bxred/start
