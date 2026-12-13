@@ -2550,3 +2550,4 @@
 {"ts":1797161614,"ev":"note","id":"T-487","who":"oscar@Dino","note":""}
 {"ts":1797161617,"ev":"note","id":"T-487","who":"oscar@Dino","note":""}
 {"ts":1797162568,"ev":"handoff","id":"T-453","who":"oscar@Dino","note":""}
+{"ts":1797162616,"ev":"grant","id":"T-476","who":"oscar@Dino","note":"kit/ops/lib/qa.sh"}
