@@ -128,7 +128,10 @@ work.
    > Both before any Grep. Working a specific task? `bash ops/polaris pack <ID>` beats all of it.
    > Long command? Anything that may take over a minute runs as `bash ops/polaris watch -- <cmd>` (or `bg run` + chunked `bg wait --max 120`), never `&`, a background call or a long timeout (`bash ops/polaris doc PROTOCOL "SIGNS OF WORK"`). A subagent never ends its turn with a job still running.
    It grooms the board, runs `drift`, returns the plan. If it returns a question instead: ask the
-   human, spawn a fresh planner with the brief + the answer appended.
+   human, spawn a fresh planner with the brief + the answer appended. If it returns a contract for a
+   security read (a sign-in, permission or rate-limit card, `PLANNER.md` step 8): spawn ONE
+   `polaris-reviewer` (routed `route --role REVIEWER`) on that contract alone, then resume the
+   planner with its findings to fix IN the contract before it files the card.
 2.5 **Lane — one command, then branch on its first line.** After the planner's report run
    `bash ops/polaris triage`. Line 1 is the lane. The conditions live in that command and nowhere
    else — it reads points, risk, `express:`, `publish:` and the RULES-guarded paths off the board —
@@ -338,6 +341,31 @@ work.
      right away. Either way only the human's own yes merges it (Invariant 9): the chat they say it in
      records it — `bash ops/polaris approve <ID> merge -m "<their words, quoted>"` — and the card lands
      by itself; a yes relayed from another chat is not theirs. No approval → it stays parked, say so.
+   - **A `risk: high` handoff → one REVIEWER, beside the other lanes.** Its handoff prints
+     `review: <ID> needs a separate reviewer before it lands …`. Route it (`bash ops/polaris route
+     --role REVIEWER`) and in the SAME message spawn ONE subagent of agent type `polaris-reviewer` at
+     that model and effort — never the agent that built the card, never yourself. Relay nothing into
+     its verdict (no builder summary, no opinion of yours). Kickoff:
+     > You are the REVIEWER for <ID>, conductor-entered. Run `bash ops/polaris role REVIEWER` and execute
+     > it from the primary checkout. Run `bash ops/polaris audit <ID> --review --show` and read, at the
+     > tree it prints, the diff its `read:` line names, the contract and the security acceptance list.
+     > Record exactly ONE round with that tree: `bash ops/polaris audit <ID> --review --tree <the tree-id
+     > it printed> --clean` or `--finding "<severity>|<where>|<text>"`; a later round names every earlier
+     > finding with `--fixed <FID>` or `--open <FID>` (`--withdraw <FID> -m "<why>"` takes back one you
+     > now judge wrong). Record only what you verified yourself. Return the verdict line it printed.
+     A hook refuses a verdict from the agent that built the card. The verdict decides the rest:
+     `clean` → it lands on the next integrate step (`bash ops/polaris next`). Findings (`open`, the card
+     back in active/) → resume its builder ("fix the ⛔ review lines in its Notes, prove each fix with
+     `note <ID> -m "negative control: <FID> — …"`, hand off"); that handoff spawns the next round, which
+     re-checks the earlier findings and reads only what changed since. After `review_rounds` rounds
+     (default 3) with a medium or worse finding still open the card is set aside: it waits in review/,
+     the run goes on, and the close names it — `approve <ID> review` is the owner's alone. Low findings
+     never block: `finish` lists them at the close and files each as a card.
+   - **Early full run.** When the plan's widest card (most `files_owned` entries; tie → most points;
+     tie → lowest id) lands on the open wave, start `bash ops/polaris bg run early-proof -- bash
+     ops/polaris qa --full --clean --ref integrate/<date> --label early:<ID>` and collect it later
+     (chunked `bg wait early-proof --max 120`, beside the next collect). Red never blocks landing: file
+     a fix card for it.
    - Kickbacks → treat as a RED snag (one fresh-builder retry via its Notes, then re-integrate the
      survivors).
    - **A `queued:` line in its report (rc 3) means the lane was busy, not broken.**
