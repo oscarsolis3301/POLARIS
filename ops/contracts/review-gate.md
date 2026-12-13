@@ -340,3 +340,78 @@ unchanged. No public function is added (api-kit/lib-census unmoved), except the 
 - `review-finish` (finish card): lows listed and filed once, set-aside line, suite in a clean copy,
   tested tree match, refusal on mismatch.
 - `route-reviewer` + api-kit (docs/role card): `route --role REVIEWER` → strong; `role REVIEWER` serves the file.
+
+## 12. The review guard — a builder cannot record its own card's verdict, enforced by the hook (v1 amendment, 2026-12-12, append-only)
+Why: a conductor's builder is a subagent whose shell may sit in the primary checkout on the base
+branch, so § 3.3 item 1 alone does not stop it. Claude Code hook inputs carry `agent_id` and
+`agent_type` for every call made inside a subagent or teammate, and neither in the main session; the
+kit's PreToolUse path sees every Bash and PowerShell call. **This section supersedes the first clause
+of § 3.3's "Procedure only" paragraph** ("subagents of one conductor share one `<sid>` …"): telling a
+builder subagent from a reviewer subagent is now enforced.
+
+### 12.1 Where it runs (both install kinds, no new registration)
+- NEW file `kit/ops/hooks/review-guard.sh`: function form `_rv_guard` (reads the hook JSON the
+  caller already holds, sets the caller's `HOUT`/`HRC` to a deny or leaves them alone) plus a
+  stand-alone `main` for tests. Pure bash; no `ops/polaris` call, no review lib (§ 1.1) — it is
+  self-contained and reads only its own file.
+- `kit/ops/hooks/checkout-guard.sh`: `_cg_hook` sources `review-guard.sh` from its own directory and
+  calls `_rv_guard` first for Bash/PowerShell calls. Per-project installs run checkout-guard.sh as a
+  registered PreToolUse hook; joined installs fold `_cg_hook` in-process through `dispatch.sh`
+  (`_dp_src checkout-guard _cg_hook`). So both kinds get it with no change to `kit/.claude/settings.json`,
+  `dispatch.sh` or `bootstrap.py`, and no `--setup`.
+- Prefilter, builtins only: a command whose text does not contain `polaris` returns at once (golden
+  hook-budget stays inside its budget). Fail open on any internal error EXCEPT § 12.4: once a command
+  is recognised as a verdict write, every failure to prove the caller separate is a deny.
+- NEW agent file `kit/.claude/agents/polaris-reviewer.md` (install.sh copies `.claude/agents/*.md`):
+  `name: polaris-reviewer`, `tools: Bash, Read, Grep, Glob` (no Edit/Write: read-only on code by tool
+  list), no `model:` (the conductor passes route's answer), body = REVIEWER.md's rules in plain
+  prose and no markdown heading (api-kit unmoved). The conductor spawns reviewers with this type.
+
+### 12.2 The builder record
+File: `<primary>/.polaris/agents/<ID>.tsv` (local, untracked, per machine; `<primary>` = the project
+root the hook already resolves — a `.polaris/wt/<X>` cwd names its primary). Append-only rows:
+`<verb><TAB><session_id><TAB><agent_id or -><TAB><agent_type or -><TAB><epoch>`
+Written by the guard on PreToolUse of a Bash/PowerShell call that runs `ops/polaris` (either
+spelling) with verb `claim`, `resume`, `pack`, `begin`, `verify`, `handoff` or `wrap`, for every ID
+it can resolve, in this order: an explicit ID argument (`[A-Za-z][A-Za-z0-9]*-[0-9]+`) · else the
+cwd's `.polaris/wt/<ID>` · else (claim/resume/handoff/verify with no ID) every lock in
+`<git-common-dir>/polaris-locks/*/meta` whose line 4 equals `session_id`. Written before the
+command runs, so a failed claim still leaves a row: over-recording only ever denies more, never less.
+`<ID>` must match `[A-Za-z0-9._-]+`; anything else → no row.
+
+### 12.3 What is denied (PreToolUse, Bash and PowerShell)
+A **verdict write** = an `ops/polaris audit <ID> … --review …` call carrying any of `--clean`,
+`--finding`, `--fixed`, `--open` (`--show` alone is never denied). For a verdict write, in this order,
+the FIRST match denies with that line as the permission decision reason (and on stderr):
+1. record missing or unreadable:
+   `⛔ review refused: no builder record for <ID> (.polaris/agents/<ID>.tsv) — POLARIS cannot prove this caller did not build it. A card built under 7.4.0 hooks has one; for this card the owner decides: bash ops/polaris approve <ID> review -m "<their words>"`
+2. the caller is a builder of it — a row with the caller's `session_id` and the caller's `agent_id`
+   (both `-` for a main-session caller and a main-session row):
+   `⛔ review refused: this agent built or handed off <ID> (.polaris/agents/<ID>.tsv) — a separate polaris-reviewer agent records the verdict`
+3. a subagent or teammate caller (`agent_id` present) whose `agent_type` is not `polaris-reviewer`:
+   `⛔ review refused: a verdict is recorded only by the polaris-reviewer agent (this caller: <agent_type or unknown>)`
+4. a main-session caller (no `agent_id`) whose latest user prompt in `transcript_path` starts with
+   `<` (a relayed, teammate, channel or tool-wrapped message — approve-once § 7's test), or whose
+   transcript cannot be read:
+   `⛔ review refused: the latest message in this session was relayed — a relayed or teammate message never records a review`
+Also denied: any Bash/PowerShell call whose text contains `.polaris/agents/` unless its first word is
+`cat`, `head`, `tail`, `grep`, `ls` or `wc`:
+`⛔ refused: .polaris/agents/ is written only by the review guard`
+Nothing else is denied; the guard adds no `ask` and no `allow`.
+
+### 12.4 What stays procedure only
+- A hand edit of `.polaris/agents/<ID>.tsv` through the Edit/Write tools or outside Claude Code (no
+  Bash call to see). Deleting it only makes rule 1 deny.
+- A session run with hooks off, or before 7.4.0 is installed (this run itself: the installed hooks
+  are 7.3.1, so the guard binds from the release on).
+- Two cooperating agents (a non-builder writing a misleading row is impossible — rows name their own
+  writer — but the guard cannot judge a reviewer's honesty; REVIEWER.md and § 3.3 still apply).
+
+### 12.5 Executable check
+`review-guard` (the review-guard card), hermetic, through both paths (`bash kit/ops/hooks/checkout-guard.sh`
+and `bash kit/ops/hooks/dispatch.sh --as checkout-guard`): the builder's agent is denied (rule 2); a
+different `polaris-reviewer` agent is allowed; a missing record denies (rule 1); the main session
+that handed the card off is denied; a non-reviewer subagent type is denied (rule 3); a main session
+whose last prompt starts with `<` is denied (rule 4); `--show` is allowed; a pack/handoff call writes
+its row; a write to `.polaris/agents/` is denied; a command without `polaris` produces no output.
+The review lib (T-443) is unchanged by this section.
