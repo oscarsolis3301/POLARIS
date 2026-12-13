@@ -2209,3 +2209,4 @@
 {"ts":1797144904,"ev":"new","id":"T-441","who":"oscar@Dino","note":"ready","pts":3}
 {"ts":1797144904,"ev":"new","id":"T-442","who":"oscar@Dino","note":"ready","pts":3}
 {"ts":1797145080,"ev":"approve-plan","id":"approve-once","who":"oscar@Dino","note":""}
+{"ts":1797145156,"ev":"fold","id":"T-439","who":"oscar@Dino","note":"T-440"}
