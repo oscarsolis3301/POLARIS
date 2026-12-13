@@ -2498,3 +2498,4 @@
 {"ts":1797157749,"ev":"grant","id":"T-445","who":"oscar@Dino","note":"ops/tests/away-yes.cmd"}
 {"ts":1797157753,"ev":"grant","id":"T-445","who":"oscar@Dino","note":"ops/tests/away-yes.expected"}
 {"ts":1797157756,"ev":"grant","id":"T-445","who":"oscar@Dino","note":"ops/tests/approve-once.cmd"}
+{"ts":1797157759,"ev":"grant","id":"T-445","who":"oscar@Dino","note":"ops/tests/approve-once.expected"}
