@@ -1,0 +1,29 @@
+== a. T-1 lands on the open wave ==
+land rc=0
+== b. a fixes: card owning no wave path is cut from the wave tip ==
+T-5 claim rc=0
+T-5 cut note: 1
+T-5 cut from the wave tip: yes
+T-5 key = wave tip: yes
+T-8 claim rc=0
+T-8 cut note: 1
+T-8 cut from the wave tip: yes
+T-8 key = wave tip: yes
+== c. a fixes: card for a card not on the wave, and a card with no fixes:, start from main ==
+T-6 claim rc=0
+T-6 cut from main: yes
+T-6 cut key: (none)
+T-7 claim rc=0
+T-7 cut from main: yes
+T-7 cut key: (none)
+== d. _plan_set ==
+  [a] rc=0: a b
+  [b] rc=0: a b
+  [ab] rc=0: ab
+  [c] rc=0: c
+  [bad] rc=1: 
+  [empty] rc=1: 
+  [missing] rc=1: 
+  [bad slug] rc=1: 
+  [../approvals/a] rc=1: 
+  [] rc=1: 

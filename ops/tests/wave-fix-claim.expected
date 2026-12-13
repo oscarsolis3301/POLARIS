@@ -24,3 +24,8 @@ key recorded: yes
 release rc=0
 branch gone: yes
 T-4 cut key: (none)
+== e. T-5 owns j (no wave path) and fixes T-1: cut from the wave ==
+claim rc=0
+cut note: 1
+cut from the wave tip: yes
+key = wave tip: yes

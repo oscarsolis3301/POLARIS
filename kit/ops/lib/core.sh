@@ -783,6 +783,12 @@ _wave_cut() { # _wave_cut <ID> — safe-landing.md v2: the ref feat/<ID> is cut 
   if [ -n "$deps" ] && [ -n "$(_wave_landed "$br" $deps)" ]; then
     git -C "$PRIMARY" rev-parse "refs/heads/$br"; return 0
   fi
+  # no-dead-ends § 2: a card whose `fixes:` names a card landed on the open wave is cut from its tip —
+  # the fix lands on that same wave, so it needs no depends_on and cannot deadlock with the seal.
+  deps="$(fm_list fixes "$tf" | tr ',[]' '   ')"
+  if [ -n "${deps// /}" ] && [ -n "$(_wave_landed "$br" $deps)" ]; then
+    git -C "$PRIMARY" rev-parse "refs/heads/$br"; return 0
+  fi
   list="$(git -C "$PRIMARY" diff --name-only --no-renames "$BASE...$br" 2>/dev/null | tr -d '\r')" || list=""
   owned="$(fm_list files_owned "$tf")"
   while IFS= read -r p; do

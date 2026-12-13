@@ -167,3 +167,31 @@ _plan_record_append() { # _plan_record_append <slug> <field>… — join the fie
   done
   mkdir -p "${f%/*}" && printf '%s\n' "$row" >> "$f"
 }
+
+_plan_set() { # _plan_set <slug> — no-dead-ends § 6: one approved plan filed under several slugs. Prints
+  # every slug S whose record ($BOARD/approvals/<S>.tsv, valid per approve-once § 1: line 1 a well-formed
+  # `approved` row) carries the same <epoch> AND <source> as <slug>'s, one per line, LC_ALL=C sorted,
+  # <slug> included. Reads only. Slugs match exactly (a file name, never a prefix); an unreadable,
+  # missing or oddly formed record never joins. No valid record for <slug> ⇒ nothing, rc 1.
+  local f l e s t g out=""
+  f="$(_plan_record_path "${1:-}")" || return 1
+  [ -f "$f" ] && [ -r "$f" ] || return 1
+  l=""; IFS= read -r l < "$f" || [ -n "$l" ] || return 1
+  l="${l%$'\r'}"; _plan_record_ok "$l" || return 1
+  t="${l#*"$POLARIS_TAB"}"; e="${t%%"$POLARIS_TAB"*}"; t="${t#*"$POLARIS_TAB"}"; s="${t%%"$POLARIS_TAB"*}"
+  for f in "$BOARD"/approvals/*.tsv; do
+    [ -f "$f" ] && [ -r "$f" ] || continue
+    g="${f##*/}"; g="${g%.tsv}"
+    _plan_record_path "$g" >/dev/null || continue
+    l=""; IFS= read -r l < "$f" || [ -n "$l" ] || continue
+    l="${l%$'\r'}"; _plan_record_ok "$l" || continue
+    t="${l#*"$POLARIS_TAB"}"
+    [ "${t%%"$POLARIS_TAB"*}" = "$e" ] || continue
+    t="${t#*"$POLARIS_TAB"}"
+    [ "${t%%"$POLARIS_TAB"*}" = "$s" ] || continue
+    out="$out$g
+"
+  done
+  [ -n "$out" ] || return 1
+  printf '%s' "$out" | LC_ALL=C sort
+} 2>/dev/null
