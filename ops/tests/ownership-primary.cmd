@@ -7,6 +7,8 @@
 # shape would fail against correct behavior, so each hook's golden asserts its own.
 # 7.4.0 review-gate: json-deny-in-this-hook 0 → 1 — contract § 14's folder refusal prints the deny
 # object AND the line on stderr AND exits 2 (golden write-guard); every gate pinned here still denies by exit 2.
+# 7.4.0 one-decision: two new lines only (T-487, contract § 7) — the transcript refusal line is pinned once,
+# and an ordinary .jsonl write in a repo still takes the plain route (one git, no CLI, no refusal).
 H=kit/ops/hooks/ownership-guard.sh
 printf 'pinned-refusal-lines: %s\n' "$(grep -c 'builders never edit the shared primary — claim a task and work in its worktree: bash ops/polaris claim, then cd .polaris/wt/<ID>' "$H")"
 printf 'primary-gate-fn: %s\n' "$(grep -c '^primary_gate()' "$H")"
@@ -18,6 +20,7 @@ printf 'json-deny-in-this-hook: %s\n' "$(grep -c 'hookSpecificOutput' "$H")"
 printf 'one-rev-parse: %s\n' "$(grep -cF 'git -C "$CWD" rev-parse --show-toplevel --git-common-dir --abbrev-ref HEAD' "$H")"
 printf 'prefilter-matcher: %s\n' "$(grep -cF 'match_one "$REL" "$R_SCOPE"' "$H")"
 printf 'fast-exit: %s\n' "$(grep -cF '[ "$ID" = "-" ] && [ "$HIT" -eq 0 ] && exit 0' "$H")"
+printf 'transcript-line: %s\n' "$(grep -cF 'WG_TLINE="⛔ refused: session transcripts are written only by Claude Code"' "$H")"
 # Behavior, hermetically: a throwaway repo whose ops/polaris is a STUB that logs each call and its
 # payload, then allows. Verdicts are guard-denies' job; this pins WHICH writes still reach `_guard`
 # and with what payload, plus how many git processes each route starts (a git shim counts them).
@@ -40,6 +43,7 @@ og() { # og <label> <tool> <repo-relative path> <payload key> <payload JSON stri
   c="$(cat "$F/calls")"; printf '%s: rc=%s git=%s %s\n' "$1" "$rc" "$(grep -c x "$F/gits")" "${c:-no-cli}"
 }
 og plain Edit src/a.txt new_string 'ok'
+og plain-jsonl Write src/d.jsonl content 'x'
 og path-rule Edit secret/k.txt new_string 'ok'
 og ask-rule Edit gated/g.txt new_string 'ok'
 og content-rule Edit src/x.cfg new_string 'bad\nline'

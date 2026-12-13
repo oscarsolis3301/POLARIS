@@ -166,7 +166,7 @@ _check_timer for anything timed; never write a second timer. Every function is `
 - [ ] Existing check goldens unchanged when nothing fails (the re-run-alone line appears only after a red golden).
 
 ## T-446 — handing off a high-risk card asks for a separate reviewer and it waits in review/ until its review is clean; handoff prints the last line of every check it ran
-points 5 · risk high · landed 37b80ff3 (2026-12-13) · claimed 2026-12-13
+points 5 · risk high · landed 37b80ff3 (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/lib/builder.sh, kit/ops/lib/ownership.sh, kit/ops/polaris, ops/tests/review-handoff.cmd, ops/tests/review-handoff.expected
 
 ### Why
@@ -244,7 +244,7 @@ only. Dependency: T-442 is same-files (it owns these docs and api-kit.expected).
 - [ ] api-kit re-pinned for REVIEWER.md headings and nothing else.
 
 ## T-453 — the close runs its suite in a clean copy and releases only the tested tree; it lists low review findings and files them as cards, and names every card its review set aside; its covered list names only this run's plans
-points 8 · risk high · landed 1a841a5a (2026-12-13) · claimed 2026-12-13
+points 8 · risk high · landed 1a841a5a (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/KEYS.tsv, kit/ops/lib/qa.sh, kit/ops/lib/review.sh, kit/ops/lib/selftest/remote.sh, ops/contracts/review-gate-amend-T-453.md, ops/tests/approve-once-close.cmd, ops/tests/approve-once-close.expected, ops/tests/review-finish.cmd, ops/tests/review-finish.expected
 
 ### Why
@@ -265,7 +265,7 @@ them; if this card moves them, own them after T-439 lands or hand back naming th
 - [ ] New golden review-finish: a fixture run's suite prints the clean-copy line and a check line, stamps finish; a base moved after the suite → refusal, rc 1, no release step run; two open lows listed and filed as backlog cards, a second finish files nothing; a set-aside card gets the § 6 line instead of the held line; proof_copy: inplace prints nothing new; the covered block lists a plan whose record has a row for the current session and omits an older plan's record, and with no matching record prints no heading.
 
 ## T-454 — the write guard - a Write, Edit or NotebookEdit into the review guard's builder record or the presence hook's approval mark folder is refused, on both install kinds
-points 3 · risk high · landed 6f00d9df (2026-12-13) · claimed 2026-12-13
+points 3 · risk high · landed 6f00d9df (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/hooks/ownership-guard.sh, ops/tests/ownership-primary.cmd, ops/tests/ownership-primary.expected, ops/tests/write-guard.cmd, ops/tests/write-guard.expected
 
 ### Why
@@ -366,6 +366,26 @@ test and pins watch's line.
 ### Acceptance
 - [ ] bg wait with no flag uses 540 s (POLARIS_BG_WAIT_MAX overrides, digits only); --max and --done unchanged.
 - [ ] watch prints `still running — bash ops/polaris bg wait <n>`; bg-collect pins both; beat-watch re-pinned with the 7.4.0 header.
+
+## T-465 — the job-watcher helper is dropped - its agent file goes, model-guard loses its Haiku hole, route and the Stop hook name the one collect command, its two settings are marked retired
+points 8 · risk high · landed 8aef5398 (2026-12-13) · claimed 2026-12-13
+files touched: kit/.claude/agents/polaris-runner.md, kit/ops/KEYS.tsv, kit/ops/hooks/handover-hook.sh, kit/ops/hooks/model-guard.sh, kit/ops/install.sh, kit/ops/lib/route.sh, ops/tests/collect-one.cmd, ops/tests/collect-one.expected, ops/tests/handover-stop.cmd, ops/tests/handover-stop.expected, ops/tests/model-guard-v2.cmd, ops/tests/model-guard-v2.expected, ops/tests/route-tier.cmd, ops/tests/route-tier.expected, ops/tests/runner-path.cmd, ops/tests/runner-path.expected, ops/tests/update-arms.cmd, ops/tests/update-arms.expected
+
+### Why
+The job-watcher helper (agent polaris-runner, on Haiku) reported 0 times in 3 tries on 2026-12-07,
+and the owner chose to drop it: one `bg wait <name>` call (T-464) replaces it. This card removes the
+helper and every live mention (contract § 7): the agent file, the model-guard allowance that let
+exactly that agent run Haiku (a hole with nothing behind it once the file is gone), route's
+`agent: polaris-runner` line, the `--max` chunks in the Stop hook's collect texts, and the two
+settings' descriptions. install.sh removes a stale runner file from older installs at their next
+update. History (CHANGELOG, docs, contracts) keeps its mentions; admin.sh's agent lists are T-461's.
+
+Dependencies, all same-files: T-443 (KEYS.tsv), T-448 (handover-hook.sh), T-450 (route.sh). A chain
+of three because route.sh, the Stop hook and the settings file each have one wave-2 owner.
+
+### Acceptance
+- [ ] collect-one pins § 7's route lines, the model-guard refusal, the missing agent file and install's stale-file removal; runner-path deleted.
+- [ ] route-tier, model-guard-v2, handover-stop and update-arms re-pinned with the 7.4.0 header.
 
 ## T-466 — the planner and conductor role files plan by the longest chain - card map in the report, one test file per card, golden warnings resolved, first wave released at once, warm builders continued, every brief ends with report-before-turns-run-out
 points 5 · risk normal · landed 283742db (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
@@ -520,6 +540,24 @@ T-465 also owns this file; the claim gate keeps the two from building at once.
 
 ### Acceptance
 - [ ] stop-risk: away, a closing "Should I drop the old table?" → the § 5 text; "Which colour?" → today's text; an approval question → the § 6 amendment text.
+
+## T-487 — the hooks refuse the plain routes to writing a session transcript or its pointer - redirects, file-writing commands, cd tricks and the Write and Edit tools
+points 3 · risk high · landed 66fb23c7 (2026-12-13) · claimed 2026-12-13
+files touched: kit/ops/hooks/ownership-guard.sh, kit/ops/hooks/review-guard.sh, ops/tests/hook-budget.cmd, ops/tests/hook-budget.expected, ops/tests/ownership-primary.cmd, ops/tests/ownership-primary.expected, ops/tests/transcript-guard.cmd, ops/tests/transcript-guard.expected
+
+### Why
+Contract § 7. The owner's typed answer is read from the transcript, so the plain routes to writing it
+must be refused: apply the review guard's own write detection (review-gate-amend-T-452.md § 1:
+redirect targets, file-writing commands' path arguments, `cd` tracking, quotes and backslashes
+stripped, case ignored) to `.jsonl` files under a `.claude` (or `$CLAUDE_CONFIG_DIR`) `projects`
+folder and to `<state>/<sid>.transcript`; and refuse Write/Edit/MultiEdit/NotebookEdit there in
+ownership-guard.sh (review-gate § 14's path reading). Depends on T-452 (the write detection) and T-454
+(the Write/Edit route) because it extends both. It stops plain routes only — a script or a path built
+at run time is the contract's stated limit.
+
+### Acceptance
+- [ ] transcript-guard refuses `cat <<'E' >> ~/.claude/projects/K/x.jsonl`, `cd ~/.claude && echo a >> projects/K/x.jsonl`, `tee -a` and `cp` into the folder, a write to the pointer file, and a Write/Edit tool call there (both install paths); allows `cat`/`grep`/`tail` reads and paths beside the folder.
+- [ ] hook-budget stays inside its budget.
 
 ## T-488 — a LEAD role page - how a lead chat forwards the owner's words, what a relay does and does not do, server steps with proofs, and ready-made texts
 points 3 · risk normal · landed 0006e82a (2026-12-13) · claimed 2026-12-13 → done 2026-12-13

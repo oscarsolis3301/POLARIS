@@ -1,3 +1,4 @@
+# 7.4.0 faster-lanes: route --role RUNNER names the one collect command — no model, agent or runner-off line; runner/model_runner unread
 # `route` is the model ORACLE: ops/contracts/model-routing.md has the CONDUCTOR call it before
 # EVERY spawn and `fleet` inject its answer into every pane. That makes its output load-bearing in
 # exactly the way triage's is — line 1 is parsed BLIND, so a changed word, an extra line, or a
@@ -128,10 +129,10 @@ printf 'model_strong: some-model-9\n' >> "$FIX/conv.tmp"
 mv "$FIX/conv.tmp" "$FIX/repo/ops/CONVENTIONS.md"
 FLEET
 
-echo '== RUNNER (walk-away § 3.4, T-321): the job runner — cheap, its own model line, its agent =='
-# model_runner alone names the runner's model, inside haiku|sonnet|inherit (anything else → sonnet);
-# `runner: off` drops the model and agent lines and names the fallback wait. model_denied is
-# untouched: the cheap tier above still refuses a haiku model_cheap.
+echo '== RUNNER (faster-lanes § 7, T-465): no job runner — cheap, the effort line, the one collect line =='
+# The kit ships no job runner: `runner` and `model_runner` are retired and no longer read, so every
+# setting below prints the same three lines — no model, no agent and no `runner off` line.
+# model_denied is untouched: the cheap tier above still refuses a haiku model_cheap.
 RUN() { printf 'runner %s\n' "$1"
   grep -v '^model_runner:\|^runner:' "$FIX/repo/ops/CONVENTIONS.md" > "$FIX/conv.tmp"
   case "$1" in default) ;; off) printf 'runner: off\n' >> "$FIX/conv.tmp";; *) printf 'model_runner: %s\n' "$1" >> "$FIX/conv.tmp";; esac

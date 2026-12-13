@@ -84,6 +84,71 @@ jstr() {
   return 1
 }
 
+# one-decision § 7 (T-487): the refusal line for a session transcript and its pointer
+WG_TLINE="⛔ refused: session transcripts are written only by Claude Code"
+# T-487 review round 1: the board's record folders, the shell guard's own line
+WG_BLINE="⛔ refused: ops/board/reviews/, approvals/ and decisions/ are written only by ops/polaris"
+# _wg_deny — a refusal: the PreToolUse deny object on stdout and WG_LINE on stderr (the caller exits 2)
+_wg_deny() {
+  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' "$WG_LINE"
+  printf '%s\n' "$WG_LINE" >&2
+}
+
+# --- T-487 addition: no python and a path the fast reader cannot read ------------------------------
+# jstr reads only the first 4 KB and no `\uXXXX` escape, so a path after a long content field, or one
+# with an escape, used to skip every check on a python-less machine. Before skipping, the raw payload
+# (and, on bash 4.2+, its printf %b decoding, which reads \uXXXX) is refused when it names `.polaris`
+# with `agents`, or `model-state`, or `.claude` (or the config folder's last name) with `projects`,
+# or (review round 1) `ops`, `board` and one of reviews / approvals / decisions, either case. The payload's own *transcript_path value names the transcript folder in every payload,
+# so it is blanked first (the key is sought among the first 400 quote-split fields: one IFS split,
+# linear). Over-refusal is the accepted cost here: content that merely names a folder is refused too.
+_wg_raw1() { # _wg_raw1 <text> → rc 0 + WG_LINE
+  local s="$1" k=1 n g=0 cc
+  local -a F
+  case "$-" in *f*) g=1;; esac
+  set -f; local IFS='"'; F=( x${s}x ); [ "$g" = 1 ] || set +f
+  n=${#F[@]}
+  while [ "$k" -lt "$n" ] && [ "$k" -le 400 ]; do
+    case "${F[k]}" in *[Tt][Rr][Aa][Nn][Ss][Cc][Rr][Ii][Pp][Tt]_[Pp][Aa][Tt][Hh])
+      case "${F[k+1]:-}" in *[![:space:]:]*) ;; *:*) F[k+2]='';; esac;;
+    esac
+    k=$((k + 1))
+  done
+  IFS=' '; s="${F[*]}"
+  case "$s" in *.[Pp][Oo][Ll][Aa][Rr][Ii][Ss]*)
+    case "$s" in *[Aa][Gg][Ee][Nn][Tt][Ss]*) WG_LINE="⛔ refused: .polaris/agents/ is written only by the review guard"; return 0;; esac;;
+  esac
+  case "$s" in *[Mm][Oo][Dd][Ee][Ll]-[Ss][Tt][Aa][Tt][Ee]*)
+    WG_LINE="⛔ refused: the session's approval mark is written only by the presence hook"
+    case "$s" in *.[Tt][Rr][Aa][Nn][Ss][Cc][Rr][Ii][Pp][Tt]*) WG_LINE="$WG_TLINE";; esac
+    return 0;;
+  esac
+  case "$s" in *[Bb][Oo][Aa][Rr][Dd]*)
+    case "$s" in *[Rr][Ee][Vv][Ii][Ee][Ww][Ss]*|*[Aa][Pp][Pp][Rr][Oo][Vv][Aa][Ll][Ss]*|*[Dd][Ee][Cc][Ii][Ss][Ii][Oo][Nn][Ss]*)
+      case "$s" in *[Oo][Pp][Ss]*) WG_LINE="$WG_BLINE"; return 0;; esac;;
+    esac;;
+  esac
+  case "$s" in *[Pp][Rr][Oo][Jj][Ee][Cc][Tt][Ss]*) ;; *) return 1;; esac
+  case "$s" in *.[Cc][Ll][Aa][Uu][Dd][Ee]*) WG_LINE="$WG_TLINE"; return 0;; esac
+  cc="${CLAUDE_CONFIG_DIR:-}"; cc="${cc%[/\\]}"; cc="${cc##*[/\\]}"
+  if [ "${#cc}" -ge 4 ] && [ "${#cc}" -le 255 ]; then
+    local nc=0 rc=1
+    shopt -q nocasematch && nc=1
+    shopt -s nocasematch
+    case "$s" in *"$cc"*) WG_LINE="$WG_TLINE"; rc=0;; esac
+    [ "$nc" = 1 ] || shopt -u nocasematch
+    return "$rc"
+  fi
+  return 1
+}
+_wg_raw() { # rc 0 + WG_LINE when the raw payload, or its decoding, names a protected folder
+  local d
+  _wg_raw1 "$IN" && return 0
+  case "$IN" in *\\[uU]*) ;; *) return 1;; esac
+  printf -v d '%b' "$IN" 2>/dev/null || return 1
+  _wg_raw1 "$d"
+}
+
 # --- parse: bash first --------------------------------------------------------
 # file_path + cwd come from jstr. The write PAYLOAD is not read here: only a content rule can use
 # it, and whether one applies depends on the repo-relative path, which is known only after git.
@@ -135,6 +200,10 @@ if [ -z "$PY" ]; then
     jstr cwd "$IN_HEAD" && CWD="$REPLY"
   fi
   if [ -z "$FILE" ]; then
+    if _wg_raw; then                           # T-487: refuse on the names before skipping
+      _wg_deny
+      exit 2
+    fi
     echo "polaris-guard: no python and the payload did not parse — write-guard skipped (verify/handoff still enforces ownership + rules)" >&2
     exit 0
   fi
@@ -227,6 +296,19 @@ _wg_fold() { # _wg_fold <path> <base> -> WG_R (root: '' · / · <drive>:) + _wg_
   done
   return 0
 }
+_wg_broot() { # _wg_broot <n> — review round 2: rc 0 when the root plus the first <n> folded parts are a
+  # project root, the folder holding ops/polaris or ops/CONVENTIONS.md (the board is <root>/ops/board), so
+  # src/ops/board/reviews/ is a product folder. Two file tests, no fork.
+  local r="$WG_R" j=0 n
+  case "$r" in ?:) r="$r/";; esac
+  while [ "$j" -lt "$1" ]; do
+    n="_wg_s$j"
+    case "$r" in ''|*/) r="$r${!n}";; *) r="$r/${!n}";; esac
+    j=$((j + 1))
+  done
+  [ -n "$r" ] || r=.
+  [ -f "$r/ops/polaris" ] || [ -f "$r/ops/CONVENTIONS.md" ]
+}
 _wg_check() { # rc 0 + WG_LINE when FILE resolves into either folder (or IS one); rc 1 otherwise
   local i a b k r n
   local -a T
@@ -236,7 +318,7 @@ _wg_check() { # rc 0 + WG_LINE when FILE resolves into either folder (or IS one)
   # Anything else — nearly every write — skips the fold. One case match each, no scan-and-cut.
   a="$FILE"; case "$FILE" in /*|\\*|[A-Za-z]:[/\\]*) ;; '~'*) a="$a/${HOME:-}/$CWD";; *) a="$a/$CWD";; esac
   case "$a" in
-    *[Aa][Gg][Ee][Nn][Tt][Ss]*|*[Mm][Oo][Dd][Ee][Ll]-[Ss][Tt][Aa][Tt][Ee]*) ;;
+    *[Aa][Gg][Ee][Nn][Tt][Ss]*|*[Mm][Oo][Dd][Ee][Ll]-[Ss][Tt][Aa][Tt][Ee]*|*[Bb][Oo][Aa][Rr][Dd]*) ;;
     *) return 1;;
   esac
   # the resolved state folder — the presence lib's own spelling (_presence_file); its parts (few,
@@ -263,6 +345,18 @@ _wg_check() { # rc 0 + WG_LINE when FILE resolves into either folder (or IS one)
               esac
             fi;;
         esac;;
+      # T-487 review round 1: ops/board/<reviews|approvals|decisions>, the folder itself or inside it
+      [Oo][Pp]*)
+        _wg_part "${!n}"
+        case "$REPLY" in [Oo][Pp][Ss]) ;; *) continue;; esac
+        [ $((i + 2)) -lt "$WG_N" ] || continue
+        n="_wg_s$((i + 1))"; _wg_part "${!n}"
+        case "$REPLY" in [Bb][Oo][Aa][Rr][Dd]) ;; *) continue;; esac
+        n="_wg_s$((i + 2))"; _wg_part "${!n}"
+        case "$REPLY" in
+          [Rr][Ee][Vv][Ii][Ee][Ww][Ss]|[Aa][Pp][Pp][Rr][Oo][Vv][Aa][Ll][Ss]|[Dd][Ee][Cc][Ii][Ss][Ii][Oo][Nn][Ss])
+            _wg_broot "$i" && { WG_LINE="$WG_BLINE"; return 0; };;
+        esac;;
     esac
   done
   # 2a: inside the resolved state folder (or the folder itself): same root, the same first k parts
@@ -273,6 +367,75 @@ _wg_check() { # rc 0 + WG_LINE when FILE resolves into either folder (or IS one)
     lc "$REPLY"; [ "$REPLY" = "${T[i]}" ] || return 1
   done
   WG_LINE="⛔ refused: the session's approval mark is written only by the presence hook"
+}
+# --- one-decision § 7 (T-487): session transcripts ------------------------------------------------
+# The owner's typed answer to a decision is read from this session's transcript, so a tool call may not
+# write one: a resolved path whose last part ends `.jsonl` and that has a `projects` part below a
+# `.claude` part; or that lies under $CLAUDE_CONFIG_DIR/projects; or that equals the path in the
+# presence hook's pointer <state>/<sid>.transcript, or the payload's own transcript_path. The pointer
+# itself lies in the state folder (§ 14 rule 2 above); a `.transcript` name there gets this line too.
+# Only a path that spells `jsonl` pays the fold. Same folding, same case-blind compare, as _wg_check.
+_wg_save() { # the current fold, each part trimmed and lowercased, into _wg_f0 … (a part over 255 never matches)
+  local i n
+  for ((i = 0; i < WG_N; i++)); do
+    n="_wg_s$i"; _wg_part "${!n}"
+    if [ "${#REPLY}" -le 255 ]; then lc "$REPLY"; else REPLY=/; fi
+    printf -v "_wg_f$i" '%s' "$REPLY"
+  done
+}
+_wg_same() { # _wg_same <path> <base> <root> <n> — rc 0 when <path> folds to exactly the saved parts
+  local i n
+  _wg_fold "$1" "$2"
+  [ "$WG_R" = "$3" ] && [ "$WG_N" = "$4" ] || return 1
+  for ((i = 0; i < WG_N; i++)); do
+    n="_wg_s$i"; _wg_part "${!n}"
+    [ "${#REPLY}" -le 255 ] || return 1
+    lc "$REPLY"; n="_wg_f$i"; [ "$REPLY" = "${!n}" ] || return 1
+  done
+}
+_wg_tcheck() { # rc 0 + WG_LINE when FILE is a session transcript; rc 1 otherwise
+  local i n a fr fn k sid t
+  WG_LINE=''
+  case "$FILE" in *[Jj][Ss][Oo][Nn][Ll]*) ;; *) return 1;; esac
+  _wg_fold "$FILE" "$CWD"; fr="$WG_R"; fn="$WG_N"
+  [ "$fn" -gt 0 ] || return 1
+  _wg_save
+  n="_wg_f$((fn - 1))"; a="${!n}"
+  case "$a" in *::\$data) a="${a%::*}"; _wg_part "$a"; a="$REPLY";; esac
+  case "$a" in *.jsonl) ;; *) return 1;; esac
+  WG_LINE="$WG_TLINE"
+  # a `.claude` part, then a `projects` part below it (before the last part)
+  k=0
+  for ((i = 0; i < fn - 1; i++)); do
+    n="_wg_f$i"
+    case "$k:${!n}" in 0:.claude) k=1;; 1:projects) return 0;; esac
+  done
+  # under the resolved $CLAUDE_CONFIG_DIR/projects
+  if [ -n "${CLAUDE_CONFIG_DIR:-}" ]; then
+    _wg_fold "$CLAUDE_CONFIG_DIR" "$PWD"
+    if [ "$WG_R" = "$fr" ] && [ "$fn" -gt $((WG_N + 1)) ]; then
+      k=0
+      for ((i = 0; i < WG_N; i++)); do
+        n="_wg_s$i"; _wg_part "${!n}"
+        [ "${#REPLY}" -le 255 ] || { k=1; break; }
+        lc "$REPLY"; n="_wg_f$i"; [ "$REPLY" = "${!n}" ] || { k=1; break; }
+      done
+      n="_wg_f$WG_N"; [ "$k" = 0 ] && [ "${!n}" = projects ] && return 0
+    fi
+  fi
+  # the path the pointer names, and the payload's own transcript_path
+  sid=''; jstr session_id "$IN_HEAD" && sid="$REPLY"
+  case "$sid" in ''|*[!A-Za-z0-9_-]*) ;; *)
+    if [ -n "${CLAUDE_CONFIG_DIR:-${HOME:-}}" ]; then
+      t=''; { IFS= read -r t < "${POLARIS_HOME:-${CLAUDE_CONFIG_DIR:-${HOME:-}/.claude}/polaris}/model-state/$sid.transcript"; } 2>/dev/null
+      t="${t%$'\r'}"
+      [ -n "$t" ] && [ "${#t}" -le 4096 ] && _wg_same "$t" "$PWD" "$fr" "$fn" && return 0
+    fi;;
+  esac
+  t=''; jstr transcript_path "$IN_HEAD" && t="$REPLY"
+  [ -n "$t" ] && _wg_same "$t" "$PWD" "$fr" "$fn" && return 0
+  WG_LINE=''
+  return 1
 }
 # (run right after lc below is defined — the first check on the path, before norm and git)
 
@@ -297,9 +460,19 @@ norm() { # -> REPLY
   case "$s" in [A-Za-z]:/*) lc "${s:0:1}"; s="/$REPLY${s:2}";; esac
   REPLY="$s"
 }
+WG_HIT=0
 if _wg_check; then                             # review-gate § 14 (the functions above)
-  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' "$WG_LINE"
-  printf '%s\n' "$WG_LINE" >&2
+  WG_HIT=1
+  case "$WG_LINE" in *"approval mark"*) ;; *) WG_N=0;; esac   # only the state folder holds the pointer
+  if [ "$WG_N" -gt 0 ]; then                   # T-487: the transcript pointer <state>/<sid>.transcript
+    n="_wg_s$((WG_N - 1))"; _wg_part "${!n}"
+    case "$REPLY" in *.[Tt][Rr][Aa][Nn][Ss][Cc][Rr][Ii][Pp][Tt]) WG_LINE="$WG_TLINE";; esac
+  fi
+elif _wg_tcheck; then                          # one-decision § 7: a session transcript
+  WG_HIT=1
+fi
+if [ "$WG_HIT" = 1 ]; then
+  _wg_deny
   exit 2                                       # exit 2 as well: dispatch.sh appends a pending note to
 fi                                             # a child's stdout on rc 0, which would spoil the JSON
 norm "$FILE"; FILE="$REPLY"

@@ -420,26 +420,16 @@ cmd_route() { # route [<ID>] [--role <ROLE>] [--points <N>] [--risk <R>] — whi
   else
     eff=""
   fi
-  # The job runner (walk-away § 3.4): its model comes from model_runner alone, so the tier's model
-  # note gives way to it — effort and the rest stay the usual cheap lines. `runner: off` → no model
-  # and no agent line, and the note naming the wait the caller falls back to.
+  # RUNNER (faster-lanes § 7): the kit ships no job runner any more, so the role names the one
+  # collect command instead of a model or an agent — the effort line stays the usual cheap one, and
+  # `runner` / `model_runner` are no longer read (KEYS.tsv marks both retired).
   if [ -n "$runner" ]; then
     mdl=""; rdeny=""
-    if [ "$(cfg runner "")" = off ]; then
-      rnote="runner off — wait with bg wait --max 540"
-    else
-      rraw="$(cfg model_runner haiku)"
-      _model_runner_ok "$rraw" || rraw=sonnet
-      [ "$rraw" = inherit ] && rraw=""
-    fi
+    rnote="collect: bash ops/polaris bg wait <name> — one call, it repeats its own wait (give it the tool's longest timeout)"
   fi
   [ -n "$mdl" ] && note "model: $mdl"
   [ -n "$eff" ] && note "effort: $eff"
   [ -n "$rdeny" ] && note "model REFUSED: '$rdeny' is forbidden (owner, 2026-09-15) — this spawn names no model and inherits the session's"
-  if [ -n "$runner" ] && [ -z "$rnote" ]; then
-    [ -n "$rraw" ] && note "model: $rraw"
-    note "agent: polaris-runner"
-  fi
   [ -n "$rnote" ] && note "$rnote"
   return 0
 }

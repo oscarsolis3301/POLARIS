@@ -5,7 +5,9 @@ json-deny-in-this-hook: 1
 one-rev-parse: 1
 prefilter-matcher: 1
 fast-exit: 1
+transcript-line: 1
 plain: rc=0 git=1 no-cli
+plain-jsonl: rc=0 git=1 no-cli
 path-rule: rc=0 git=1 _guard secret/k.txt - body=[]
 ask-rule: rc=0 git=1 _guard gated/g.txt - body=[]
 content-rule: rc=0 git=1 _guard src/x.cfg - body=[bad|line]

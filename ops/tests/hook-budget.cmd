@@ -5,6 +5,8 @@
 # grep: no `$(`, backtick or pipe on the shim or between dispatch.sh's HOT PATH markers.
 # HERMETIC: fake HOME / USERPROFILE / CLAUDE_CONFIG_DIR / POLARIS_AWAKE_HOME under one mktemp -d;
 # POLARIS_PREFS= ; CLAUDECODE set; no path, time or pid is printed.
+# 7.4.0 one-decision (T-487): two new rows only, no line above changed — a transcript append is refused
+# and a transcript read passes through the shim with PATH emptied: the new shell-guard targets start no command.
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 export HOME="$T/home" USERPROFILE="$T/home" POLARIS_AWAKE_HOME="$T/home" CLAUDE_CONFIG_DIR="$T/home/.claude"
 export POLARIS_PREFS= CLAUDECODE=1 PYTHONIOENCODING=utf-8
@@ -44,6 +46,8 @@ bc 'vendored dir, Haiku session' vend "$(pj hk vend Bash 'git status')"
 bc 'machine project, Read' mp "$(pj op mp Read)"
 bc 'machine project, Grep' mp "$(pj op mp Grep)"
 bc 'machine project, Haiku Grep' mp "$(pj hk mp Grep)"
+bc 'machine project, transcript append' mp "$(pj op mp Bash 'echo a >> ~/.claude/projects/K/x.jsonl')"
+bc 'machine project, transcript read' mp "$(pj op mp Bash 'tail -n 5 ~/.claude/projects/K/x.jsonl')"
 run none "$T/empty" Stop '{}'; echo "non-POLARIS dir, Stop: $(word)"
 echo '== the shim reads kit/current: a usable kit answers (a Haiku session: deny), anything else is silent =='
 run mp "$T/empty" PreToolUse "$(pj hk mp Read)"; echo "current [7.0.0]: $(word)"

@@ -1,3 +1,4 @@
+# 7.4.0 faster-lanes: the sub-agent collect text names bg wait <job> with no --max (the call repeats its own wait)
 # kit/ops/hooks/handover-hook.sh `stop` is the BACKSTOP (ops/contracts/role-handover.md): the loop
 # itself lives in role prose, and this fires only for a model that completed a board task and
 # stopped anyway. It is the one piece of POLARIS that can trap a chat: a rung that blocks where it

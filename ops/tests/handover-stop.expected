@@ -35,7 +35,7 @@ stopfail:none
 stopfail.tsv: absent
 substop:collect
 substop:none
-{"decision":"block","reason":"Your job ship-T-9 is still running: bash ops/polaris bg wait ship-T-9 --max 120 (repeat while rc 2)."}
+{"decision":"block","reason":"Your job ship-T-9 is still running: bash ops/polaris bg wait ship-T-9 (repeat while rc 2)."}
 substop:none
 stopfail:recorded
 0

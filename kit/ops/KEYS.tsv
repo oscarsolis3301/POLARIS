@@ -93,8 +93,8 @@ pulse_minutes	6.20.0	10	a run with lanes out arms a progress pulse every 10 minu
 reentry	6.20.0	session	only this same session re-enters an away run; desktop lets a POLARIS re-entry: prompt carry the approved plan into a new desktop session		machine
 reentry_hours	6.20.0	12	an approved away run stays armed for 12 hours; after that the pulse and the away hooks treat it as over		machine
 reentry_max	6.20.0	3	a stopped away run is re-entered at most 3 times, then it parks for you		machine
-runner	6.20.0	on	a long wait in a session with no background wake-up is handed to the kit's small job runner; off waits in chunked foreground calls (bg wait --max 540)		machine
-model_runner	6.20.0	haiku	the job runner waits on Haiku, the cheapest model, and runs nothing but bg wait/status/tail; sonnet or inherit to change it (Opus and Fable are refused)		machine
+runner	6.20.0	on	retired in 7.4.0 — no longer read; a long wait is one bg wait call that repeats its own wait		machine
+model_runner	6.20.0	haiku	retired in 7.4.0 — no longer read; the kit ships no job runner and Haiku runs nowhere		machine
 auto_setup	7.0.0	ask	a project without POLARIS asks once, at the first request that would change it, whether to set it up; auto sets it up without asking for your own projects (see owners), off never mentions it		machine
 owners	7.0.0	<names or omit>	no account counts as yours, so auto_setup: auto only sets up projects with no origin remote; name the accounts that own your repos, comma-separated		machine
 idle_warn_minutes	7.1.0	5	a background job with no sign of work (no output, CPU, new processes, file changes or beats) for 5 minutes is warned in its log; it is killed at idle_minutes		machine

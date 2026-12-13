@@ -13,6 +13,19 @@
 #   and a main session whose latest message was relayed. It also keeps the builder record and the
 #   presence hook's approval mark out of reach of a tool call, and refuses ops/polaris run under an
 #   overridden session id or config folder.
+#   7.4.0 one-decision § 7 (T-487): the same write detection also refuses a write to a session transcript
+#   (a `.jsonl` file under a `projects` folder of a `.claude` or $CLAUDE_CONFIG_DIR folder) and to its
+#   pointer (<state>/<sid>.transcript), because the owner's typed answer is read from the transcript; and
+#   a write by hand into the board's record folders ops/board/reviews/, approvals/ and decisions/ (only
+#   ops/polaris writes them, from inside its own process, never naming them on the command line).
+#   KNOWN LIMITS (stated, not closed): an agent that runs a script it wrote; an interpreter's own file
+#   writes (`python -c`, node, a test helper); a path built at run time (`$(…)`, a variable); a command
+#   piped into a shell (`echo '…' | sh`: only the quoted word after eval or a shell's command flag is a
+#   command); a PowerShell -EncodedCommand payload (base64, never decoded); `git mv` (or any git verb)
+#   into a board folder; the 65th wrapped command of one call and a fourth nesting level (bash -c inside
+#   bash -c inside bash -c inside bash -c); symlinks, junctions, 8.3 short names; a `.claude` folder
+#   spelled by a glob of fewer than four letters. The board folders count only under a project root (the
+#   folder holding ops/polaris or ops/CONVENTIONS.md), as the board lives at <root>/ops/board.
 #
 # WHERE IT RUNS — checkout-guard.sh's `_cg_hook` sources this file and calls `_rv_guard` first, so
 #   per-project installs (checkout-guard.sh as a hook) and joined installs (dispatch.sh folds
@@ -378,6 +391,21 @@ _rv_vwords() {
   [ "$g" = 1 ] || set +f
 }
 
+# _rv_swords — T-487: RV_W = RV_D's words as _rv_vwords splits them, with a `;` word after each part
+# (parts end at ; & | ( ) newline or a backtick; no word can be `;`). One IFS split for the parts, one
+# per part for its words, each appended at the end: linear.
+_rv_swords() {
+  local g=0 seg IFS=$';&|()\n`'
+  local -a SG
+  RV_W=()
+  case "$-" in *f*) g=1;; esac
+  set -f
+  SG=( $RV_D )
+  IFS=$' \t\r<>'
+  for seg in "${SG[@]}"; do RV_W+=( $seg ';' ); done
+  [ "$g" = 1 ] || set +f
+}
+
 # _rv_isverdict — amend-T-492 § 2: rc 0 when the call is a verdict write: its text names a polaris word
 # (any word ending in polaris, either case), `audit`, `--review` and one of --clean --finding --fixed
 # --open --withdraw, each ANYWHERE in the call, whatever wraps or separates them. RV_VSHOW = 1 when the
@@ -434,7 +462,7 @@ _rv_comp() {
 # folder (<x>/.polaris/agents) or the presence state folder (<x>/model-state), or lies inside one;
 # RV_HIT = agents | model. `.` and `..` parts are resolved; `$VAR` parts are opaque. nocasematch on.
 _rv_inpath() {
-  local p="$1" c prev='' k=0 g=0
+  local p="$1" c prev='' pp='' k=0 g=0 last='' cl=0 pj=0 nm ix
   local -a P S
   [ -n "$p" ] || return 1
   case "$p" in /*|'~'*|[A-Za-z]:*) ;; *) [ -n "$RV_BASE" ] && p="$RV_BASE/$p";; esac
@@ -448,10 +476,13 @@ _rv_inpath() {
     case "$c" in ''|.) continue;; ..) [ "${#S[@]}" -gt 0 ] && unset "S[$((${#S[@]} - 1))]"; continue;; esac
     S[${#S[@]}]="$c"
   done
+  [ "${#S[@]}" -gt 0 ] && last="${S[${#S[@]} - 1]}"
+  ix=-1
   for c in "${S[@]}"; do
+    ix=$((ix + 1))
     RV_NAME=model-state
-    if _rv_comp "$c"; then RV_HIT=model; return 0; fi
-    if [ "$c" = '*' ] && [[ $prev == polaris ]]; then RV_HIT=model; return 0; fi
+    if _rv_comp "$c"; then RV_HIT=model; _rv_tname "$last" transcript lit && RV_HIT=transcript; return 0; fi
+    if [ "$c" = '*' ] && [[ $prev == polaris ]]; then RV_HIT=model; _rv_tname "$last" transcript lit && RV_HIT=transcript; return 0; fi
     if [ -n "$prev" ]; then
       RV_NAME=.polaris
       if _rv_comp "$prev"; then
@@ -459,9 +490,87 @@ _rv_inpath() {
         if [ "$c" = '*' ] || _rv_comp "$c"; then RV_HIT=agents; return 0; fi
       fi
     fi
-    prev="$c"
+    # T-487: ops/board/<reviews|approvals|decisions>, the folder itself or anything inside it
+    case "$pp" in o*|*[\*\?\[\{]*) ;; *) pp='';; esac
+    if [ -n "$pp" ]; then
+      RV_NAME=ops
+      if _rv_comp "$pp"; then
+        RV_NAME=board
+        if _rv_comp "$prev"; then
+          [ "$c" != '*' ] || { _rv_broot "$p" $((ix - 2)) && { RV_HIT=board; return 0; }; }
+          for nm in reviews approvals decisions; do RV_NAME=$nm; _rv_comp "$c" && _rv_broot "$p" $((ix - 2)) && { RV_HIT=board; return 0; }; done
+        fi
+      fi
+    fi
+    # one-decision § 7: a `.claude` (or $CLAUDE_CONFIG_DIR) part, then a `projects` part below it
+    if [ "$cl" = 1 ]; then
+      RV_NAME=projects
+      if [ "$c" = '*' ] || _rv_comp "$c"; then pj=1; fi
+    else
+      case "$c" in .*|'$'*|*[\*\?\[\{]*) _rv_cdir "$c" && cl=1;; *) [ -z "$RV_CCN" ] || { _rv_cdir "$c" && cl=1; };; esac
+    fi
+    pp="$prev"; prev="$c"
   done
+  # a transcript: a `.jsonl` name (or a glob) below that projects part; a copy or move into the
+  # projects folder or anything below it (RV_DIRW) writes a file of its choosing there
+  if [ "$pj" = 1 ]; then
+    if [ "$RV_DIRW" = 1 ] || _rv_tname "$last" jsonl; then RV_HIT=transcript; return 0; fi
+  fi
   return 1
+}
+
+# _rv_broot <path> <n> — review round 2: rc 0 when the first <n> resolved parts (S, the caller's) are a
+# project root, the folder that holds ops/polaris or ops/CONVENTIONS.md (the board lives at
+# <root>/ops/board), so src/ops/board/reviews/ is a product folder. A leading `~`, $HOME or ${HOME} is
+# this hook's HOME; any other variable cannot be resolved and counts as a root (fail closed). Two file
+# tests, no fork.
+_rv_broot() {
+  local r='' j=0 c
+  case "$1" in /*) r=/;; esac
+  while [ "$j" -lt "$2" ]; do
+    c="${S[j]}"
+    if [ "$j" = 0 ]; then
+      case "$c" in
+        '~'|'$home'|'${home}') c="${HOME:-~}"; r='';;
+        '$'*) return 0;;
+      esac
+    fi
+    case "$r" in ''|*/) r="$r$c";; *) r="$r/$c";; esac
+    j=$((j + 1))
+  done
+  [ -n "$r" ] || r=.
+  [ -f "$r/ops/polaris" ] || [ -f "$r/ops/CONVENTIONS.md" ]
+}
+
+# _rv_tname <part> <ext> [lit] — rc 0 when one path part names a file ending .<ext> as Windows reads it
+# (trailing dots dropped, a `::$DATA` stream suffix dropped), or (without `lit`) holds a glob. Short
+# parts only. The caller has nocasematch on.
+_rv_tname() {
+  local c="$1"
+  [ "${#c}" -le 255 ] || return 1
+  case "$c" in *::\$data) c="${c%::*}";; esac
+  while : ; do case "$c" in *.) c="${c%.}";; *) break;; esac; done
+  case "$c" in *."$2") return 0;; esac
+  [ -z "${3:-}" ] || return 1
+  case "$c" in *[\*\?\[\{]*) return 0;; esac
+  return 1
+}
+
+# _rv_cdir <part> — rc 0 when one path part may be the Claude config folder: `.claude` (or a glob or
+# brace form of it, as _rv_comp reads them, or a glob starting with `.` that matches it), the last
+# name of $CLAUDE_CONFIG_DIR (RV_CCN), or the variable itself ($CLAUDE_CONFIG_DIR, ${…}, $env:…).
+# The caller has nocasematch on.
+_rv_cdir() {
+  local c="$1"
+  RV_NAME=.claude
+  _rv_comp "$c" && return 0
+  case "$c" in
+    .*[\*\?\[]*) [ "${#c}" -le 96 ] && [[ .claude == $c ]] && return 0;;
+    '$claude_config_dir'|'${claude_config_dir}'|'$env:claude_config_dir'|'${env:claude_config_dir}') return 0;;
+  esac
+  [ -n "$RV_CCN" ] || return 1
+  RV_NAME="$RV_CCN"
+  _rv_comp "$c"
 }
 
 # _rv_arg <word> — rc 0 when a write target hits a folder. Only a word that names either folder or
@@ -472,18 +581,28 @@ _rv_arg() {
   case "$1" in
     ''|'&'*) return 1;;
     *model-*|*agents*|*[\*\?\[\{]*) _rv_inpath "$1"; return;;
-    /*|'~'*|[A-Za-z]:*|'$'*) return 1;;
+    *transcript*|*board*|*reviews*|*approvals*|*decisions*) _rv_inpath "$1"; return;;
+    # T-487: a transcript is a name ending .jsonl (a trailing dot or a :: stream after it), or any
+    # folder a copy or move writes into (RV_DIRW); other words that merely say claude or projects are
+    # resolved only from a base inside a folder, below
+    *.jsonl|*.jsonl.*|*.jsonl:*) _rv_inpath "$1"; return;;
   esac
+  if [ "$RV_DIRW" = 1 ]; then
+    case "$1" in *claude*|*projects*) _rv_inpath "$1"; return;; esac
+    if [ -n "$RV_CCN" ]; then case "$1" in *"$RV_CCN"*) _rv_inpath "$1"; return;; esac; fi
+  fi
+  case "$1" in /*|'~'*|[A-Za-z]:*|'$'*) return 1;; esac
   [ "$RV_BIN" = 1 ] && { _rv_inpath "$1"; return; }
   return 1
 }
 
-# _rv_base — RV_BIN = 1 when RV_BASE itself lies inside a folder (RV_BHIT says which). Once per cd.
+# _rv_base — RV_BIN = 1 when RV_BASE itself lies inside a folder (RV_BHIT says which); a base inside a
+# transcripts' projects folder counts as inside (RV_DIRW on for the test). Once per cd.
 _rv_base() {
-  local b="$RV_BASE"
-  RV_BIN=0; RV_BASE=''
+  local b="$RV_BASE" dw="$RV_DIRW"
+  RV_BIN=0; RV_BASE=''; RV_DIRW=1
   if _rv_inpath "$b"; then RV_BIN=1; RV_BHIT="$RV_HIT"; fi
-  RV_BASE="$b"
+  RV_BASE="$b"; RV_DIRW="$dw"
 }
 
 # _rv_fwrite <view> — amend-T-452 § 1: rc 0 when a redirect target, or a path argument of a command
@@ -493,12 +612,14 @@ _rv_fwrite() {
   local nc=0 rc
   shopt -q nocasematch && nc=1
   shopt -s nocasematch
+  RV_DIRW=0
   _rv_fwrite1 "$1"; rc=$?
+  RV_DIRW=0
   [ "$nc" = 1 ] || shopt -u nocasematch
   return "$rc"
 }
 _rv_fwrite1() {
-  local v="$1" seg w lw cmd i n k dst last g=0 tot=0
+  local v="$1" seg w lw cmd i j n k dst last g=0 tot=0
   local -a SG W
   RV_BASE="${RV_CWD//\\//}"; _rv_base
   [ "${#v}" -le 262144 ] || { _rv_fbig "$v"; return; }
@@ -535,6 +656,20 @@ _rv_fwrite1() {
         timeout) k=$((k + 1))
           while [ "$k" -lt "$n" ]; do case "${W[k]}" in -*|[0-9]*) k=$((k + 1));; *) break;; esac; done
           continue;;
+        # T-487: in the unmasked view a wrapper's quoted command follows it: eval, or a shell with -c
+        eval) k=$((k + 1)); continue;;
+        bash|sh|zsh|dash|ksh|pwsh|powershell|cmd)
+          # review round 2: other flags and their arguments may stand before the command flag
+          j=$((k + 1))
+          while [ "$j" -lt "$n" ] && [ "$j" -le $((k + 12)) ]; do
+            _rv_cflag "${W[j]}" && break
+            j=$((j + 1))
+          done
+          if [ "$j" -lt "$n" ] && [ "$j" -le $((k + 12)) ]; then
+            k=$((j + 1))
+            while [ "$k" -lt "$n" ]; do case "${W[k]}" in -*) k=$((k + 1));; *) break;; esac; done
+            continue
+          fi;;
       esac
       break
     done
@@ -547,7 +682,7 @@ _rv_fwrite1() {
         case "$w" in ''|-) ;; /*|'~'*|[A-Za-z]:*) RV_BASE="$w"; _rv_base;; *) RV_BASE="${RV_BASE:+$RV_BASE/}$w"; _rv_base;; esac
         continue;;
       cp|install|ln|rsync|copy-item|cpi|copy)
-        last=''; i=$((k + 1))
+        last=''; i=$((k + 1)); RV_DIRW=1
         while [ "$i" -lt "$n" ]; do
           w="${W[i]}"; i=$((i + 1))
           case "$w" in
@@ -558,11 +693,13 @@ _rv_fwrite1() {
           esac
         done
         _rv_arg "$last" && return 0
+        RV_DIRW=0
         continue;;
       sed|perl)
         i=$((k + 1)); w=''
         while [ "$i" -lt "$n" ]; do
-          case "${W[i]}" in --in-place*|-[a-z]*i*) w=1; break;; esac
+          case "${W[i]}" in --in-place*) w=1; break;; esac
+          _rv_inplace "$cmd" "${W[i]}" && { w=1; break; }    # T-487: a bare -i too, lower case only
           i=$((i + 1))
         done
         [ -n "$w" ] || continue;;
@@ -570,6 +707,7 @@ _rv_fwrite1() {
       set-content|add-content|out-file|new-item|remove-item|move-item|rename-item|clear-content|tee-object) ;;
       *) continue;;
     esac
+    case "$cmd" in mv|move|mi|move-item) RV_DIRW=1;; esac
     i=$((k + 1))
     while [ "$i" -lt "$n" ]; do
       w="${W[i]}"; i=$((i + 1))
@@ -579,6 +717,27 @@ _rv_fwrite1() {
       esac
       _rv_arg "$w" && return 0
     done
+    RV_DIRW=0
+  done
+  return 1
+}
+
+# _rv_inplace <sed|perl> <word> — rc 0 when <word> is a short flag cluster holding a LOWER-CASE i (in
+# place), compared one character at a time with `[` (never nocasematch, which the caller has on). The
+# scan stops at a flag that takes the rest as its argument: perl -I -M -m -e -E -x -l -0, sed -e -f -l.
+_rv_inplace() {
+  local w="$2" c j=1 x
+  case "$w" in -[!-]*) ;; *) return 1;; esac
+  [ "${#w}" -le 64 ] || return 1
+  while [ "$j" -lt "${#w}" ]; do
+    c="${w:j:1}"; j=$((j + 1))
+    [ "$c" = i ] && return 0
+    if [ "$1" = perl ]; then
+      for x in I M m e E x l 0 1 2 3 4 5 6 7 8 9; do [ "$c" = "$x" ] && return 1; done
+    else
+      for x in e f l; do [ "$c" = "$x" ] && return 1; done
+    fi
+    case "$c" in [A-Za-z0-9]) ;; *) return 1;; esac
   done
   return 1
 }
@@ -591,10 +750,36 @@ _rv_fbig() {
     *'>'*|*[[:space:]]rm[[:space:]]*|*[[:space:]]mv[[:space:]]*|*[[:space:]]cp[[:space:]]*|*tee*|*touch*|*mkdir*|*-[Ii]tem*|*-[Cc]ontent*|*[Oo]ut-[Ff]ile*|*dd*|*truncate*|*ln*|*sed*|*perl*) ;;
     *) return 1;;
   esac
+  _rv_ctext "$1"
+}
+
+# _rv_ctext <text> — the content test: rc 0 (RV_HIT set) when the text names the presence state folder
+# (a `.transcript` name with it: the transcript pointer), the builder-record folder, a transcripts'
+# folder (`.claude` or the config folder's last name, `projects` and `jsonl`, each anywhere: one
+# single-star test each, never a multi-star pattern over a long text) or a board record folder.
+_rv_ctext() {
   case "$1" in
-    *[Mm][Oo][Dd][Ee][Ll]-[Ss][Tt][Aa][Tt][Ee]*) RV_HIT=model; return 0;;
+    *[Mm][Oo][Dd][Ee][Ll]-[Ss][Tt][Aa][Tt][Ee]*)
+      RV_HIT=model
+      case "$1" in *.[Tt][Rr][Aa][Nn][Ss][Cc][Rr][Ii][Pp][Tt]*) RV_HIT=transcript;; esac
+      return 0;;
     *.[Pp][Oo][Ll][Aa][Rr][Ii][Ss]/[Aa][Gg][Ee][Nn][Tt][Ss]*) RV_HIT=agents; return 0;;
+    *[Oo][Pp][Ss]/[Bb][Oo][Aa][Rr][Dd]/[Rr][Ee][Vv][Ii][Ee][Ww][Ss]*|*[Oo][Pp][Ss]/[Bb][Oo][Aa][Rr][Dd]/[Aa][Pp][Pp][Rr][Oo][Vv][Aa][Ll][Ss]*|*[Oo][Pp][Ss]/[Bb][Oo][Aa][Rr][Dd]/[Dd][Ee][Cc][Ii][Ss][Ii][Oo][Nn][Ss]*)
+      RV_HIT=board; return 0;;
   esac
+  case "$1" in *[Jj][Ss][Oo][Nn][Ll]*) ;; *) return 1;; esac
+  case "$1" in *[Pp][Rr][Oo][Jj][Ee][Cc][Tt][Ss]*) ;; *) return 1;; esac
+  case "$1" in
+    *.[Cc][Ll][Aa][Uu][Dd][Ee]*|*[Cc][Ll][Aa][Uu][Dd][Ee]_[Cc][Oo][Nn][Ff][Ii][Gg]_[Dd][Ii][Rr]*) RV_HIT=transcript; return 0;;
+  esac
+  if [ -n "$RV_CCN" ]; then
+    local nc=0 rc=1
+    shopt -q nocasematch && nc=1
+    shopt -s nocasematch
+    case "$1" in *"$RV_CCN"*) RV_HIT=transcript; rc=0;; esac
+    [ "$nc" = 1 ] || shopt -u nocasematch
+    return "$rc"
+  fi
   return 1
 }
 
@@ -630,14 +815,16 @@ _rv_mask() {
 # _rv_override — amend-T-492 § 3 and its "after the review" section: rc 0 when the call names a polaris
 # word anywhere (quotes and backslashes gone, either case) AND sets or unsets CLAUDE_CODE_SESSION_ID,
 # CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S: an assignment-shaped word `NAME=` /
-# `NAME+=` / `NAME[k]=` in any position (inside quotes too); a name as the next word (after any -flags)
-# of export, declare, typeset, readonly, local, unset or let; a name among the next six words of read,
+# `NAME+=` / `NAME[k]=` in any position (inside quotes too); a name as ANY later word of the same part
+# (up to ; & | ( ) newline or a backtick — T-487, so `unset A HOME` counts) after export, declare,
+# typeset, readonly, local, unset or let; a name among the next six words of read,
 # mapfile or readarray; `env -u NAME` / `-uNAME` / `--unset=NAME`; `printf -v NAME`; `$env:NAME` with
-# `=` or `+=` right after it; `env:NAME` after Set-Item, New-Item, Set-Content, si, ni or sc (after any
-# -flags); SetEnvironmentVariable beside a name. Names and PowerShell words compare ignoring case by
+# `=` or `+=` right after it; `env:NAME` after Set-Item, New-Item, Set-Content, si, ni or sc, or (T-487)
+# Remove-Item, Clear-Item and their aliases ri, del, erase, rm, rd, rmdir, cli (after any -flags);
+# SetEnvironmentVariable beside a name. Names and PowerShell words compare ignoring case by
 # bracket spelling (never nocasematch). Past RV_WMAX words the same shapes are matched on the text.
 _rv_override() {
-  local ds re w x i n j k
+  local ds re w x i n j k dcl cpos
   case "$RV_D" in
     *[Hh][Oo][Mm][Ee]*|*[Cc][Ll][Aa][Uu][Dd][Ee]_[Cc][Oo]*|*[Pp][Oo][Ll][Aa][Rr][Ii][Ss]_[Mm]*) ;;
     *) return 1;;
@@ -646,29 +833,48 @@ _rv_override() {
   re="$RV_PW$RV_SEP"; [[ $ds =~ $re ]] || return 1
   re='[Ss][Ee][Tt][Ee][Nn][Vv][Ii][Rr][Oo][Nn][Mm][Ee][Nn][Tt][Vv][Aa][Rr][Ii][Aa][Bb][Ll][Ee]'
   if [[ $ds =~ $re ]]; then re="$RV_ENVN"; [[ $ds =~ $re ]] && return 0; fi
-  _rv_vwords
+  _rv_swords
   n=${#RV_W[@]}
   if [ "$n" -gt "$RV_WMAX" ]; then
     re="$RV_NI$RV_ENVN(\\[[^]]*\\])?\\+?="; [[ $ds =~ $re ]] && return 0
     re="\\\$\\{?[Ee][Nn][Vv]:/?$RV_ENVN\\}?[[:space:]]*\\+?="; [[ $ds =~ $re ]] && return 0
     re="${RV_SEP}(export|declare|typeset|readonly|local|unset|let|read|mapfile|readarray)[[:space:]]+(-[A-Za-z]+[[:space:]]+)?$RV_ENVN($RV_NI|$)"
     [[ $ds =~ $re ]] && return 0
+    # T-487: any later word of the same part after a keyword that sets or unsets; env:NAME anywhere
+    re="${RV_SEP}(export|declare|typeset|readonly|local|unset|let)[[:space:]][^;&|()\`$RV_NL]*[[:space:]<>]$RV_ENVN($RV_NI|$)"
+    [[ $ds =~ $re ]] && return 0
+    re="$RV_SEP[Ee][Nn][Vv]:/?$RV_ENVN($RV_NI|$)"; [[ $ds =~ $re ]] && return 0
     re="$RV_SEP(-u|--unset=|-v)[[:space:]]*$RV_ENVN($RV_NI|$)"; [[ $ds =~ $re ]] && return 0
     return 1
   fi
-  i=0
+  i=0; dcl=0; cpos=1
   while [ "$i" -lt "$n" ]; do
     w="${RV_W[i]}"; i=$((i + 1))
+    # T-487: `;` is the part separator _rv_swords inserts. After export, declare, typeset, readonly,
+    # local, unset or let IN COMMAND POSITION (first in its part, or after a prefix word: builtin,
+    # command, eval, sudo, env, nice, nohup, exec, time, then, do, else, { or !, an assignment, or a
+    # shell's -c flag) EVERY later word of the part is a name it may set (one pass, linear); a keyword
+    # anywhere else (a commit message saying "export the plan home screen") keeps the first-name check.
+    if [ "$w" = ';' ]; then dcl=0; cpos=1; continue; fi
     re="^$RV_ENVN(\\[[^]]*\\])?\\+?="; [[ $w =~ $re ]] && return 0
+    if [ "$dcl" = 1 ]; then re="^$RV_ENVN($RV_NI|$)"; [[ $w =~ $re ]] && return 0; fi
+    x="$cpos"; cpos=0
     case "$w" in
-      export|declare|typeset|readonly|local|unset|let|[Ss]et-[Ii]tem|[Nn]ew-[Ii]tem|[Ss]et-[Cc]ontent|[Ss][Ii]|[Nn][Ii]|[Ss][Cc])
+      builtin|command|eval|sudo|doas|env|nice|nohup|exec|time|then|do|else|'{'|'!'|-*c*|/c|[A-Za-z_]*=*) cpos=1;;
+    esac
+    case "$w" in
+      export|declare|typeset|readonly|local|unset|let)
+        [ "$x" = 1 ] && dcl=1
         j=$i; k=0
         while [ "$k" -lt 4 ]; do case "${RV_W[j]:-}" in -*) j=$((j + 1)); k=$((k + 1));; *) break;; esac; done
         x="${RV_W[j]:-}"
-        case "$w" in
-          export|declare|typeset|readonly|local|unset|let) re="^$RV_ENVN($RV_NI|$)";;
-          *) re="^[Ee][Nn][Vv]:/?$RV_ENVN($RV_NI|$)";;
-        esac
+        re="^$RV_ENVN($RV_NI|$)"
+        [[ $x =~ $re ]] && return 0;;
+      [Ss][Ee][Tt]-[Ii][Tt][Ee][Mm]|[Nn][Ee][Ww]-[Ii][Tt][Ee][Mm]|[Ss][Ee][Tt]-[Cc][Oo][Nn][Tt][Ee][Nn][Tt]|[Ss][Ii]|[Nn][Ii]|[Ss][Cc]|[Rr][Ee][Mm][Oo][Vv][Ee]-[Ii][Tt][Ee][Mm]|[Cc][Ll][Ee][Aa][Rr]-[Ii][Tt][Ee][Mm]|[Rr][Ii]|[Dd][Ee][Ll]|[Ee][Rr][Aa][Ss][Ee]|[Rr][Mm]|[Rr][Dd]|[Rr][Mm][Dd][Ii][Rr]|[Cc][Ll][Ii])
+        j=$i; k=0
+        while [ "$k" -lt 4 ]; do case "${RV_W[j]:-}" in -*) j=$((j + 1)); k=$((k + 1));; *) break;; esac; done
+        x="${RV_W[j]:-}"
+        re="^[Ee][Nn][Vv]:/?$RV_ENVN,?$"     # review round 1: the word ends at the name (env:HOME.txt is a file)
         [[ $x =~ $re ]] && return 0;;
       read|mapfile|readarray)
         re="^$RV_ENVN$"; j=$i
@@ -712,10 +918,18 @@ _rv_guard() {
   _rv_cmdraw || return 0
   _rv_dec "$REPLY"; RV_C="$REPLY"
   _rv_join; RV_F=''; RV_M=''
-  # nothing that could concern either folder, polaris or a session override → silence, at once
+  _rv_ccn
+  # nothing that could concern a protected folder, polaris or a session override → silence, at once.
+  # T-487: a command that names none may still write by a relative name from a cwd inside one, so the
+  # cwd (one short field) is read before standing down.
+  RV_CWD=''
   case "$RV_D" in
     *[Pp][Oo][Ll][Aa][Rr][Ii][Ss]*|*[Mm][Oo][Dd][Ee][Ll]*|*[Aa][Gg][Ee][Nn][Tt][Ss]*) ;;
-    *) return 0;;
+    *)
+      if ! _rv_tw "$RV_D"; then
+        _rv_fv cwd; [ "$REPLY" != - ] || return 0
+        case "$REPLY" in *[Mm][Oo][Dd][Ee][Ll]-*|*[Aa][Gg][Ee][Nn][Tt][Ss]*) ;; *) _rv_tw "$REPLY" || return 0;; esac
+      fi;;
   esac
   _rv_fv session_id; RV_SID="$REPLY"
   _rv_fv agent_id '?'; RV_AID="$REPLY"
@@ -741,32 +955,171 @@ _rv_guard() {
     # amend § 3: the builder record, whoever runs a builder verb
     case "$RV_D" in *claim*|*resume*|*begin*|*handoff*|*wrap*) [ -n "$RV_PRI" ] && { _rv_fview; _rv_record; };; esac
   fi
-  # amend § 1: the builder record and the approval mark are written only by their hooks
+  # amend § 1: the builder record and the approval mark are written only by their hooks; T-487: a session
+  # transcript and its pointer only by Claude Code and the presence hook, the board's record folders
+  # only by ops/polaris. A cwd inside one of them reads every relative name (RV_CWD, above).
   case "$RV_D" in
     *[Mm][Oo][Dd][Ee][Ll]*|*[Aa][Gg][Ee][Nn][Tt][Ss]*|*'*'*) ;;
-    *) return 0;;
+    *)
+      if ! _rv_tw "$RV_D"; then
+        case "$RV_CWD" in *[Mm][Oo][Dd][Ee][Ll]-*|*[Aa][Gg][Ee][Nn][Tt][Ss]*) ;; *) _rv_tw "$RV_CWD" || return 0;; esac
+      fi;;
   esac
   [ -n "$RV_M" ] || { _rv_mask "$RV_C"; RV_M="$REPLY"; }
   _rv_tr "\"'" '' "$RV_M"; mf="$REPLY"; _rv_tr '\' '' "$mf"; md="$REPLY"; _rv_tr '\' '/' "$mf"; mf="$REPLY"
   RV_HIT=''
-  if _rv_fwrite "$mf" || _rv_fwrite "$md"; then :
+  # T-487: the second view only when it differs (no backslash → the same text, the same answer); and
+  # the quoted word right after a wrapper (bash -c "…", eval '…', pwsh -Command "…", cmd /c "…") is a
+  # command, so it is read again as one (_rv_wrapw) — that word only, never the whole call.
+  RV_WRAPN=0
+  if _rv_fwrite "$mf" || { [ "$md" != "$mf" ] && _rv_fwrite "$md"; }; then :
+  elif _rv_wrapw "$RV_C" 0; then :          # review round 2: read whether or not masking changed it
   else
-    # file APIs and find -delete, named together with either folder (amend § 1)
+    # file APIs and find -delete, named together with a protected folder (amend § 1)
     case "$RV_C" in
       *[Ww]rite[Aa]ll[Tt]ext*|*[Ww]rite[Aa]ll[Ll]ines*|*[Ww]rite[Aa]ll[Bb]ytes*|*[Aa]ppend[Aa]ll[Tt]ext*|*[Aa]ppend[Aa]ll[Ll]ines*|*find*-delete*) ;;
       *) return 0;;
     esac
-    case "$mf$md" in
-      *[Mm][Oo][Dd][Ee][Ll]-[Ss][Tt][Aa][Tt][Ee]*) RV_HIT=model;;
-      *.[Pp][Oo][Ll][Aa][Rr][Ii][Ss]/[Aa][Gg][Ee][Nn][Tt][Ss]*) RV_HIT=agents;;
-      *) return 0;;
-    esac
+    _rv_ctext "$mf$md" || return 0
   fi
   case "$RV_HIT" in
     model) _rv_deny "⛔ refused: the session's approval mark is written only by the presence hook";;
+    transcript) _rv_deny "⛔ refused: session transcripts are written only by Claude Code";;
+    board) _rv_deny "⛔ refused: ops/board/reviews/, approvals/ and decisions/ are written only by ops/polaris";;
     *) _rv_deny "⛔ refused: .polaris/agents/ is written only by the review guard";;
   esac
   return 0
+}
+
+# _rv_lc0 <text> — _rv_lc with nocasematch off while it runs (its [A-Z] test needs case), restored after.
+_rv_lc0() {
+  local nc=0
+  shopt -q nocasematch && { nc=1; shopt -u nocasematch; }
+  _rv_lc "$1"
+  [ "$nc" = 0 ] || shopt -s nocasematch
+}
+
+# _rv_cflag <word> — review round 2: rc 0 when <word> is a shell's command flag: a short cluster of at
+# most four letters, no `-` after the first character, holding c (-c, -lc, -ec, -xc, -euc), or
+# PowerShell's -Command / -EncodedCommand or a prefix of either from four characters (-com, -enc), or
+# /c. Compared lowercased (_rv_lc), never by nocasematch.
+_rv_cflag() {
+  local w="$1" l
+  case "$w" in /[Cc]) return 0;; -[!-]*) ;; *) return 1;; esac
+  [ "${#w}" -le 16 ] || return 1
+  case "${w#-}" in *[!A-Za-z]*) return 1;; esac
+  _rv_lc0 "$w"; l="$REPLY"
+  if [ "${#l}" -le 5 ]; then case "$l" in *c*) return 0;; esac; fi
+  [ "${#l}" -ge 4 ] || return 1
+  case -command in "$l"*) return 0;; esac
+  case -encodedcommand in "$l"*) return 0;; esac
+  return 1
+}
+
+# _rv_wrapt <text> — rc 0 when <text> (what stands before a quote, trailing blanks gone) ends in a
+# wrapper: `eval`; or a command flag (_rv_cflag) with a shell word — bash, sh, zsh, dash, ksh, pwsh,
+# powershell or cmd, any folder, .exe or not, either case — at most twelve words before it in the same
+# part (other flags and their arguments between). Short text only (the caller cuts it to 256).
+_rv_wrapt() {
+  local t="$1" g=0 n j b
+  local -a W2
+  case "$t" in *[\;\&\|\(\`]*) t="${t##*[\;\&\|\(\`]}";; esac
+  case "$-" in *f*) g=1;; esac
+  set -f
+  local IFS=$' \t\n\r'
+  W2=( $t )
+  [ "$g" = 1 ] || set +f
+  n=${#W2[@]}
+  [ "$n" -gt 0 ] || return 1
+  b="${W2[n-1]}"
+  [ "$b" = eval ] && return 0
+  _rv_cflag "$b" || return 1
+  j=$((n - 2))
+  while [ "$j" -ge 0 ] && [ "$j" -ge $((n - 13)) ]; do
+    b="${W2[j]##*/}"; b="${b##*\\}"; b="${b%.[Ee][Xx][Ee]}"
+    _rv_lc0 "$b"
+    case "$REPLY" in bash|sh|zsh|dash|ksh|pwsh|powershell|cmd) return 0;; esac
+    j=$((j - 1))
+  done
+  return 1
+}
+
+# _rv_wrapw <text> <depth> — T-487 review round 1: rc 0 (RV_HIT set) when a quoted word that DIRECTLY
+# follows eval, -c, -lc, -ic, -lic, -ilc, -Command (either case) or /c — a wrapper's command — writes into
+# a protected folder, read as a command of its own: masked, quotes and backslashes stripped, _rv_fwrite
+# on both readings (its base is the payload cwd). Only that word is read, never the rest of the call, so
+# a commit message elsewhere stays masked. Nested wrappers are read to depth 3, at most 64 words in all.
+# Per quote kind one IFS split; inside double quotes a field ending in an odd run of backslashes runs on
+# past the escaped quote. The word before each quote is judged on its last 64 characters only.
+_rv_wrapw() {
+  local s="$1" dp="$2" q t c m mf md i k n b f g=0
+  local -a F
+  for q in '"' "'"; do
+    case "$s" in *"$q"*) ;; *) continue;; esac
+    case "$-" in *f*) g=1;; esac
+    set -f
+    local IFS="$q"
+    F=( x${s}x )
+    [ "$g" = 1 ] || set +f
+    IFS=$' \t\n'
+    n=${#F[@]}
+    [ "$n" -le 8192 ] || continue
+    i=1
+    while [ "$i" -lt "$n" ]; do
+      t="${F[i-1]}"; [ "$i" != 1 ] || t="${t#x}"; [ "${#t}" -le 256 ] || t="${t: -256}"
+      while : ; do case "$t" in *[[:space:]]) t="${t%?}";; *) break;; esac; done
+      # review round 2: the word before the quote ends in l (eval), c / C (-c, -ec, /c) or d (-Command)
+      case "$t" in *[LlCcDd]) ;; *) i=$((i + 2)); continue;; esac
+      _rv_wrapt "$t" || { i=$((i + 2)); continue; }
+      c="${F[i]}"; k=$i
+      if [ "$q" = '"' ]; then
+        while [ $((k + 1)) -lt "$n" ]; do
+          f="$c"; b=0
+          while [ "$b" -le 64 ]; do case "$f" in *\\) f="${f%\\}"; b=$((b + 1));; *) break;; esac; done
+          [ $((b % 2)) = 1 ] || break
+          k=$((k + 1)); c="$c\"${F[k]}"
+        done
+      fi
+      i=$((k + 2))
+      RV_WRAPN=$((RV_WRAPN + 1)); [ "$RV_WRAPN" -le 64 ] || return 1
+      _rv_mask "$c"; m="$REPLY"
+      _rv_tr "\"'" '' "$m"; mf="$REPLY"; _rv_tr '\' '' "$mf"; md="$REPLY"; _rv_tr '\' '/' "$mf"; mf="$REPLY"
+      if _rv_fwrite "$mf" || { [ "$md" != "$mf" ] && _rv_fwrite "$md"; }; then return 0; fi
+      if [ "$dp" -lt 3 ]; then _rv_wrapw "$c" $((dp + 1)) && return 0; fi
+    done
+  done
+  return 1
+}
+
+# _rv_ccn — RV_CCN = the last name of $CLAUDE_CONFIG_DIR when it is set, is not `.claude` (that name is
+# always read) and has four or more characters; else ''. Read from the hook's own environment, the
+# folder Claude Code writes its transcripts under.
+_rv_ccn() {
+  local c="${CLAUDE_CONFIG_DIR:-}"
+  RV_CCN=''
+  [ -n "$c" ] && [ "${#c}" -le 4096 ] || return 0
+  c="${c//\\//}"
+  while : ; do case "$c" in */) c="${c%/}";; *) break;; esac; done
+  c="${c##*/}"
+  [ "${#c}" -ge 4 ] || return 0
+  _rv_lc "$c"; [ "$REPLY" = .claude ] && return 0
+  RV_CCN="$c"
+}
+
+# _rv_tw <text> — rc 0 when the text names a word of the T-487 targets (either case): claude, projects,
+# jsonl, transcript, board, reviews, approvals, decisions, or RV_CCN. One case test, linear.
+_rv_tw() {
+  case "$1" in
+    *[Cc][Ll][Aa][Uu][Dd][Ee]*|*[Pp][Rr][Oo][Jj][Ee][Cc][Tt][Ss]*|*[Jj][Ss][Oo][Nn][Ll]*|*[Tt][Rr][Aa][Nn][Ss][Cc][Rr][Ii][Pp][Tt]*) return 0;;
+    *[Bb][Oo][Aa][Rr][Dd]*|*[Rr][Ee][Vv][Ii][Ee][Ww][Ss]*|*[Aa][Pp][Pp][Rr][Oo][Vv][Aa][Ll][Ss]*|*[Dd][Ee][Cc][Ii][Ss][Ii][Oo][Nn][Ss]*) return 0;;
+  esac
+  [ -n "$RV_CCN" ] || return 1
+  local nc=0 rc=1
+  shopt -q nocasematch && nc=1
+  shopt -s nocasematch
+  case "$1" in *"$RV_CCN"*) rc=0;; esac
+  [ "$nc" = 1 ] || shopt -u nocasematch
+  return "$rc"
 }
 
 # ---------------------------------------------------------------- § 13.1 the scheduled go word

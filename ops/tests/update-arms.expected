@@ -25,18 +25,13 @@ rc 0
 guard: NOT the kit copy
 availableModels: ["opus", "sonnet", "haiku"]
 marker: none
---- 6. the job runner agent rides the .claude/ step (walk-away § 3.2): ours replaced, theirs kept
+--- 6. the kit agents ride the .claude/ step: ours replaced, a stale job runner removed, theirs kept
 rc 0
 agent: the kit's own bytes
-  name: polaris-runner
-  description: <one line>
-  tools: Bash, Read
-  model: haiku
-  maxTurns: 12
-  omitClaudeMd: true
-  heading lines: 0
+runner: not shipped
 rc 0
 agent: replaced on the next install
+runner: stale file removed
 agent: the human's own file kept
 rc 0
 agent: a third install changes nothing
