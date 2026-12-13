@@ -2418,3 +2418,14 @@
 {"ts":1797153682,"ev":"done","id":"T-470","who":"oscar@Dino","note":"","pts":3}
 {"ts":1797153799,"ev":"promote","id":"T-473","who":"oscar@Dino","note":"deps done: T-448, T-470","pts":7}
 {"ts":1797153863,"ev":"claim","id":"T-473","who":"oscar@Dino","note":"","pts":7}
+{"ts":1797154028,"ev":"retire","id":"T-437","who":"oscar@Dino","note":"→ T-485"}
+{"ts":1797154031,"ev":"new","id":"T-481","who":"oscar@Dino","note":"ready","pts":13}
+{"ts":1797154032,"ev":"new","id":"T-482","who":"oscar@Dino","note":"backlog","pts":1}
+{"ts":1797154033,"ev":"new","id":"T-483","who":"oscar@Dino","note":"backlog","pts":3}
+{"ts":1797154034,"ev":"new","id":"T-484","who":"oscar@Dino","note":"backlog","pts":1}
+{"ts":1797154035,"ev":"new","id":"T-485","who":"oscar@Dino","note":"ready","pts":3}
+{"ts":1797154037,"ev":"new","id":"T-486","who":"oscar@Dino","note":"ready","pts":2}
+{"ts":1797154038,"ev":"new","id":"T-487","who":"oscar@Dino","note":"backlog","pts":3}
+{"ts":1797154039,"ev":"new","id":"T-488","who":"oscar@Dino","note":"ready","pts":3}
+{"ts":1797154040,"ev":"new","id":"T-489","who":"oscar@Dino","note":"backlog","pts":2}
+{"ts":1797154041,"ev":"new","id":"T-490","who":"oscar@Dino","note":"backlog","pts":1}
