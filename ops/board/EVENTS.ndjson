@@ -2540,3 +2540,4 @@
 {"ts":1797160596,"ev":"amend","id":"T-446","who":"oscar@Dino","note":"verify[3]"}
 {"ts":1797161067,"ev":"handoff","id":"T-446","who":"oscar@Dino","note":""}
 {"ts":1797161099,"ev":"promote","id":"T-482","who":"oscar@Dino","note":"deps done: T-436","pts":1}
+{"ts":1797161155,"ev":"promote","id":"T-462","who":"oscar@Dino","note":"deps done: T-446","pts":9}
