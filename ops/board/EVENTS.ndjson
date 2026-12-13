@@ -2312,3 +2312,4 @@
 {"ts":1797148526,"ev":"new","id":"T-465","who":"oscar@Dino","note":"backlog","pts":8}
 {"ts":1797148526,"ev":"new","id":"T-466","who":"oscar@Dino","note":"backlog","pts":5}
 {"ts":1797148527,"ev":"new","id":"T-467","who":"oscar@Dino","note":"backlog","pts":3}
+{"ts":1797148549,"ev":"release","id":"T-463","who":"oscar@Dino","note":"→ backlog: plan faster-lanes waits for waves 1-2 (planner, per brief)"}
