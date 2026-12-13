@@ -555,7 +555,7 @@ A project's own test failed on the kit's awake-press.ps1, which carries 4 lines 
 - [ ] awake-press.ps1 changes only in comment characters (git diff shows no code line changed)
 
 ## T-483 — the close lists every open decision with the one line the owner types, and the relayed words with who relayed them
-points 3 · risk high · landed 41549310 (2026-12-13) · claimed 2026-12-13
+points 3 · risk high · landed 41549310 (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/lib/qa.sh, ops/contracts/one-decision-amend-T-483.md, ops/tests/decision-close.cmd, ops/tests/decision-close.expected
 
 ### Why
@@ -660,6 +660,18 @@ MANUAL.md is on T-436 now; the claim gate keeps the two apart.
 ### Acceptance
 - [ ] relay-wording: the old sentence appears nowhere under kit/; the replacement appears in the four places; the CLAUDE.md line is present.
 
+## T-490 — in this repo a hand edit of a decision file on the board is refused
+points 1 · risk normal · landed 5e34d534 (2026-12-13) · claimed 2026-12-13
+files touched: ops/RULES.tsv, ops/tests/decision-rules.cmd, ops/tests/decision-rules.expected, ops/tests/rules-health.cmd, ops/tests/rules-health.expected
+
+### Why
+Contract § 1: one `path` row for `ops/board/decisions/` in ops/RULES.tsv, its `#` comment naming who
+(the Planner, plan one-decision) and why (only `defer` writes decisions); re-pin rules-health. T-445
+also owns RULES.tsv; the claim gate keeps them apart.
+
+### Acceptance
+- [ ] decision-rules: an Edit to ops/board/decisions/D-1-abcd.tsv is refused by the guard; `defer` still writes it.
+
 ## T-491 — a question the run cannot settle becomes a decision on the board, the owner answers it by typing in this chat - for a plan just go - and a relayed answer is written down but grants nothing
 points 13 · risk high · landed 72a091f5 (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/lib/presence.sh, kit/ops/lib/pulse.sh, ops/tests/decision-answer.cmd, ops/tests/decision-answer.expected, ops/tests/decision-open.cmd, ops/tests/decision-open.expected, ops/tests/decision-pulse.cmd, ops/tests/decision-pulse.expected, ops/tests/pulse-run.cmd, ops/tests/pulse-run.expected, ops/tests/typed-go-record.cmd, ops/tests/typed-go-record.expected
@@ -705,3 +717,39 @@ line is exact. Note: T-487 (wave 5) also lists hook-budget.*, and the ready gate
 - [ ] Golden review-guard extended per the amendment's § 5: the three verdict forms and the two wrapper forms refused; the two round-2 commit-message examples allowed; the two calls the conservative rule refuses by design pinned as refusals, each with its reason in the .cmd header; the relative write out of a `cd .polaris/agents` allowed.
 - [ ] Everything T-452's review passed stays green unchanged: the builder record, the protected-folder writes, the file-API and `find -delete` refusals, the scheduled go-word refusal, the transcript window, hook-budget.
 - [ ] Reviewer's rule (amendment § 6): refusing a call that holds BOTH things is by design. A finding is only: a plain route that gets something through, a refusal of a call that does not hold both, or a time-out on ordinary input.
+
+## T-493 — the docs and contracts say what landed in 7.4.0 - a relayed yes grants nothing, a waived seal still runs its targeted checks, no local plan paths, and the review mark limits are the real numbers
+points 3 · risk normal · landed c790908b (2026-12-13) · claimed 2026-12-13
+files touched: docs/spikes/fast-runs.md, kit/ops/MANUAL.md, kit/ops/PROTOCOL.md, ops/contracts/approve-once-amend-T-448.md, ops/contracts/approve-once.md, ops/contracts/one-decision.md, ops/contracts/review-gate.md
+
+### Why
+Some docs still describe how things worked before this run. A reader who trusts them would do the
+wrong thing. This card brings four places up to date. It changes words only, no kit code.
+
+1. `docs/spikes/fast-runs.md`, about line 514 (and the same claim about line 315): an old sentence
+   says a decision relayed by a lead chat counts as the owner's approval. That is no longer true. A
+   relayed message is recorded with who relayed it, and it grants nothing. A plan is approved by plan
+   mode, by a run started in auto mode, or by the owner's own typed `go` or `go ahead` as the direct
+   reply to the plan gate. Reword the sentence to say that. Source: `ops/contracts/one-decision.md`.
+2. `kit/ops/MANUAL.md` (about line 416, the `seal --no-check` paragraph) and `kit/ops/PROTOCOL.md`
+   (about line 41) still say a waived seal skips the check. Since T-445, a waived seal still runs the
+   targeted checks, and it refuses a wave tip that differs from the tested tree. Read
+   `ops/contracts/review-gate-amend-T-445.md` and reword both to match. In the same two files, if a
+   sentence still says a high-risk card lands at handoff, fix it: a covered high-risk card waits at
+   handoff, a separate reviewer records a clean review, `next` then names `integrate <ID>`, and the
+   lane lands it. Nobody types an approval.
+3. Three contracts cite the approved plan by a file path on the owner's machine:
+   `ops/contracts/approve-once.md`, `ops/contracts/one-decision.md`, `ops/contracts/review-gate.md`
+   (line 4 of each). Replace each path with these words: the owner-approved plan "POLARIS 7.4.0: one
+   yes runs the whole plan" (2026-12-12).
+4. `ops/contracts/approve-once-amend-T-448.md`, section 6: "at most 1200 seconds" is wrong. A mark
+   may be dated up to 60 seconds ahead, so the code allows 1260 seconds per write. The section also
+   leaves out the limit on the builder record. Read `kit/ops/hooks/handover-hook.sh` and
+   `kit/ops/lib/handover.sh` for the real numbers, and correct the text.
+
+### Acceptance
+- [ ] fast-runs.md no longer says a relayed yes counts; it says what one-decision.md says
+- [ ] MANUAL.md and PROTOCOL.md say a waived seal still runs the targeted checks and refuses a tip that differs from the tested tree
+- [ ] no sentence in MANUAL.md or PROTOCOL.md says a high-risk card lands at handoff
+- [ ] the three contracts name the plan by its title and date, with no local path
+- [ ] section 6 of approve-once-amend-T-448.md gives 1260 seconds and the builder record limit, matching the code
