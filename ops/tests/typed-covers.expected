@@ -1,0 +1,37 @@
+filed: T-001 T-002 T-003 T-004 T-005 T-006 T-007 · plan records before any go: 0
+== 1. the owner types the full line: defer --answer writes a typed record for walk
+  answered: D-1-rrrr = go — "POLARIS decision D-1-rrrr for plan walk: go" typed by the owner; plan walk approved — the same as approving in plan mode
+  line 1: approved|typed|tc-sid|D-1-rrrr: POLARIS decision D-1-rrrr for plan walk: go
+  card rows: 5
+== 2. what the typed record covers at landing — and every refusal a plan record keeps
+  listed-high rc=0 
+  listed-held rc=1 risk: high and the plan did not approve merge
+  listed-unknown-need rc=1 needs: frobnicate and the plan did not approve need:frobnicate
+  listed-schema-need rc=0 
+  plan-walkx rc=1 risk: high and the plan did not approve merge
+== 3. a relayed go writes no record and covers nothing
+  relayed: D-2-rrrr = go — "POLARIS decision D-2-rrrr for plan relayp: go" as relayed by bridge:session_01ABCdef; recorded, not an approval — D-2-rrrr stays open for the owner's own word
+  relayp record: none
+  relayed rc=1 risk: high and the plan did not approve merge
+== 4. end to end: a clean review of the current tree, then handoff — the typed go lands it
+  handoff rc=0
+  approved: T-001 lands on plan walk's approval (risk: high) — the close names it
+  landed: 1
+  negative control: the relayed plan's card, same clean review — it waits
+  handoff rc=0
+  set aside: T-006 waits in review/ — risk: high and the plan did not approve merge; the rest goes on. The owner's one yes for the plan: bash ops/polaris approve --plan relayp -m "<their words>"
+  landed: 0
+== 5. an ask path: the typed record clears it where an ask rule meets an owned path; the relay does not
+  db/db.txt T-007 rc=0 
+  r1/r1.txt T-006 rc=1 ⛔ RULES deny: r1/r1.txt — r1 waits for a human
+== 6. the source word, exactly: a hand-written record per slug, each listing its one card
+  s-plan rc=0 
+  s-typed rc=0 
+  s-relay rc=1 risk: high and the plan did not approve merge
+  s-cap rc=1 risk: high and the plan did not approve merge
+  s-space rc=1 risk: high and the plan did not approve merge
+  s-empty rc=1 risk: high and the plan did not approve merge
+  s-short rc=1 risk: high and the plan did not approve merge
+== 7. autonomy: standard refuses a typed record's card first
+  standard-typed rc=1 autonomy: standard
+  standard-plan rc=1 autonomy: standard
