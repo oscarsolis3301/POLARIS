@@ -17,6 +17,7 @@ handoff rc=0
   queued: 0
   column: review · held: 1 · on main: 0
   note: - held: T-001 waits in review/ — held on purpose, so the plan's approval does not land it; to lift the hold: bash ops/polaris approve T-001 merge -m "<their words>" — it lands by itself
+  review T-001: rc=0
   ✅ approved: merge → T-001 approved: (a recorded human decision — per-task, per-scope, expires with the task)
   approve rc=0
   self-land: 1
@@ -36,6 +37,7 @@ handoff rc=0
   refusal: 1
   queued: 0
   column: review · held: 0 · on main: 0
+  review T-002: rc=0
   ✅ approved: merge → T-002 approved: (a recorded human decision — per-task, per-scope, expires with the task)
   queued: integration lane busy — other@host holds it (Nm) — re-run when the lane frees; a conductor polls at wave boundaries
   approve rc=0
@@ -118,6 +120,7 @@ handoff rc=0
   refusal: 1
   queued: 0
   column: review · held: 0 · on main: 0
+  review T-008: rc=0
 approve rc=0
   ✅ approved plan h: 1 card(s) on record — a card filed later in a session bound to it is covered too
   self-land: 1
@@ -129,3 +132,8 @@ approve rc=0
   note: - yes recorded (plan h) — landing now
 == 9. the held card with no yes is still in review/ (T-003)
   column: review
+== 10. the owner's yes with no review lands nothing (T-003)
+  ✅ approved: merge → T-003 approved: (a recorded human decision — per-task, per-scope, expires with the task)
+  review: T-003 waits in review/ — no review yet (round 1 of 3); the rest goes on
+  approve rc=0
+  column: review · on main: 0

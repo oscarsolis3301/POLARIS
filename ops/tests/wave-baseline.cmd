@@ -8,6 +8,8 @@
 # and how often" is a line count, never a time. main carries one old failure (src/old.sh) from the start.
 # HERMETIC: one throwaway repo under mktemp -d, no remote, HOME, USERPROFILE and POLARIS_AWAKE_HOME faked
 # together. No sha, date or absolute path printed.
+# 7.4.0 review-gate: the wave check runs in a clean copy of the wave's tip (review-gate.md § 8.1) — one
+# `in a clean copy` line per check, and a runner's rootdir is that copy (.polaris/clean/seal-<date>).
 unset CLAUDE_CODE_SESSION_ID POLARIS_INT_TOKEN POLARIS_SEAL_NOCHECK POLARIS_HEAVY_TOKEN POLARIS_HEAVY_DIR POLARIS_SEAL_LIMIT
 KIT="$(pwd)/kit/ops/polaris"
 FIX="$(mktemp -d)"
@@ -54,7 +56,7 @@ EOF
 ) >/dev/null 2>&1
 cd "$R"
 D="$(date +%F)"
-mask() { tr -d '\r' | sed -e "s,integrate/$D,integrate/<date>,g" -e "s,$FIX,<fix>,g" -e 's/([0-9a-f]\{7\})/(<sha>)/' -e 's/cached at [0-9a-f]\{7\}/cached at <sha>/'; }
+mask() { tr -d '\r' | sed -e "s,integrate/$D,integrate/<date>,g" -e "s,seal-$D,seal-<date>,g" -e "s,$FIX,<fix>,g" -e 's/ at [0-9a-f]\{7\} (tracked/ at <sha> (tracked/' -e 's/([0-9a-f]\{7\})/(<sha>)/' -e 's/cached at [0-9a-f]\{7\}/cached at <sha>/'; }
 runs() { grep -c "^$1\$" "$WCLOG" || true; }
 open() { if git merge-base --is-ancestor "integrate/$D" main 2>/dev/null; then echo merged; else echo open; fi; }
 wave() { # wave <ID> <file> <text> — one card's commit on today's wave, cut fresh from main when sealed

@@ -487,6 +487,14 @@ drill_selfland() {
     # teardown: drain the two review fixtures through the CLASSIC lane — the exact path both
     # refusals point at (in a drill, this process stands in for the human's yes on T-SL2) — then
     # CONVENTIONS + SPRINT back byte-exactly; the sealed wave stays, like the spine's own.
+    # 7.4.0 review-gate (T-445): a risk: high card lands only on the owner's yes AND a clean review of the
+    # tree it lands (review-gate.md § 4). With neither, the land is refused and nothing moves; the drill
+    # then plays the owner (the hand `merge` entry) and a separate reviewer (one clean round), then lands.
+    "$SELF" land T-SL2 > "$T/sl2-land.out" 2>&1 && { echo "SELFLAND DRAIN GATE FAIL (a high card with no yes and no review must not land)"; exit 1; }
+    grep -qF 'land refused: T-SL2 — ' "$T/sl2-land.out" || { cat "$T/sl2-land.out"; echo "SELFLAND DRAIN GATE MSG FAIL (want the land refused line)"; exit 1; }
+    "$SELF" approve T-SL2 merge -m "drill" >/dev/null 2>&1 || { echo "SELFLAND DRAIN APPROVE FAIL (T-SL2)"; exit 1; }
+    sl2_tree="$("$SELF" audit T-SL2 --review --show 2>/dev/null | sed -n 's/^tree-id: //p')"
+    "$SELF" audit T-SL2 --review --tree "$sl2_tree" --clean >/dev/null 2>&1 || { echo "SELFLAND DRAIN REVIEW FAIL (T-SL2)"; exit 1; }
     "$SELF" land T-SL2 >/dev/null 2>&1 || { echo "SELFLAND DRAIN LAND FAIL (T-SL2)"; exit 1; }
     "$SELF" land T-SL3 >/dev/null 2>&1 || { echo "SELFLAND DRAIN LAND FAIL (T-SL3)"; exit 1; }
     "$SELF" seal >/dev/null 2>&1 || { echo "SELFLAND DRAIN SEAL FAIL"; exit 1; }

@@ -26,6 +26,16 @@
 # are now filed in the approving session (a card filed from another session is not covered, § 2.1 step 5),
 # so b's refusal is new's `⚠ … plan b needs its own yes` line. The auto-mode cards own more/<s>.txt, a fresh
 # folder: a src/ card would share src/CLAUDE.md with the set-aside T-007 and wait in backlog/.
+# 7.4.0 review-gate (T-445): a risk: high card lands only past a clean review of exactly the tree it lands
+# (review-gate.md § 4), and a review is recorded only on a handed-off card (§ 3.3) — so a covered card's
+# handoff can no longer land it: it waits in review/ (T-446's `review: <ID> waits in review/ — …` line), a
+# separate reviewer then reads it from the primary (`audit <ID> --review --show`, `--clean --tree <id>`), and the
+# integrator lane lands it (`land`; the last lane of its plan also `seal` and `done`), so `landed:` and
+# `sealed:` keep their meaning. The first case pins the wait line itself.
+# The lane's own `land` prints the approved: line and writes the one away-yes event once the land went
+# through (amend-T-445 § 9), so `approved line:` and `events:` read as before; `self-land:` reads 0
+# (handoff never tries), and the first case also pins `next` naming the lane after the review. No
+# `approve` is typed for any card.
 KIT_DIR="$(pwd)/kit"
 FIX="$(mktemp -d)"
 trap 'rm -rf "$FIX"' EXIT
@@ -74,6 +84,21 @@ ship() { # ship <ID> <name> [<dir>] — claim, one commit in the worktree (<dir>
   J="$(printf '%s\n' "$out" | tr -d '\r' | sed -n 's/^   collect: bash ops\/polaris bg wait \(seal-[0-9-]*\)$/\1/p' | tail -1)"
   if [ -n "$J" ]; then bash ops/polaris bg wait "$J" --done >/dev/null 2>&1; out="$out
 $(tr -d '\r' < ".polaris/bg/$J/log" 2>/dev/null)"; fi
+  HREF="$(printf '%s\n' "$out" | grep '^review: .* waits in review/' | head -1)"
+  if printf '%s\n' "$out" | grep -q '^review: .* waits in review/'; then
+    # the review the handoff could not have yet, then the integrator lane
+    review "$1"
+    NXL="$(bash ops/polaris next 2>&1 | sed -n 1p)"
+    lane="$(bash ops/polaris land "$1" 2>&1)"
+    pl="$(sed -n 's/^plan: //p' "ops/board/review/$1.md")"
+    if ! grep -lx "plan: $pl" ops/board/ready/*.md >/dev/null 2>&1; then
+      lane="$lane
+$(bash ops/polaris seal 2>&1)
+$(bash ops/polaris done "$1" 2>&1)"
+    fi
+    out="$out
+$lane"
+  fi
   echo "approved line: $(printf '%s\n' "$out" | grep -c '^approved: ')"
   printf '%s\n' "$out" | grep '^approved: ' | sed 's/^/  /'
   echo "refusal: $(printf '%s\n' "$out" | grep -c '^set aside: ')"
@@ -82,6 +107,10 @@ $(tr -d '\r' < ".polaris/bg/$J/log" 2>/dev/null)"; fi
   echo "landed: $(printf '%s\n' "$out" | grep -c "^✅ landed $1 on ")"
   echo "sealed: $(printf '%s\n' "$out" | grep -cE '^✅ sprint [0-9]+ (re-)?sealed — ')"
   echo "entries:"; entries "$1"
+}
+review() { # review <ID> — a separate reviewer reads the card from the primary and records one clean round
+  bash ops/polaris audit "$1" --review --tree "$(bash ops/polaris audit "$1" --review --show 2>/dev/null | sed -n 's/^tree-id: //p')" --clean >/dev/null 2>&1
+  echo "review $1: rc=$?"
 }
 record() { # record <slug> — the plan record, epoch, who and date masked
   sed -E 's/\t[0-9]{10,}\t/\tEPOCH\t/; s/\t1\tplan\t/\tEPOCH\tplan\t/; s/\t[0-9]{4}-[0-9]{2}-[0-9]{2}/\tDATE/; s/^(approved\tEPOCH\t[a-z]+\t[^\t]*\t)[^\t]*/\1WHO/' "ops/board/approvals/$1.tsv" 2>/dev/null | tr '\t' '|' | sed 's/^/  /'
@@ -100,6 +129,8 @@ echo "record b:"; record b
 echo "presence: $(bash ops/polaris presence | head -1)"
 echo "== away, plan a recorded: the plan's yes is the yes"
 ship T-002 a
+echo "at its handoff, before the review: $HREF"
+echo "after the review, next: $NXL"
 echo "events: $(grep -c '"away-yes"' ops/board/EVENTS.ndjson 2>/dev/null)"
 echo "== here (default mode), plan a recorded: the same line, it lands (presence is not read)"
 printf 'default\n' > "$ST.mode"

@@ -165,6 +165,24 @@ _check_timer for anything timed; never write a second timer. Every function is `
 - [ ] New golden proof-copy (hermetic fixture repo): an untracked file in the checkout is absent in the clean copy; drop removes the copy and its worktree entry; a leftover of the same label is replaced; _proof_stamp then _proof_tested returns the tree, rc 1 for an unknown scope or a red row; _proof_retry prints the green-alone line for a command that fails only on its first run and the red-again line for one that always fails; _last_line skips blank lines and cuts at 160; check started inside a copy uses the copy's ops/tests.
 - [ ] Existing check goldens unchanged when nothing fails (the re-run-alone line appears only after a red golden).
 
+## T-445 — landing asks the review gate, the reviewer records through audit --review, and the seal checks a clean copy and goes through only when the tree it merges is the tree that was tested
+points 8 · risk high · landed f01453ae (2026-12-13) · claimed 2026-12-13
+files touched: kit/ops/lib/core.sh, kit/ops/lib/integrate.sh, kit/ops/lib/selftest/history.sh, ops/RULES.tsv, ops/contracts/review-gate-amend-T-445.md, ops/tests/approve-once.cmd, ops/tests/approve-once.expected, ops/tests/away-yes.cmd, ops/tests/away-yes.expected, ops/tests/plan-approval-gates.cmd, ops/tests/plan-approval-gates.expected, ops/tests/review-land.cmd, ops/tests/review-land.expected, ops/tests/rules-health.expected, ops/tests/seal-bounded.cmd, ops/tests/seal-bounded.expected, ops/tests/wave-baseline.cmd, ops/tests/wave-baseline.expected, ops/tests/wave-check.cmd, ops/tests/wave-check.expected, ops/tests/yes-lands.cmd, ops/tests/yes-lands.expected
+
+### Why
+The review is only worth something if landing asks it. land and land --express (integrate.sh) ask
+_review_gate after plan_covers and refuse with the § 4 line; audit --review is the reviewer's one
+pre-approved way to record a round (body in the review lib, T-443). And the seal is where a wave
+becomes base, so it must test exactly what it merges: _seal_wave_check runs in a clean copy (T-444's
+helpers), the tested tree is stamped, and cmd_seal merges only on a match. Dependencies: T-434 is a
+same-files dependency (it owns ops/RULES.tsv and rules-health.expected); T-443 and T-444 are code
+dependencies (their files must be on the wave before this card's golden can run). A wave check with
+no test: set, or depth none/look/ui, prints nothing new (byte-identical).
+
+### Acceptance
+- [ ] New golden review-land: land refused with a medium finding open, refused when the review is stale, allowed when clean; land --express the same; a normal-risk card unaffected; audit --review dispatches and audit without it is unchanged; seal stamps seal:<date> and refuses on a second tree mismatch; a waived seal runs the targeted checks and a red one keeps the wave open.
+- [ ] RULES row for ops/board/reviews/ with who and why (rules-health re-pinned).
+
 ## T-446 — handing off a high-risk card asks for a separate reviewer and it waits in review/ until its review is clean; handoff prints the last line of every check it ran
 points 5 · risk high · landed 37b80ff3 (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/lib/builder.sh, kit/ops/lib/ownership.sh, kit/ops/polaris, ops/tests/review-handoff.cmd, ops/tests/review-handoff.expected
@@ -334,7 +352,7 @@ a file the kit does not ship. drift § 2.1 will advise on it; that is expected.
 - [ ] card-map and agent-lists pin the above; speed-plan, heal-model-line, heal-design and update-pending re-pinned with the 7.4.0 header.
 
 ## T-462 — handoff refuses while old words a card changed are still in files it does not own, and refuses a new CLI command that bootstrap.py neither pre-approves nor excludes
-points 9 · risk high · landed 6f130780 (2026-12-13) · claimed 2026-12-13
+points 9 · risk high · landed 6f130780 (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/bootstrap.py, kit/ops/lib/builder.sh, kit/ops/polaris, ops/contracts/faster-lanes-amend-T-462.md, ops/tests/handoff-words.cmd, ops/tests/handoff-words.expected, ops/tests/review-handoff.cmd, ops/tests/review-handoff.expected, ops/tests/setup-narrow.cmd, ops/tests/setup-narrow.expected
 
 ### Why

@@ -3,6 +3,7 @@ seal rc=1
    wave check: bash t/hang.sh
 started
    timed out after 2s (killed)
+check: test — rc 1 — timed out after 2s (killed)
 ⛔ wave check red — integrate/<date> stays open: bash t/hang.sh
      started
      timed out after 2s (killed)

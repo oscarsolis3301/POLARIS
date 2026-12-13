@@ -18,8 +18,19 @@
 # Review round 1 (T-436): 5. a review/ sibling whose Notes line starts `held: yes` is no hold — it is
 #    covered and beating, so it still holds back the seal (the hold is read from the front matter only);
 # a real front-matter hold does not (case 3's sibling seals past it); 6. the approved: line is printed
-#    only once the land went through — with no SPRINT header the land never starts and none is printed.
+#    only once the land went through (case 6 rewritten in review round 2, see above).
 # No sha, path or time is printed; the record's epoch, who and date are masked.
+# 7.4.0 review-gate (T-445): a risk: high card lands only past a clean review of exactly the tree it lands
+# (review-gate.md § 4), and a review is recorded only on a handed-off card (§ 3.3), so a covered card's
+# handoff now prints T-446's wait line (`review: <ID> waits in review/ — no review yet …`, pinned) instead
+# of § 4's approved: line. A separate reviewer then reads it from the primary (`audit <ID> --review --show`, `--clean --tree
+# <id>`) and the integrator lane lands it: `land`, and — when no other card of its plan waits in ready/
+# or (unheld) in review/ — `seal` and `done` for every landed card, as the self-land tail did.  The
+# lane's own `land` prints § 4's approved: line and writes the one away-yes event once the land went
+# through (amend-T-445 § 9). Case 6 (round 2) is the whole unattended path with no landing command from
+# the owner: handoff (the wait line) → a clean review → the branch moves, `next` sends it back to the
+# reviewer and the lane's land is refused with no approved: line and no event → read again, `next` names
+# the lane, which lands it: ONE approved: line, ONE event, the card in done/ after the seal.
 KIT_DIR="$(pwd)/kit"
 FIX="$(mktemp -d)"
 trap 'rm -rf "$FIX"' EXIT
@@ -65,8 +76,34 @@ ship() { # ship <ID> <name> [--hold] — claim, one commit in the worktree, hand
   if [ -n "$J" ]; then bash ops/polaris bg wait "$J" --done >/dev/null 2>&1; out="$out
 $(tr -d '\r' < ".polaris/bg/$J/log" 2>/dev/null)"; fi
   printf '%s\n' "$out" | grep -E '^(approved: |set aside: |held: |⛔)' | sed 's/^/  /'
+  printf '%s\n' "$out" | grep '^review: .* waits in review/' | sed 's/^/  /'
+  if [ -z "${NOLANE:-}" ] && printf '%s\n' "$out" | grep -q '^review: .* waits in review/'; then lane "$1"; fi
   echo "  landed: $(printf '%s\n' "$out" | grep -c "^✅ landed $1 on ")"
   tally "$1"
+}
+review() { # review <ID> — a separate reviewer reads the card from the primary and records one clean round
+  bash ops/polaris audit "$1" --review --tree "$(bash ops/polaris audit "$1" --review --show 2>/dev/null | sed -n 's/^tree-id: //p')" --clean >/dev/null 2>&1
+  echo "  review $1: rc=$?"
+}
+lane() { # lane <ID> — the review, then the integrator lane; its output joins $out
+  local pl f busy="" l
+  review "$1"
+  l="$(bash ops/polaris land "$1" 2>&1)"
+  pl="$(sed -n 's/^plan: //p' "ops/board/review/$1.md")"
+  for f in ops/board/ready/*.md ops/board/review/*.md; do
+    [ -f "$f" ] && [ "${f##*/}" != "$1.md" ] && grep -qx "plan: $pl" "$f" || continue
+    case "$f" in */review/*) awk '/^---/{n++; next} n==1 && /^held:/{h=1} END{exit !h}' "$f" && continue
+      git log --all --format=%s | grep -qF "[$(basename "$f" .md)]" && continue;; esac   # held, or already landed
+    busy=1
+  done
+  if [ -z "$busy" ]; then
+    l="$l
+$(bash ops/polaris seal 2>&1)"
+    for f in ops/board/review/*.md; do [ -f "$f" ] && l="$l
+$(bash ops/polaris done "$(basename "$f" .md)" 2>&1)"; done
+  fi
+  out="$out
+$l"
 }
 tally() { # tally <ID> — where the card is, its hold, entries, and whether its commit is on main
   c="$(col "$1")"
@@ -136,15 +173,27 @@ echo "  T-008 front matter held: $(awk '/^---/{n++; next} n==1 && /^held:/' ops/
 ship T-007 u1
 echo "  sealed: $(printf '%s\n' "$out" | grep -cE '^✅ sprint [0-9]+ (re-)?sealed — ') · mid-wave: $(printf '%s\n' "$out" | grep -c 'mid-wave lands never seal')"
 
-echo "== 6. the approved: line is printed only once the land went through"
-export CLAUDE_CODE_SESSION_ID=ao-nosprint
-mark ao-nosprint default
-draft x1 nosprint high
+echo "== 6. the approved: line is printed only once the land went through — the owner types nothing"
+export CLAUDE_CODE_SESSION_ID=ao-lane
+mark ao-lane default
+draft x1 lane high
 bash ops/polaris new .polaris/drafts/x1.md 2>&1 | sed 's/^/  /'
-mv ops/SPRINT.md ops/SPRINT.md.off
-ship T-009 x1
-printf '%s\n' "$out" | grep -c 'has no "# SPRINT <n> — <goal>" line' | sed 's/^/  sprint note: /'
-mv ops/SPRINT.md.off ops/SPRINT.md
+ev() { grep -c '"ev":"away-yes"' ops/board/EVENTS.ndjson || true; }
+nx() { bash ops/polaris next 2>&1 | grep -E '^(integrate|review |finish)|review/: |waiting for review' | sed 's/^ *//' | tr '\n' '|' | sed 's/|$//'; }
+e0="$(ev)"
+NOLANE=1 ship T-009 x1
+review T-009
+( cd .polaris/wt/T-009 && echo late > x1/x1.txt && git commit -qam "a late change" ) >/dev/null 2>&1
+echo "  the branch moved after the review — next: $(nx)"
+out="$(bash ops/polaris land T-009 2>&1)"; echo "  land rc=$?"
+printf '%s\n' "$out" | grep -E '^(⛔ land refused|approved: )' | sed 's/^/  /'
+echo "  approved lines: $(printf '%s\n' "$out" | grep -c '^approved: ') · away-yes events: $(( $(ev) - e0 ))"
+review T-009
+echo "  read again — next: $(nx)"
+out="$(bash ops/polaris land T-009 2>&1; bash ops/polaris seal 2>&1; bash ops/polaris done T-009 2>&1)"
+printf '%s\n' "$out" | grep -E '^(✅ landed T-009|approved: )' | sed -e 's/ on integrate\/[0-9-]* — .*//' -e 's/^/  /'
+echo "  approved lines: $(printf '%s\n' "$out" | grep -c '^approved: ') · away-yes events: $(( $(ev) - e0 ))"
+tally T-009
 
 echo "== nobody typed approve for a card"
 echo "approve events: $(grep -c '"ev":"approve"' ops/board/EVENTS.ndjson) · approve-plan events: $(grep -c '"ev":"approve-plan"' ops/board/EVENTS.ndjson) · away-yes events: $(grep -c '"ev":"away-yes"' ops/board/EVENTS.ndjson)"
