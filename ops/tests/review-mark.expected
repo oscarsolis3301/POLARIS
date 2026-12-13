@@ -1,0 +1,42 @@
+== 1. --show from the primary writes the mark
+review: T-301 round 1 of 3
+tree: <h> (first round)
+tree-id: <h>
+read: git diff <h>..feat/T-301
+security acceptance:
+- [ ] A builder cannot pass its own review.
+contract: ops/contracts/review-gate.md
+   rc=0
+   mark T-301: lines=1 epoch=<epoch> tree=<tree of feat/T-301>
+   tree-id printed = branch tree now
+   mark tree = tree-id printed (40 chars)
+   _nx_being T-301: being reviewed
+   _nx_being T-301: no mark
+== 2. the mark is advisory
+   gate: rc=1 no review yet (round 1 of 3)
+   record: none
+   board ref: none
+⛔ --tree <tree> is missing: record only what you read — bash ops/polaris audit T-301 --review --show prints it
+== 3. a failed mark write changes nothing
+   output and rc unchanged
+   reviewing is still a file: yes
+== 4. no mark from a builder
+   rc=0
+   mark T-301: none
+   rc=0
+   mark T-301: none
+== 5. no branch: the - tree, never accepted
+review: T-303 round 1 of 3
+tree: - (first round)
+tree-id: -
+   mark T-303: lines=1 epoch=<epoch> tree=-
+   _nx_being T-303: no mark
+== 6. _review_nc reads the last Notes section
+   R1-1: not found
+   R1-2: found
+   R1-3: found
+   R1-4: not found
+   R1-5: not found
+   R1-6: not found
+   no Notes heading: not found
+   crlf: found

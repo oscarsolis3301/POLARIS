@@ -1,4 +1,5 @@
 # review-record — the review lib (ops/contracts/review-gate.md § 1, § 3.2-3.4, § 4, § 6, § 9; T-443).
+# 7.4.0 no-dead-ends: § 13 — _review_nc reads the card's LAST `## Notes` section; a control under an earlier one is no note (end of E)
 # Sourced directly, no loader: kit/ops/lib/core.sh + review.sh, plus workspace.sh (id_ok) and
 # ownership.sh (approved_entries), the two helpers the lib asks for by name.
 # HERMETIC: a throwaway repo under mktemp -d with its own board; HOME faked and the machine
@@ -236,6 +237,9 @@ A T-106 --review --tree "$Z40" --clean
 printf -- "---\nid: T-107\nrisk: high\nstatus: review\n---\n" > "$BOARD/review/T-107.md"
 A T-107 --review --tree "$Z40" --clean
 A T-107 --review --show | MASK
+echo "-- the last ## Notes section only (no-dead-ends § 13)"
+printf -- "---\nid: T-110\n---\n## Notes\n- negative control: R1-1 — under the first Notes\n## Notes\n- negative control: R1-2 — under the last\n" > "$1/nc.md"
+for f in R1-1 R1-2; do _review_nc "$1/nc.md" "$f" && echo "   $f: a note" || echo "   $f: no note"; done
 echo "== D. lows and set-aside cards"
 printf -- "---\nid: T-200\nstatus: retired\n---\n" > "$BOARD/retired/T-200.md"
 echo "-- lows, all:"; _review_lows
