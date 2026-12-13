@@ -2496,3 +2496,4 @@
 {"ts":1797157740,"ev":"handoff","id":"T-474","who":"oscar@Dino","note":""}
 {"ts":1797157744,"ev":"grant","id":"T-445","who":"oscar@Dino","note":"ops/tests/yes-lands.expected"}
 {"ts":1797157749,"ev":"grant","id":"T-445","who":"oscar@Dino","note":"ops/tests/away-yes.cmd"}
+{"ts":1797157753,"ev":"grant","id":"T-445","who":"oscar@Dino","note":"ops/tests/away-yes.expected"}
