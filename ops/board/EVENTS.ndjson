@@ -2677,3 +2677,4 @@
 {"ts":1797192920,"ev":"new","id":"T-518","who":"oscar@Dino","note":"backlog","pts":2}
 {"ts":1797192921,"ev":"new","id":"T-519","who":"oscar@Dino","note":"backlog","pts":2}
 {"ts":1797193051,"ev":"approve-plan","id":"release-741","who":"oscar@Dino","note":""}
+{"ts":1797193122,"ev":"claim","id":"T-513","who":"oscar@Dino","note":"","pts":2}
