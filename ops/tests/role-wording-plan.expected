@@ -1,0 +1,23 @@
+== 1. the § 9 sentences ==
+found PLANNER.md: Your report prints the card map from speed --plan <slug> —
+found PLANNER.md: A dependency that is only a data shape goes on the contract,
+found PLANNER.md: Give every card its own test file; two open cards never own 
+found PLANNER.md: Resolve every line of new's "files that touch these cards' f
+found PLANNER.md: Before planning work that hardens a feature, ask whether the
+found PLANNER.md: Conductor-entered with more than one wave: file wave 1's car
+found CONDUCTOR.md: Release the first wave as soon as its cards are filed; plan 
+found CONDUCTOR.md: A builder that landed a card is continued into the next card
+found CONDUCTOR.md: Deliver your report before your turns run out, and name any 
+found CONDUCTOR.md: The plan gate shows preflight <slug> --covers whole, includi
+found CONDUCTOR.md: A long wait is one bash ops/polaris bg wait <name> call with
+== 2. the retired words ==
+PLANNER.md --max 120: 0
+PLANNER.md --max 540: 0
+PLANNER.md polaris-runner: 0
+PLANNER.md route --role RUNNER: 0
+CONDUCTOR.md --max 120: 0
+CONDUCTOR.md --max 540: 0
+CONDUCTOR.md polaris-runner: 0
+CONDUCTOR.md route --role RUNNER: 0
+== 3. every spawn brief ends with the report line ==
+briefs: 8 · ending with the report line: 8
