@@ -2634,3 +2634,4 @@
 {"ts":1797178907,"ev":"handoff","id":"T-496","who":"oscar@Dino","note":""}
 {"ts":1797179472,"ev":"handoff","id":"T-471","who":"oscar@Dino","note":""}
 {"ts":1797179511,"ev":"done","id":"T-496","who":"oscar@Dino","note":"","pts":1}
+{"ts":1797179520,"ev":"done","id":"T-471","who":"oscar@Dino","note":"","pts":9}
