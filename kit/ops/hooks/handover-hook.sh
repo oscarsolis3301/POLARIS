@@ -410,7 +410,7 @@ _hh_substop() {
     c="${c%$'\r'}"; c="${c//\\//}"
     [ -n "$c" ] || continue
     case "$c/" in "$sc"/*) ;; *) continue;; esac
-    hh_emit substop:collect "Your job $n is still running: bash ops/polaris bg wait $n --max 120 (repeat while rc 2)."
+    hh_emit substop:collect "Your job $n is still running: bash ops/polaris bg wait $n (repeat while rc 2)."
   done
   hh_emit substop:none ''
 }
@@ -535,7 +535,7 @@ hh_stop() {
   [ "$qs" = stop ] && hh_emit allow:question ""; [ "$qs" = q ] && q=1
   [ "$q" = 1 ] && [ "$appr" = 0 ] && _hh_approval "$p" && appr=1   # the pattern runs only on a closing question
   hh_bg_live "$p" "$CWD" && { job="$REPLY"                   # consumes nothing: the tail resumes
-    hh_emit block:collect "Your landing tail $job is still running: bash ops/polaris bg wait $job --max 300 (repeat while rc 2), then bash ops/polaris next."; }
+    hh_emit block:collect "Your landing tail $job is still running: bash ops/polaris bg wait $job (repeat while rc 2), then bash ops/polaris next."; }
   if [ -n "${POLARIS_HANDOVER_NEXT:-}" ]; then out="$POLARIS_HANDOVER_NEXT"
   else out="$(cd "$p" 2>/dev/null && bash "${POLARIS_HANDOVER_CLI:-$p/ops/polaris}" next 2>/dev/null)"; fi
   l1="$(printf '%s\n' "$out" | head -1)"; l1="${l1%$'\r'}"

@@ -1,0 +1,45 @@
+== 1. route names the one collect command ==
+  [no runner settings]
+    cheap
+       effort: low
+       collect: bash ops/polaris bg wait <name> — one call, it repeats its own wait (give it the tool's longest timeout)
+    rc 0
+  [runner: off]
+    cheap
+       effort: low
+       collect: bash ops/polaris bg wait <name> — one call, it repeats its own wait (give it the tool's longest timeout)
+    rc 0
+  [model_runner: sonnet]
+    cheap
+       effort: low
+       collect: bash ops/polaris bg wait <name> — one call, it repeats its own wait (give it the tool's longest timeout)
+    rc 0
+  [model_runner: haiku]
+    cheap
+       effort: low
+       collect: bash ops/polaris bg wait <name> — one call, it repeats its own wait (give it the tool's longest timeout)
+    rc 0
+== 2. the model guard has no runner hole ==
+  spawn polaris-runner, model haiku            rc 2
+      polaris: a subagent on 'haiku' is FORBIDDEN (owner, 2026-09-15) — drop the model parameter so it inherits the session model. Nothing was spawned.
+  spawn general-purpose, model haiku           rc 2
+      polaris: a subagent on 'haiku' is FORBIDDEN (owner, 2026-09-15) — drop the model parameter so it inherits the session model. Nothing was spawned.
+  spawn polaris-runner, no model               rc 0
+  runner on haiku: bg wait x                   rc 2
+      polaris: this session is running 'claude-haiku-4-5', which is FORBIDDEN (owner, 2026-09-15) — Haiku is too weak for this work in any project. Switch with /model (Opus, Sonnet or Fable), then retry. Nothing has been read, written or run.
+  runner on haiku: bg wait x --max 120         rc 2
+      polaris: this session is running 'claude-haiku-4-5', which is FORBIDDEN (owner, 2026-09-15) — Haiku is too weak for this work in any project. Switch with /model (Opus, Sonnet or Fable), then retry. Nothing has been read, written or run.
+  runner result on haiku                       rc 0
+      {"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"polaris: that subagent ran on 'claude-haiku-4-5', a FORBIDDEN model — discard its result and re-run it on the session model."}}
+== 3. the kit ships no job runner agent ==
+  polaris-runner.md: not in kit/.claude/agents
+  kit agent: polaris-reviewer.md
+== 4. install removes a stale runner file, copies the kit agents, keeps the human's ==
+  install rc 0
+  mine.md: kept as found
+  polaris-reviewer.md: the kit's own bytes
+  polaris-runner-mine.md: kept as found
+  polaris-runner.md: removed
+  no output line names the agent
+== 5. the Stop hook's landing-tail collect text: one bg wait, no --max ==
+  {"decision":"block","reason":"Your landing tail ship-T-1 is still running: bash ops/polaris bg wait ship-T-1 (repeat while rc 2), then bash ops/polaris next."}

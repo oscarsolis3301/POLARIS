@@ -1,3 +1,4 @@
+# 7.4.0 faster-lanes: the runner cases now pin the refusal — polaris-runner on Haiku is refused like any Haiku agent
 # model-guard v2 (ops/contracts/speed.md § 2, T-173): the model ban reads a one-line state file per
 # session, checks every spawn at the door, refuses a switch, flags a subagent that still ran on a
 # forbidden model — and every fail-open path still exits 0. Each verdict is printed as its rc plus the
@@ -238,10 +239,10 @@ for ev in ("PreToolUse", "PreModelSwitch", "SessionStart", "PostModelSwitch", "P
     print("  %-16s %s" % (ev, " · ".join(row)))
 PY
 
-echo '== the one hole: the job runner may wait, and only wait (walk-away § 3.3, T-320) =='
-# polaris-runner runs Haiku by design. Its spawn passes the door, its result carries no caveat, and its
-# calls may be exactly `bash ops/polaris bg wait|status|tail <name> [--max|-n N]` — every other tool,
-# command or agent type on Haiku gets the block line above, byte for byte.
+echo '== no hole: polaris-runner on Haiku is refused like any Haiku agent (faster-lanes § 7, T-465) =='
+# The walk-away runner allowance is gone. The same cases that once proved its narrow door now prove
+# it is shut: its spawn is refused at the door, every call it makes on Haiku gets the block line above,
+# byte for byte, and its result carries the caveat like any other Haiku subagent's.
 J s1 "$FIX/tx/a.jsonl" PreToolUse Agent '{"description":"d","prompt":"wait on x","subagent_type":"polaris-runner","model":"haiku"}'; R 'Agent subagent_type polaris-runner model haiku'
 J s1 "$FIX/tx/a.jsonl" PreToolUse Task '{"subagent_type":"polaris-runner","model":"claude-haiku-4-5"}'; R 'Task subagent_type polaris-runner model claude-haiku-4-5'
 J s1 "$FIX/tx/a.jsonl" PreToolUse Agent '{"description":"d","prompt":"p","subagent_type":"polaris-runner-2","model":"haiku"}'; R 'Agent subagent_type polaris-runner-2 model haiku'
@@ -272,7 +273,7 @@ printf '%s\n' "$HAIKU" > "$ST/run"
 RB 'bash ops/polaris bg wait x --max 240' 'haiku main session (no agent_type): bg wait' '' ' '
 printf -v IJ '{"session_id":"run","transcript_path":"%s","agent_id":"r1","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"bash ops/polaris bg wait x --max 240"},"agent_type":"polaris-runner"}' "$RP"
 R 'runner: bg wait, agent_type after tool_input'
-PT Agent '{"status":"completed","resolvedModel":"claude-haiku-4-5"}'; IJ="${IJ/\"prompt\":\"p\"/\"description\":\"d\",\"prompt\":\"wait\",\"subagent_type\":\"polaris-runner\"}"; R 'PostToolUse: the runner on haiku (no caveat)'
+PT Agent '{"status":"completed","resolvedModel":"claude-haiku-4-5"}'; IJ="${IJ/\"prompt\":\"p\"/\"description\":\"d\",\"prompt\":\"wait\",\"subagent_type\":\"polaris-runner\"}"; R 'PostToolUse: the runner on haiku (caveat)'
 PT Agent '{"status":"completed","resolvedModel":"claude-haiku-4-5"}'; IJ="${IJ/\"prompt\":\"p\"/\"subagent_type\":\"general-purpose\"}"; R 'PostToolUse: general-purpose on haiku'
 
 echo '== doc-server § 3 (T-334): CLAUDE_CONFIG_DIR moves the state home, HOME is not read for it =='
