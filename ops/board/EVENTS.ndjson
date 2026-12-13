@@ -2454,3 +2454,4 @@
 {"ts":1797155345,"ev":"claim","id":"T-480","who":"oscar@Dino","note":"","pts":1}
 {"ts":1797155471,"ev":"grant","id":"T-474","who":"oscar@Dino","note":"kit/ops/lib/core.sh"}
 {"ts":1797155478,"ev":"grant","id":"T-474","who":"oscar@Dino","note":"kit/ops/lib/knowledge.sh"}
+{"ts":1797155648,"ev":"handoff","id":"T-480","who":"oscar@Dino","note":""}
