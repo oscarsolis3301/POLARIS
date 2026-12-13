@@ -1,0 +1,44 @@
+== plan_covers through the record
+listed T-1 rc=0 
+not-listed T-2 rc=1 risk: high and the plan did not approve merge
+stamped-7.3.1 T-3 rc=0 
+bad-line-1 T-4 rc=1 risk: high and the plan did not approve merge
+approved-not-first T-5 rc=1 risk: high and the plan did not approve merge
+bad-slug T-6 rc=1 risk: high and the plan did not approve merge
+two-approved-rows T-7 rc=1 risk: high and the plan did not approve merge
+listed-needs-only T-8 rc=0 
+not-listed-needs T-9 rc=1 needs: schema and the plan did not approve need:schema
+== ids compare whole, as strings: T-1 listed is not T-10, T-20 is not T-2, 1e2 is not 100
+record-lists-T-1 T-10 rc=1 risk: high and the plan did not approve merge
+record-lists-T-20 T-2 rc=1 risk: high and the plan did not approve merge
+record-lists-1e2 100 rc=1 risk: high and the plan did not approve merge
+== the card's own plan: names the record
+listed-in-another-plan T-11 rc=1 risk: high and the plan did not approve merge
+empty-plan T-12 rc=1 risk: high and the plan did not approve merge
+missing-plan T-13 rc=1 risk: high and the plan did not approve merge
+== record bytes
+byte-order-mark T-14 rc=1 risk: high and the plan did not approve merge
+no-final-newline T-15 rc=0 
+cr-on-line-1 T-16 rc=0 
+trailing-space-in-id T-17 rc=1 risk: high and the plan did not approve merge
+empty-words T-22 rc=1 risk: high and the plan did not approve merge
+impossible-date T-23 rc=1 risk: high and the plan did not approve merge
+two-field-card-row T-24 rc=1 risk: high and the plan did not approve merge
+== held: yes never reaches the record; a stamped merge still lifts the hold
+held-listed-ask-entry T-19 rc=1 risk: high and the plan did not approve merge
+held-stamped-merge T-21 rc=0 
+not-held-listed T-1 rc=0 
+== ask scope of a listed card is accepted where an ask rule meets an owned path
+listed src/db/models.py T-1 rc=0 
+not-listed src/db2/models.py T-2 rc=1 ⛔ RULES deny: src/db2/models.py — schema changes wait for a human
+listed-outside-owned src/db2/models.py T-1 rc=1 ⛔ RULES deny: src/db2/models.py — schema changes wait for a human
+glob-owned src/g/m.py T-18 rc=0 
+glob-not-owned src/g/m.sql T-18 rc=1 ⛔ RULES deny: src/g/m.sql — g waits for a human
+== the stale-tests gate is never exempted by the record (listed card, ask rule cleared)
+claim rc=0
+verify rc=1
+⚠ RULES exception used — src/api/x.py — ask scope 'src/api/' cleared by approved: plan p — the plan record lists T-25
+⛔ SURFACES stale: src/api/x.py changed under 'src/api/' but nothing under 'tests/api/' did — api tests
+⛔ SURFACES violation — a mapped surface changed and its tests did not (ops/SURFACES.tsv). Update the tests, or a human records the exception: polaris approve T-25 src/api/ -m "why"
+== autonomy: standard refuses even when listed
+standard T-1 rc=1 autonomy: standard

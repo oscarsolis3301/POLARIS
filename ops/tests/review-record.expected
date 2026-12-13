@@ -1,0 +1,312 @@
+== A. reader and gate
+review_rounds: [2] -> 2
+review_rounds: [9] -> 9
+review_rounds: [0] -> 3
+review_rounds: [10] -> 3
+review_rounds: [x] -> 3
+review_rounds: [] -> 3
+no-record: rc=1 no review yet (round 1 of 3)
+comment-only: rc=1 no review yet (round 1 of 3)
+reviews/T-101.tsv
+path bad id: rc=1
+path slash id: rc=1
+clean: rc=0 
+last: n=1 verdict=clean open=[] low=[]
+crlf-no-final-newline: rc=0 
+last: n=1 low=[R1-1] open=[]
+stale-tree: rc=1 review is stale — feat/T-101 changed since round 1 was read
+feat-branch-gone: rc=1 review is stale — feat/T-104 changed since round 1 was read
+open-findings: rc=1 review round 1: 2 finding(s) open (R1-1 high, R1-2 medium)
+last: n=1 open=[R1-1 R1-2] opens=[R1-1 high, R1-2 medium] low=[R1-3]
+one-fixed-one-open: rc=1 review round 1: 1 finding(s) open (R1-2 medium)
+set-aside: rc=1 set aside after 3 review rounds — 2 finding(s) open
+low-filed: rc=0 
+-- unreadable shapes, each fails closed
+round-n-not-numeric: rc=1 review record unreadable — fail closed
+mark-unknown-fid: rc=1 review record unreadable — fail closed
+round-out-of-order: rc=1 review record unreadable — fail closed
+from-not-prev-tree: rc=1 review record unreadable — fail closed
+short-tree: rc=1 review record unreadable — fail closed
+bad-verdict: rc=1 review record unreadable — fail closed
+clean-but-blocking-open: rc=1 review record unreadable — fail closed
+open-but-nothing-open: rc=1 review record unreadable — fail closed
+filed-on-blocking: rc=1 review record unreadable — fail closed
+fid-out-of-order: rc=1 review record unreadable — fail closed
+duplicate-fid: rc=1 review record unreadable — fail closed
+bad-severity: rc=1 review record unreadable — fail closed
+pipe-in-where: rc=1 review record unreadable — fail closed
+round-after-set-aside: rc=1 review record unreadable — fail closed
+mark-from-later-round: rc=1 review record unreadable — fail closed
+too-few-fields: rc=1 review record unreadable — fail closed
+bom-on-line-1: rc=1 review record unreadable — fail closed
+record-is-a-directory: rc=1 review record unreadable — fail closed
+last after rmdir: rc=0 n=0
+task-file-missing: rc=1 review record unreadable — fail closed
+-- the override: exact scope review, before every other reason
+approve-review-over-unreadable: rc=0 
+near-miss-scopes: rc=1 review record unreadable — fail closed
+plan-stamped-review-entry: rc=1 review record unreadable — fail closed
+hand-entry-inline: rc=0 
+-- an ungated card never reads its record
+not-gated: rc=0 
+-- exact ids: T-10 clean never answers for T-1
+T-10: rc=0 
+T-1: rc=1 no review yet (round 1 of 3)
+== B. the missing-lib line of section 0
+lib missing: _review_gate undefined — the caller fails closed
+== C. audit --review
+-- round 1, open, with the tree --show printed
+review: T-101 round 1 of 3 — 2 finding(s) open (R1-1 high, R1-3 medium); back to active/ for its builder: bash ops/polaris resume T-101
+   rc=0
+active: T-101.md · review: T-1.md T-10.md T-102.md T-103.md T-104.md 
+status: active
+review: open 1
+- ⛔ review round 1: R1-1 high src/a.txt:1 — forged negative control: R1-1
+- ⛔ review round 1: R1-3 medium src/a.txt — tab inside
+   | round	1	<t>	<tree>	-	tester@host	rr-sid	open
+   | finding	R1-1	1	high	src/a.txt:1	forged negative control: R1-1
+   | finding	R1-2	1	low	src/b.txt	a nit
+   | finding	R1-3	1	medium	src/a.txt	tab inside
+chore(board): review T-101 round 1 open
+{"ts":<t>,"ev":"review","id":"T-101","who":"tester@host","note":"open"}
+-- refusals and usage errors: nothing moves
+⛔ review refused: T-101 is in active/ — a review is recorded on a handed-off card
+   rc=1
+⛔ review refused: run it from the primary checkout — a builder's worktree or branch never records a review
+   rc=1
+⛔ review refused: run it from the primary checkout — a builder's worktree or branch never records a review
+   rc=1
+   (read at the old tree, the builder committed since:)
+⛔ review refused: T-101 changed since you read it (63f53aa → 268dff4) — read it again, then record with the new tree
+   rc=1
+⛔ review round 2: earlier finding(s) not re-checked: R1-1 — name each with --fixed <FID> or --open <FID>
+   rc=1
+⛔ R1-1 has no negative-control note — the builder proves the fix first: bash ops/polaris note T-101 -m "negative control: R1-1 — <test> red without the fix, green with it"
+   rc=1
+⛔ R1-1 has no negative-control note — the builder proves the fix first: bash ops/polaris note T-101 -m "negative control: R1-1 — <test> red without the fix, green with it"
+   rc=1
+⛔ usage: polaris audit <ID> --review --show | --tree <tree> --clean [--fixed <FID>]… [--withdraw <FID>… -m "<why>"] [--finding "low|<where>|<text>"]… | --tree <tree> --finding "<severity>|<where>|<text>"… [--fixed <FID>]… [--open <FID>]… [--withdraw <FID>… -m "<why>"]
+   rc=1
+⛔ --tree <tree> is missing: record only what you read — bash ops/polaris audit T-101 --review --show prints it — usage: polaris audit <ID> --review --show | --tree <tree> --clean [--fixed <FID>]… [--withdraw <FID>… -m "<why>"] [--finding "low|<where>|<text>"]… | --tree <tree> --finding "<severity>|<where>|<text>"… [--fixed <FID>]… [--open <FID>]… [--withdraw <FID>… -m "<why>"]
+   rc=1
+⛔ --tree needs the full tree id --show printed — usage: polaris audit <ID> --review --show | --tree <tree> --clean [--fixed <FID>]… [--withdraw <FID>… -m "<why>"] [--finding "low|<where>|<text>"]… | --tree <tree> --finding "<severity>|<where>|<text>"… [--fixed <FID>]… [--open <FID>]… [--withdraw <FID>… -m "<why>"]
+   rc=1
+⛔ --tree is given twice — usage: polaris audit <ID> --review --show | --tree <tree> --clean [--fixed <FID>]… [--withdraw <FID>… -m "<why>"] [--finding "low|<where>|<text>"]… | --tree <tree> --finding "<severity>|<where>|<text>"… [--fixed <FID>]… [--open <FID>]… [--withdraw <FID>… -m "<why>"]
+   rc=1
+⛔ --clean takes no critical, high or medium --finding and no --open — usage: polaris audit <ID> --review --show | --tree <tree> --clean [--fixed <FID>]… [--withdraw <FID>… -m "<why>"] [--finding "low|<where>|<text>"]… | --tree <tree> --finding "<severity>|<where>|<text>"… [--fixed <FID>]… [--open <FID>]… [--withdraw <FID>… -m "<why>"]
+   rc=1
+⛔ --clean takes no critical, high or medium --finding and no --open — usage: polaris audit <ID> --review --show | --tree <tree> --clean [--fixed <FID>]… [--withdraw <FID>… -m "<why>"] [--finding "low|<where>|<text>"]… | --tree <tree> --finding "<severity>|<where>|<text>"… [--fixed <FID>]… [--open <FID>]… [--withdraw <FID>… -m "<why>"]
+   rc=1
+⛔ severity 'severe' is not one of critical high medium low — usage: polaris audit <ID> --review --show | --tree <tree> --clean [--fixed <FID>]… [--withdraw <FID>… -m "<why>"] [--finding "low|<where>|<text>"]… | --tree <tree> --finding "<severity>|<where>|<text>"… [--fixed <FID>]… [--open <FID>]… [--withdraw <FID>… -m "<why>"]
+   rc=1
+⛔ --finding needs "<severity>|<where>|<text>" — usage: polaris audit <ID> --review --show | --tree <tree> --clean [--fixed <FID>]… [--withdraw <FID>… -m "<why>"] [--finding "low|<where>|<text>"]… | --tree <tree> --finding "<severity>|<where>|<text>"… [--fixed <FID>]… [--open <FID>]… [--withdraw <FID>… -m "<why>"]
+   rc=1
+⛔ usage: polaris audit <ID> --review --show | --tree <tree> --clean [--fixed <FID>]… [--withdraw <FID>… -m "<why>"] [--finding "low|<where>|<text>"]… | --tree <tree> --finding "<severity>|<where>|<text>"… [--fixed <FID>]… [--open <FID>]… [--withdraw <FID>… -m "<why>"]
+   rc=1
+⛔ 'R1-01x' is not a finding id (R<round>-<k>) — usage: polaris audit <ID> --review --show | --tree <tree> --clean [--fixed <FID>]… [--withdraw <FID>… -m "<why>"] [--finding "low|<where>|<text>"]… | --tree <tree> --finding "<severity>|<where>|<text>"… [--fixed <FID>]… [--open <FID>]… [--withdraw <FID>… -m "<why>"]
+   rc=1
+⛔ R9-9 is not an open finding of T-101 — usage: polaris audit <ID> --review --show | --tree <tree> --clean [--fixed <FID>]… [--withdraw <FID>… -m "<why>"] [--finding "low|<where>|<text>"]… | --tree <tree> --finding "<severity>|<where>|<text>"… [--fixed <FID>]… [--open <FID>]… [--withdraw <FID>… -m "<why>"]
+   rc=1
+⛔ R1-1 is named twice — usage: polaris audit <ID> --review --show | --tree <tree> --clean [--fixed <FID>]… [--withdraw <FID>… -m "<why>"] [--finding "low|<where>|<text>"]… | --tree <tree> --finding "<severity>|<where>|<text>"… [--fixed <FID>]… [--open <FID>]… [--withdraw <FID>… -m "<why>"]
+   rc=1
+⛔ --withdraw needs -m "<why>" — usage: polaris audit <ID> --review --show | --tree <tree> --clean [--fixed <FID>]… [--withdraw <FID>… -m "<why>"] [--finding "low|<where>|<text>"]… | --tree <tree> --finding "<severity>|<where>|<text>"… [--fixed <FID>]… [--open <FID>]… [--withdraw <FID>… -m "<why>"]
+   rc=1
+⛔ -m goes with --withdraw — usage: polaris audit <ID> --review --show | --tree <tree> --clean [--fixed <FID>]… [--withdraw <FID>… -m "<why>"] [--finding "low|<where>|<text>"]… | --tree <tree> --finding "<severity>|<where>|<text>"… [--fixed <FID>]… [--open <FID>]… [--withdraw <FID>… -m "<why>"]
+   rc=1
+⛔ R1-1 is named twice — usage: polaris audit <ID> --review --show | --tree <tree> --clean [--fixed <FID>]… [--withdraw <FID>… -m "<why>"] [--finding "low|<where>|<text>"]… | --tree <tree> --finding "<severity>|<where>|<text>"… [--fixed <FID>]… [--open <FID>]… [--withdraw <FID>… -m "<why>"]
+   rc=1
+⛔ --show reads only — usage: polaris audit <ID> --review --show | --tree <tree> --clean [--fixed <FID>]… [--withdraw <FID>… -m "<why>"] [--finding "low|<where>|<text>"]… | --tree <tree> --finding "<severity>|<where>|<text>"… [--fixed <FID>]… [--open <FID>]… [--withdraw <FID>… -m "<why>"]
+   rc=1
+⛔ --show reads only — usage: polaris audit <ID> --review --show | --tree <tree> --clean [--fixed <FID>]… [--withdraw <FID>… -m "<why>"] [--finding "low|<where>|<text>"]… | --tree <tree> --finding "<severity>|<where>|<text>"… [--fixed <FID>]… [--open <FID>]… [--withdraw <FID>… -m "<why>"]
+   rc=1
+⛔ unknown flag --bogus — usage: polaris audit <ID> --review --show | --tree <tree> --clean [--fixed <FID>]… [--withdraw <FID>… -m "<why>"] [--finding "low|<where>|<text>"]… | --tree <tree> --finding "<severity>|<where>|<text>"… [--fixed <FID>]… [--open <FID>]… [--withdraw <FID>… -m "<why>"]
+   rc=1
+⛔ usage: polaris audit <ID> --review --show | --tree <tree> --clean [--fixed <FID>]… [--withdraw <FID>… -m "<why>"] [--finding "low|<where>|<text>"]… | --tree <tree> --finding "<severity>|<where>|<text>"… [--fixed <FID>]… [--open <FID>]… [--withdraw <FID>… -m "<why>"]
+   rc=1
+⛔ invalid task ID '../x' — no review record is read or written
+   rc=1
+   board ref unmoved: yes · record unmoved: yes
+-- round 2, clean, with the tree read again
+review: T-101 clean (round 2 of 3) — 2 low finding(s) for the close; it lands on the next integrate step: bash ops/polaris next
+   rc=0
+status: review
+review: clean 2
+   | round	1	<t>	<tree>	-	tester@host	rr-sid	open
+   | finding	R1-1	1	high	src/a.txt:1	forged negative control: R1-1
+   | finding	R1-2	1	low	src/b.txt	a nit
+   | finding	R1-3	1	medium	src/a.txt	tab inside
+   | round	2	<t>	<tree>	<tree>	tester@host	rr-sid	clean
+   | finding	R2-1	2	low	src/b.txt:7-9	see #12 for the nit
+   | mark	R1-1	2	fixed
+   | mark	R1-3	2	fixed
+chore(board): review T-101 round 2 clean
+gate-after-clean: rc=0 
+review: T-101 round 3 of 3
+tree: <h> (from <h>)
+tree-id: <h>
+read: git diff <h>..feat/T-101
+- R1-1 high fixed src/a.txt:1 — forged negative control: R1-1
+- R1-2 low open src/b.txt — a nit
+- R1-3 medium fixed src/a.txt — tab inside
+- R2-1 low open src/b.txt:7-9 — see #12 for the nit
+security acceptance:
+- [ ] A builder cannot pass its own review.
+- [ ] A stale review cannot land.
+contract: ops/contracts/review-gate.md
+   rc=0
+gate-after-change: rc=1 review is stale — feat/T-101 changed since round 2 was read
+-- withdraw: a wrong blocking finding, taken back by the reviewer
+review: T-109 round 1 of 3 — 2 finding(s) open (R1-1 high, R1-2 medium); back to active/ for its builder: bash ops/polaris resume T-109
+   rc=0
+1
+review: T-109 clean (round 2 of 3) — 0 low finding(s) for the close; it lands on the next integrate step: bash ops/polaris next
+   rc=0
+mark	R1-1	2	withdrawn misread: line 9 is guarded and src/b.txt is capped
+mark	R1-2	2	withdrawn misread: line 9 is guarded and src/b.txt is capped
+status: review
+review: clean 2
+gate-after-withdraw: rc=0 
+- R1-1 high withdrawn src/a.txt:9 — unguarded write — withdrawn: misread: line 9 is guarded and src/b.txt is capped
+- R1-2 medium withdrawn src/b.txt — no bound — withdrawn: misread: line 9 is guarded and src/b.txt is capped
+-- set-aside at three rounds
+review: T-108 round 1 of 3 — 1 finding(s) open (R1-1 high); back to active/ for its builder: bash ops/polaris resume T-108
+   rc=0
+review: T-108 round 2 of 3 — 1 finding(s) open (R1-1 high); back to active/ for its builder: bash ops/polaris resume T-108
+   rc=0
+set aside: T-108 after 3 review rounds — 1 finding(s) open (R1-1 high); it waits in review/, the rest goes on, the close lists it
+   rc=0
+status: review
+review: set-aside 3
+held: yes
+   | round	1	<t>	<tree>	-	tester@host	rr-sid	open
+   | finding	R1-1	1	high	src/a.txt	still wrong
+   | round	2	<t>	<tree>	<tree>	tester@host	rr-sid	open
+   | mark	R1-1	2	open
+   | round	3	<t>	<tree>	<tree>	tester@host	rr-sid	set-aside
+   | finding	R3-1	3	low	src/b.txt	nit
+   | mark	R1-1	3	open
+gate-set-aside-3: rc=1 set aside after 3 review rounds — 1 finding(s) open
+⛔ review refused: T-108 was set aside after 3 rounds — the close lists it
+   rc=1
+-- set-aside at review_rounds 1
+set aside: T-105 after 1 review rounds — 1 finding(s) open (R1-1 medium); it waits in review/, the rest goes on, the close lists it
+   rc=0
+status: review
+held: yes
+review: set-aside 1
+T-1.md T-10.md T-101.md T-102.md T-103.md T-104.md T-105.md T-108.md T-109.md 
+gate-set-aside: rc=1 set aside after 1 review rounds — 1 finding(s) open
+⛔ review refused: T-105 was set aside after 1 rounds — the close lists it
+   rc=1
+⛔ review refused: T-106 was set aside after 2 rounds — the close lists it
+   rc=1
+⛔ review refused: feat/T-107 is gone — nothing to read
+   rc=1
+review: T-107 round 1 of 3
+tree: - (first round)
+tree-id: -
+read: git diff main..feat/T-107
+contract: -
+   rc=0
+== D. lows and set-aside cards
+-- lows, all:
+T-101	R1-2	src/b.txt	a nit
+T-101	R2-1	src/b.txt:7-9	see #12 for the nit
+T-105	R1-2	src/b.txt	nit
+T-108	R3-1	src/b.txt	nit
+-- lows, plan rg:
+T-101	R1-2	src/b.txt	a nit
+T-101	R2-1	src/b.txt:7-9	see #12 for the nit
+T-108	R3-1	src/b.txt	nit
+-- lows, plan nope:
+   (end)
+-- set aside:
+T-105	1	R1-1 medium
+T-108	3	R1-1 high
+-- set aside, plan rg:
+T-108	3	R1-1 high
+   (end)
+-- file, first call:
+T-101	R1-2	src/b.txt	a nit	T-201
+T-101	R2-1	src/b.txt:7-9	see #12 for the nit	T-202
+T-105	R1-2	src/b.txt	nit	T-203
+T-108	R3-1	src/b.txt	nit	T-204
+   # T-201.md
+   ---
+   id: T-201
+   title: review follow-up (T-101 R1-2): a nit
+   type: chore
+   points: 1
+   wsjf: 1
+   risk: normal
+   plan: rg-followups
+   files_owned:
+     - src/b.txt
+   contract: ops/contracts/review-gate.md
+   status: backlog
+   verify: []
+   ---
+   ## Why
+   T-101 R1-2 low src/b.txt — a nit
+   # T-202.md
+   ---
+   id: T-202
+   title: review follow-up (T-101 R2-1): see No.12 for the nit
+   type: chore
+   points: 1
+   wsjf: 1
+   risk: normal
+   plan: rg-followups
+   files_owned:
+     - src/b.txt
+   contract: ops/contracts/review-gate.md
+   status: backlog
+   verify: []
+   ---
+   ## Why
+   T-101 R2-1 low src/b.txt:7-9 — see #12 for the nit
+   # T-203.md
+   ---
+   id: T-203
+   title: review follow-up (T-105 R1-2): nit
+   type: chore
+   points: 1
+   wsjf: 1
+   risk: normal
+   plan: review-followups
+   files_owned:
+     - src/b.txt
+   contract: ops/contracts/review-gate.md
+   status: backlog
+   verify: []
+   ---
+   ## Why
+   T-105 R1-2 low src/b.txt — nit
+   # T-204.md
+   ---
+   id: T-204
+   title: review follow-up (T-108 R3-1): nit
+   type: chore
+   points: 1
+   wsjf: 1
+   risk: normal
+   plan: rg-followups
+   files_owned:
+     - src/b.txt
+   contract: ops/contracts/review-gate.md
+   status: backlog
+   verify: []
+   ---
+   ## Why
+   T-108 R3-1 low src/b.txt — nit
+reviews/T-101.tsv:mark	R1-1	2	fixed
+reviews/T-101.tsv:mark	R1-3	2	fixed
+reviews/T-101.tsv:mark	R1-2	2	filed T-201
+reviews/T-101.tsv:mark	R2-1	2	filed T-202
+reviews/T-105.tsv:mark	R1-2	1	filed T-203
+-- file, second call:
+   (end)
+T-201.md T-202.md T-203.md T-204.md 
+-- lows after filing:
+   (end)
+T-101 record reads: n=2 low=[]

@@ -75,6 +75,8 @@ kit/ops/KEYS.tsv	key	owners
 kit/ops/KEYS.tsv	key	pace
 kit/ops/KEYS.tsv	key	plan_gate
 kit/ops/KEYS.tsv	key	port_base
+kit/ops/KEYS.tsv	key	proof_copy
+kit/ops/KEYS.tsv	key	proof_setup
 kit/ops/KEYS.tsv	key	publish
 kit/ops/KEYS.tsv	key	pulse_minutes
 kit/ops/KEYS.tsv	key	push
@@ -84,6 +86,7 @@ kit/ops/KEYS.tsv	key	reentry
 kit/ops/KEYS.tsv	key	reentry_hours
 kit/ops/KEYS.tsv	key	reentry_max
 kit/ops/KEYS.tsv	key	reports
+kit/ops/KEYS.tsv	key	review_rounds
 kit/ops/KEYS.tsv	key	run_fix_waves
 kit/ops/KEYS.tsv	key	run_max_agents
 kit/ops/KEYS.tsv	key	run_max_minutes

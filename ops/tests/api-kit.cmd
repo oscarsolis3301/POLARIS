@@ -14,4 +14,5 @@
 # worktree it silently checked the primary's kit and passed no matter what the worktree changed.
 # index.py honours POLARIS_ROOT, so calling it direct with $PWD makes this golden true from any
 # tree: the primary, a worktree, or CI (T-182, ops/contracts/speed.md § 5-6).
+# 7.4.0 review-gate: KEYS.tsv gains review_rounds, proof_copy and proof_setup (contract § 9, T-443).
 POLARIS_ROOT="$PWD" python ops/index.py find --api 'kit/*' | grep -v '^kit/\.claude/skills/i-have-adhd/'

@@ -4,6 +4,9 @@
 # refuses even with the approval. HERMETIC: a throwaway repo built with mktemp -d; the live board is
 # never touched. Express is proved to have PASSED the gate by `express: off` speaking next (the knob
 # is checked right after plan_covers), so nothing is ever landed.
+# 7.4.0 approve-once: the plan's yes now reaches T-1 through the plan record (approve-once.md § 1,
+# § 3), written here by hand from the contract's format, instead of `approve --plan` stamping an
+# approved: entry on the card; T-1 carries no entry. The stamped hand entry (T-2) still covers.
 KIT="$(pwd)/kit/ops/polaris"
 FIX="$(mktemp -d)"
 trap 'rm -rf "$FIX"' EXIT
@@ -30,8 +33,9 @@ ex() { bash "$KIT" land --express "${1:-T-1}" 2>&1 | sed 's/^[^a-z]*//' | sed -n
 echo "== unapproved: human lane, express refuses"
 nx
 ex
-echo "== approve --plan p"
-bash "$KIT" approve --plan p -m "the plan, approved" >/dev/null 2>&1
+echo "== the plan record of p lists T-1"
+mkdir -p ops/board/approvals
+printf 'approved\t1765500000\thand\t-\towner\t2026-12-12\tthe plan, approved\ncard\tT-1\t-\t2026-12-12\n' > ops/board/approvals/p.tsv
 echo "== approved: landable, express passes the gate (the knob speaks next)"
 nx
 ex
