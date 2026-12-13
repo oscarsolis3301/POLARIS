@@ -2198,3 +2198,4 @@
 {"ts":1797142372,"ev":"claim","id":"T-433","who":"oscar@Dino","note":"","pts":3}
 {"ts":1797142721,"ev":"handoff","id":"T-433","who":"oscar@Dino","note":""}
 {"ts":1797142722,"ev":"all-review","id":"T-433","who":"oscar@Dino","note":"last lane landed — board is all review"}
+{"ts":1797142739,"ev":"done","id":"T-433","who":"oscar@Dino","note":"","pts":3}
