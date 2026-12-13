@@ -2504,3 +2504,4 @@
 {"ts":1797157795,"ev":"approve-plan","id":"review-gate","who":"oscar@Dino","note":""}
 {"ts":1797157798,"ev":"promote","id":"T-446","who":"oscar@Dino","note":"deps done: T-435, T-436, T-443","pts":5}
 {"ts":1797157838,"ev":"promote","id":"T-489","who":"oscar@Dino","note":"deps done: T-436","pts":2}
+{"ts":1797157893,"ev":"claim","id":"T-446","who":"oscar@Dino","note":"","pts":5}
