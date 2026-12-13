@@ -1,7 +1,7 @@
 pinned-refusal-lines: 1
 primary-gate-fn: 1
 primary-gate-exit2: 1
-json-deny-in-this-hook: 0
+json-deny-in-this-hook: 1
 one-rev-parse: 1
 prefilter-matcher: 1
 fast-exit: 1

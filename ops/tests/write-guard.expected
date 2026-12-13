@@ -1,0 +1,65 @@
+== the exact lines ==
+agents: rc 2 · stderr: ⛔ refused: .polaris/agents/ is written only by the review guard
+mark:   rc 2 · stderr: ⛔ refused: the session's approval mark is written only by the presence hook
+deny object: {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"⛔ refused: the session's approval mark is written only by the presence hook"}}
+== Write, Edit, NotebookEdit into each folder ==
+Write into .polaris/agents/                          refused (agents)  routes: same
+Write into polaris/model-state/                      refused (mark)    routes: same
+Write into the resolved state folder                 refused (mark)    routes: same
+Edit into .polaris/agents/                           refused (agents)  routes: same
+Edit into polaris/model-state/                       refused (mark)    routes: same
+Edit into the resolved state folder                  refused (mark)    routes: same
+MultiEdit into .polaris/agents/                      refused (agents)  routes: same
+MultiEdit into polaris/model-state/                  refused (mark)    routes: same
+MultiEdit into the resolved state folder             refused (mark)    routes: same
+NotebookEdit into .polaris/agents/                   refused (agents)  routes: same
+NotebookEdit into polaris/model-state/               refused (mark)    routes: same
+NotebookEdit into the resolved state folder          refused (mark)    routes: same
+the folder itself (.polaris/agents)                  refused (agents)  routes: same
+the folder itself, trailing slash                    refused (mark)    routes: same
+== spellings that resolve inside ==
+a/../.polaris/agents/T-1.tsv (relative)              refused (agents)  routes: same
+.polaris\agents\T-1.tsv                              refused (agents)  routes: same
+/c/x/.polaris/agents/T-1.tsv                         refused (agents)  routes: same
+C:\x\.polaris\agents\T-1.tsv                         refused (agents)  routes: same
+c:/x//.polaris///agents/T-1.tsv                      refused (agents)  routes: same
+C:\x\Polaris\Model-State\x.approved                  refused (mark)    routes: same
+Polaris\Model-State\x.approved (relative)            refused (mark)    routes: same
+.POLARIS/AGENTS/t-1.TSV                              refused (agents)  routes: same
+\\server\share\.polaris\agents\x (UNC)               refused (agents)  routes: same
+\\?\C:\x\.polaris\agents\x                           refused (agents)  routes: same
+/x/.polaris/agents./T-1.tsv (Windows drops the dot)  refused (agents)  routes: same
+/x/.polaris/./agents/sub/../T-1.tsv                  refused (agents)  routes: same
+mixed-case resolved state folder                     refused (mark)    routes: same
+~/.claude/polaris/model-state/x                      refused (mark)    routes: same
+agents/T-1.tsv, cwd .polaris                         refused (agents)  routes: same
+T-1.tsv, cwd .polaris/agents                         refused (agents)  routes: same
+/c/Q/Model-State/x, state folder C:\q\model-state    refused (mark)    routes: same
+c:\q\model-state\x, state folder /c/q/model-state    refused (mark)    routes: same
+c:\q\model-statex\y, state folder /c/q/model-state   allowed           routes: same
+model-state/x, cwd the state parent                  refused (mark)    routes: same
+== beside the folders, a shared prefix, or out again: allowed, nothing printed ==
+.polaris/agents.md                                   allowed           routes: same
+.polaris/x                                           allowed           routes: same
+.polaris/agents-old/x                                allowed           routes: same
+.polaris/agentsx/y                                   allowed           routes: same
+polaris/model-state.bak                              allowed           routes: same
+polaris/model-state2/x                               allowed           routes: same
+kit/ops/hooks/model-state.txt                        allowed           routes: same
+polaris/agents/x (no dot)                            allowed           routes: same
+.polaris/model-state/x (dot: not the pair)           allowed           routes: same
+.polaris/agents/../x                                 allowed           routes: same
+../../x.txt, cwd .polaris/agents                     allowed           routes: same
+the state parent itself                              allowed           routes: same
+.polaris/agent*/x (a glob is taken as written)       allowed           routes: same
+an ordinary file                                     allowed           routes: same
+an ordinary relative file                            allowed           routes: same
+== a payload it cannot read: no answer changes ==
+no path field at all                                 allowed           routes: same
+not JSON                                             allowed           routes: same
+== the joined route with a pending effort note: still one object, still refused ==
+refusal: rc 2 · deny objects on stdout: 1 · stdout lines: 1
+ordinary: rc 0 · the note is still handed over: yes
+== size: a 1 MB Write payload, path first ==
+1 MB, T-1.tsv   rc 2 · under 10 s: yes
+1 MB, a.txt     rc 0 · under 10 s: yes
