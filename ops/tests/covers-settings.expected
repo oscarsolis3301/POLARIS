@@ -1,0 +1,49 @@
+== autonomy unset · autolaunch_max unset: the nothing line, then the two lines ==
+## What your yes covers
+- nothing beyond ordinary code changes
+- autonomy: trusted — fixed for this run; autonomy: standard in ops/CONVENTIONS.md brings the stops back
+- lane cap: 5 lanes at once — fixed for this run (autolaunch_max: in ops/CONVENTIONS.md)
+rc 0
+lanes: 5 (autolaunch_max: 5)
+== autonomy unset · autolaunch_max 3: the nothing line, then the two lines ==
+## What your yes covers
+- nothing beyond ordinary code changes
+- autonomy: trusted — fixed for this run; autonomy: standard in ops/CONVENTIONS.md brings the stops back
+- lane cap: 3 lanes at once — fixed for this run (autolaunch_max: in ops/CONVENTIONS.md)
+rc 0
+lanes: 3 (autolaunch_max: 3)
+== autonomy unset · autolaunch_max max: the nothing line, then the two lines ==
+## What your yes covers
+- nothing beyond ordinary code changes
+- autonomy: trusted — fixed for this run; autonomy: standard in ops/CONVENTIONS.md brings the stops back
+- lane cap: 7 lanes at once — fixed for this run (autolaunch_max: in ops/CONVENTIONS.md)
+rc 0
+lanes: 7 (autolaunch_max: max — 8 CPUs)
+== autonomy standard · autolaunch_max unset: the nothing line, then the two lines ==
+## What your yes covers
+- nothing beyond ordinary code changes
+- autonomy: standard — fixed for this run; autonomy: standard in ops/CONVENTIONS.md brings the stops back
+- lane cap: 5 lanes at once — fixed for this run (autolaunch_max: in ops/CONVENTIONS.md)
+rc 0
+lanes: 5 (autolaunch_max: 5)
+== autonomy standard · autolaunch_max 3: the nothing line, then the two lines ==
+## What your yes covers
+- nothing beyond ordinary code changes
+- autonomy: standard — fixed for this run; autonomy: standard in ops/CONVENTIONS.md brings the stops back
+- lane cap: 3 lanes at once — fixed for this run (autolaunch_max: in ops/CONVENTIONS.md)
+rc 0
+lanes: 3 (autolaunch_max: 3)
+== autonomy standard · autolaunch_max max: the nothing line, then the two lines ==
+## What your yes covers
+- nothing beyond ordinary code changes
+- autonomy: standard — fixed for this run; autonomy: standard in ops/CONVENTIONS.md brings the stops back
+- lane cap: 7 lanes at once — fixed for this run (autolaunch_max: in ops/CONVENTIONS.md)
+rc 0
+lanes: 7 (autolaunch_max: max — 8 CPUs)
+== a high-risk card: the two lines follow the last - line ==
+## What your yes covers
+- high risk: T-C1 — fixture T-C1
+- deletion: T-C1 — fixture T-C1
+- autonomy: trusted — fixed for this run; autonomy: standard in ops/CONVENTIONS.md brings the stops back
+- lane cap: 5 lanes at once — fixed for this run (autolaunch_max: in ops/CONVENTIONS.md)
+rc 0
