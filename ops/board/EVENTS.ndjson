@@ -2337,3 +2337,4 @@
 {"ts":1797149743,"ev":"approve","id":"T-434","who":"oscar@Dino","note":"merge"}
 {"ts":1797149767,"ev":"done","id":"T-434","who":"oscar@Dino","note":"","pts":5}
 {"ts":1797149776,"ev":"promote","id":"T-445","who":"oscar@Dino","note":"deps done: T-434, T-443, T-444","pts":8}
+{"ts":1797149816,"ev":"promote","id":"T-436","who":"oscar@Dino","note":"deps done: T-434, T-435","pts":8}
