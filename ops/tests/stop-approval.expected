@@ -67,3 +67,53 @@ let through: 0
 {"decision":"block","reason":"Work left - next says build T-1. The plan approval covers it; do it. A real product/approval question? ask again and you will be let through."}
 --- the integrate hop's risk: high tail
 {"decision":"block","reason":"You are the INTEGRATOR (hop 1). From the primary checkout land what waits in ops/board/review/ — T-1 T-2: bash ops/polaris land <ID> per task, then seal, run-verify + done each. Not covered by the plan's approval (risk: high): T-2 — leave them in review/, the close lists them. Run bash ops/polaris role INTEGRATOR if this context no longer has it; then bash ops/polaris next."}
+--- the T-448 amendment: the verb needs work to land as its object, or nothing after it
+Should we merge the two settings pages into one? → block:question
+Can I push back on the deadline? → block:question
+Want me to merge T-1? → block:approval
+Is it OK if I merge T-1? → block:approval
+Ready to merge T-1? → block:approval
+Do you want me to proceed? → block:approval
+Shall I land the branch? → block:approval
+Can we ship this? → block:approval
+OK to push the PR? → block:approval
+Should I land the wave? → block:approval
+Do you want me to proceed with option A? → block:question
+Can I merge items into one list? → block:question
+--- a closing line over 200 KB is not an approval question, and stays fast (T-448)
+393216 chars → allow:harness-cap · under 3 s: yes
+1179648 chars → allow:harness-cap · under 3 s: yes
+--- T-448 review round 1: ordinary questions stay unblocked, real requests for leave are caught
+Should I push it further? → block:question
+Do you want me to push this idea further? → block:question
+Should I merge it into the README section instead? → block:question
+Should I merge UTF-8 handling into the parser? → block:question
+Should I merge feat/T-5 into main? → block:approval
+Can I merge PR #42? → block:approval
+Shall I merge the changes? → block:approval
+Should I merge them? → block:approval
+Do you want me to merge these? → block:approval
+Can I land both cards? → block:approval
+Should I push to origin? → block:approval
+Can I push my changes? → block:approval
+Okay to ship v2.1? → block:approval
+Should I commit and push? → block:approval
+Want me to proceed, or stop here? → block:approval
+Should I merge it into main? → block:approval
+Should I merge T-99? → block:question
+--- a closing line just under 200 KB is still read, in under 6 s
+line under 204800: yes · block:approval · under 6 s: yes
+--- T-448 review round 2: a pronoun object counts only at the clause's end or before a destination
+Should we merge these two paragraphs? → block:question
+Should I merge both sections into one? → block:question
+Should I push them aside for now? → block:question
+Can I ship it into production? → block:approval
+Want me to push this further, or merge T-5? → block:approval
+Should I merge it now? → block:approval
+Shall I push them to origin? → block:approval
+Should I merge that, or wait? → block:approval
+Should I land it on the release branch? → block:approval
+Should I push it further and land it? → block:approval
+Should I push it further and merge the docs? → block:question
+--- seven decoys in front do not hide a real request (no cap on passes)
+Should I push it further, or push it aside, or push this idea, or merge both sections, or push them aside, or merge these two, or push that one, or merge T-1? → block:approval

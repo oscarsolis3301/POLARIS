@@ -19,19 +19,33 @@ next_landable() { # next_landable — row 1's predicate, ONE pass over review/ a
   # under BOTH landing modes, since a self-land tail that queued leaves its task for nobody.
   # NX_REV_HELD (smooth.md § 5.3) = `held: yes` cards that wait for a typed land — unless a yes is on
   # record: plan_covers rc 0 AND ≥1 approved: entry lands it like any other (never-stall § 17.1).
+  # NX_REV_REVIEW (review-gate.md § 5.1) = gated (risk: high) cards plan_covers lets through whose
+  # review gate (_review_gate, § 4) fails: never landable. NX_REV_WHY keeps each one's reason, one
+  # `<nl><ID><TAB><reason>` per card, so row 0.5 never asks the gate again (approve-once-amend-T-448
+  # § 5). A held card with its yes recorded that fails only for want of a current review (no review
+  # yet, or a stale one) waits for review too (§ 4); failing any other way it stays held.
   local f id rk ap lease now e hp sm dead held="-" hnl='
 '
-  NX_REV_OK=""; NX_REV_HUMAN=""; NX_REV_HELD=""; NX_LEASE=absent; NX_LEASE_WHO=""; NX_LEASE_M=0
+  NX_REV_OK=""; NX_REV_HUMAN=""; NX_REV_HELD=""; NX_REV_REVIEW=""; NX_REV_WHY=""; NX_LEASE=absent; NX_LEASE_WHO=""; NX_LEASE_M=0
   for f in "$BOARD/review/"*.md; do [ -e "$f" ] || break
     id="${f##*/}"; id="${id%.md}"
     [ "$held" = "-" ] && held="$hnl$(grep -lE '^held:[[:space:]]*yes' "$BOARD/review/"*.md 2>/dev/null)$hnl"
     case "$held" in *"$hnl$f$hnl"*)
       ap="$(approved_entries "$f")"
-      if [ -n "$ap" ] && plan_covers "$f" >/dev/null 2>&1; then NX_REV_OK="${NX_REV_OK:+$NX_REV_OK }$id"
+      if [ -n "$ap" ] && plan_covers "$f" >/dev/null 2>&1; then
+        if _nx_gate "$f"; then NX_REV_OK="${NX_REV_OK:+$NX_REV_OK }$id"
+        else
+          case "$NX_WHY" in
+            "no review yet "*|"review is stale "*)
+              NX_REV_REVIEW="${NX_REV_REVIEW:+$NX_REV_REVIEW }$id"; NX_REV_WHY="$NX_REV_WHY$hnl$id$POLARIS_TAB$NX_WHY";;
+            *) NX_REV_HELD="${NX_REV_HELD:+$NX_REV_HELD }$id";;
+          esac
+        fi
       else NX_REV_HELD="${NX_REV_HELD:+$NX_REV_HELD }$id"; fi
       continue;; esac
     # one-yes.md section 2: the ONE predicate (ownership.sh) — rc 0 is landable, else the human lane
     if ! plan_covers "$f" >/dev/null 2>&1; then NX_REV_HUMAN="${NX_REV_HUMAN:+$NX_REV_HUMAN }$id"
+    elif ! _nx_gate "$f"; then NX_REV_REVIEW="${NX_REV_REVIEW:+$NX_REV_REVIEW }$id"; NX_REV_WHY="$NX_REV_WHY$hnl$id$POLARIS_TAB$NX_WHY"
     else NX_REV_OK="${NX_REV_OK:+$NX_REV_OK }$id"; fi
   done
   lease="$LOCKS/.int-lease"
@@ -62,6 +76,81 @@ next_landable() { # next_landable — row 1's predicate, ONE pass over review/ a
   [ -n "$NX_REV_OK" ] || return 1
   case "$NX_LEASE" in absent|mine|stale) return 0;; esac
   return 1
+}
+
+_nx_gate() { # _nx_gate <taskfile> — the review gate (review-gate.md § 4) as next asks it, ONCE per card
+  # per call: rc 0 for a card that is not risk: high, without loading the review lib; for a gated card
+  # the lib's _review_gate, its one reason line in NX_WHY on rc 1. The lib is loaded with § 0's one
+  # line, in THIS shell; still missing → fail closed for the gated card with § 0's reason.
+  local rk
+  NX_WHY=""
+  rk="$(fm_get risk "$1" 2>/dev/null)" || rk=""
+  [ "$rk" = high ] || return 0
+  declare -F _review_gate >/dev/null 2>&1 || . "$OPS_DIR/lib/review.sh" 2>/dev/null || true
+  if ! declare -F _review_gate >/dev/null 2>&1; then
+    NX_WHY="review lib missing (ops/lib/review.sh) — re-run the installer"; return 1
+  fi
+  NX_WHY="$(_review_gate "$1")" && return 0
+  NX_WHY="${NX_WHY%%$'\n'*}"; NX_WHY="${NX_WHY:-review record unreadable — fail closed}"
+  return 1
+}
+
+_nx_own() { # _nx_own <ID> — rc 0 when this session's MAIN thread built the card (approve-once-amend-T-448
+  # § 2): its builder record <primary>/.polaris/agents/<ID>.tsv (review-gate.md § 12.2) has a row with
+  # this session id and agent id `-`. No record → the card's lock meta line 4 is this session. A session
+  # whose rows all carry an agent id is a conductor, never the builder. Builtins only.
+  local sid="${CLAUDE_CODE_SESSION_ID:--}" f="$PRIMARY/.polaris/agents/$1.tsv" v r a m=""
+  [ "$sid" != "-" ] || return 1
+  if [ -f "$f" ]; then
+    while IFS="$POLARIS_TAB" read -r v r a m; do
+      [ "$r" = "$sid" ] && [ "$a" = - ] && return 0
+    done < "$f" 2>/dev/null
+    return 1
+  fi
+  { read -r m && read -r m && read -r m && IFS= read -r m; } 2>/dev/null < "$LOCKS/$1/meta" || return 1
+  [ "${m%$'\r'}" = "$sid" ]
+}
+
+_nx_being() { # _nx_being <ID> <tree now> — rc 0 when a reviewer is reading the card now (amend-T-448
+  # § 3): the Stop hook's mark <primary>/.polaris/reviewing/<ID> is a regular file of exactly ONE line
+  # `<epoch><TAB><tree>` — epoch 1-11 digits, no leading zero, at most now + 60; tree 40 lowercase hex —
+  # younger than NX_REVIEWING_SECS, naming the branch's tree now, newer than the record's latest round.
+  # Anything else is no mark (the card is named), so this file can never fail `next` (§ 3.1).
+  local f="$PRIMARY/.polaris/reviewing/$1" e="" t="" x="" now r n c re=0
+  [ -f "$f" ] && [ -r "$f" ] || return 1
+  { IFS= read -r e || [ -n "$e" ]; } 2>/dev/null < "$f" || return 1
+  { read -r x; x=""; read -r x || [ -n "$x" ]; } 2>/dev/null < "$f" && return 1   # a second line: no mark
+  e="${e%$'\r'}"; t="${e#*$POLARIS_TAB}"; [ "$t" != "$e" ] || return 1; e="${e%%$POLARIS_TAB*}"
+  case "$e" in [1-9]|[1-9]*[0-9]) ;; *) return 1;; esac
+  case "$e" in *[!0-9]*) return 1;; esac
+  [ "${#e}" -le 11 ] || return 1
+  [ "${#t}" -eq 40 ] || return 1
+  case "$t" in *[!0-9a-f]*) return 1;; esac
+  [ "$t" = "$2" ] || return 1
+  now="${EPOCHSECONDS:-$(date +%s)}"
+  [ "$e" -le $(( now + 60 )) ] || return 1
+  [ $(( now - e )) -lt "$NX_REVIEWING_SECS" ] || return 1
+  if [ -f "$BOARD/reviews/$1.tsv" ]; then
+    while IFS="$POLARIS_TAB" read -r r n x c; do
+      [ "$r" = round ] || continue
+      case "$x" in [1-9]*) case "$x" in *[!0-9]*) ;; *) [ "${#x}" -le 11 ] && re="$x";; esac;; esac
+    done < "$BOARD/reviews/$1.tsv" 2>/dev/null
+  fi
+  [ "$e" -gt "$re" ]
+}
+NX_REVIEWING_SECS=1200   # a reviewer that died is named again after 20 minutes (amend-T-448 § 3)
+
+_nx_inwt() { # _nx_inwt <worktree path> — rc 0 when $PWD is that folder or below it. Folded on both
+  # sides, builtins only: `\` → `/`, a leading /<letter>/ → <letter>:/, no case (smooth.md § 5.5).
+  local vv vs="${1//\\//}" vm=0 vk=1
+  [ -n "$vs" ] || return 1
+  vv="${PWD//\\//}"
+  case "$vv" in /[A-Za-z]/*) vv="${vv:1:1}:/${vv:3}";; esac
+  case "$vs" in /[A-Za-z]/*) vs="${vs:1:1}:/${vs:3}";; esac
+  shopt -q nocasematch && vm=1; shopt -s nocasematch
+  case "$vv/" in "${vs%/}"/*) vk=0;; esac
+  [ "$vm" -eq 1 ] || shopt -u nocasematch
+  return "$vk"
 }
 
 next_claimable() { # next_claimable — row 3's predicate: the top-wsjf ready task (ties by ID) that is
@@ -337,7 +426,7 @@ next_route() { # next_route — the decision table (role-handover.md), first mat
   # Writes nothing. `wait` is NEVER emitted with nothing in flight; `stop` fires only where a build
   # or promote would otherwise have, so a budget stops work rather than inventing it.
   local d sid lk id f n can=0 pro=0 mine="" active="" blocked="" bgs="" p own cwds m vs vv vm vk bn bsha="" tdue="" nl='
-' crs="" lcw="" dd="" al
+' crs="" lcw="" dd="" al land=0 rvw rvb
   d="$(next_dir)"; sid="${CLAUDE_CODE_SESSION_ID:--}"
   # 0 — my own live lock on an active task: never a second task mid-task
   if [ "$sid" != "-" ]; then
@@ -363,8 +452,30 @@ next_route() { # next_route — the decision table (role-handover.md), first mat
         note "mid-task: your own lock is live — finish or release before anything else"; return 0; fi
     done
   fi
+  # 0.5 — a gated review/ card waiting for a REVIEWER (review-gate.md § 5.1, approve-once-amend-T-448
+  # §§ 2-5): ID order, its gate reason (computed once, in next_landable) `no review yet …` or `review is
+  # stale …`. Not named, and listed `waiting for review:` instead: a card waiting on anything else ·
+  # a card whose feat/<ID> does not resolve here · this session's own card (_nx_own, or the caller
+  # stands in its worktree — lock meta line 6 — or below it, row 0's fold). A card a reviewer is reading
+  # now (_nx_being) is listed `being reviewed:` and holds the run at `wait`, never `finish`.
+  next_landable && land=1
+  rvw=""; rvb=""
+  for id in $NX_REV_REVIEW; do
+    vk="${NX_REV_WHY#*$nl$id$POLARIS_TAB}"; vk="${vk%%$nl*}"
+    case "$vk" in "no review yet "*|"review is stale "*) ;; *) rvw="${rvw:+$rvw }$id"; continue;; esac
+    vm="$(git -C "$PRIMARY" rev-parse -q --verify "refs/heads/feat/$id^{tree}" 2>/dev/null)" || vm=""
+    [ -n "$vm" ] || { rvw="${rvw:+$rvw }$id (branch feat/$id not found here)"; continue; }
+    _nx_own "$id" && { rvw="${rvw:+$rvw }$id"; continue; }
+    vs=""; { read -r vs && read -r vs && read -r vs && read -r vs && read -r vs && IFS= read -r vs; } 2>/dev/null < "$LOCKS/$id/meta" || vs=""
+    vs="${vs%$'\r'}"
+    [ -n "$vs" ] && _nx_inwt "$vs" && { rvw="${rvw:+$rvw }$id"; continue; }
+    _nx_being "$id" "$vm" && { rvb="${rvb:+$rvb }$id"; continue; }
+    printf 'review %s\n' "$id"
+    note "REVIEWER: a separate context reads $id from the primary checkout — bash ops/polaris role REVIEWER, then bash ops/polaris audit $id --review --show"
+    return 0
+  done
   # 1 — landable review/ work and an open lane (absent · stale · mine), under both landing modes
-  if next_landable; then
+  if [ "$land" -eq 1 ]; then
     # 1a (role-handover.md v6) — under `landing: self` each lane lands its own card, so while any
     # active/ card still holds a lock with a live beat (beat_live, the one liveness test) the answer
     # is `wait`. Once no lane is live row 1 fires as before: a queued self-land tail is never stranded.
@@ -382,6 +493,8 @@ next_route() { # next_route — the decision table (role-handover.md), first mat
     printf 'integrate\n'; note "review/: $NX_REV_OK"
     [ -n "$NX_REV_HUMAN" ] && note "risk: high, human approves: $NX_REV_HUMAN"
     [ -n "$NX_REV_HELD" ] && note "held for a yes: $NX_REV_HELD"
+    [ -n "$rvb" ] && note "being reviewed: $rvb"
+    [ -n "$rvw" ] && note "waiting for review: $rvw"
     return 0
   fi
   # rows 3 and 4 are ASKED here, before rows 1.5 and 2: a budget stops only what would otherwise
@@ -403,7 +516,7 @@ next_route() { # next_route — the decision table (role-handover.md), first mat
   # passed and nothing due, ONE refresh (hops --due, then tune) and one more read by the same rules.
   # The refresh names the new base, so it is paid at most once per base; `--brief` never pays it, and
   # a missing cache is never computed here. `p` = refreshed already · `lk` = a cache is stale.
-  if [ ! -e "$d/tidy" ] && [ -z "$active$NX_REV_OK$NX_REV_HUMAN$NX_REV_HELD" ] && [ "$NX_LEASE" != live ]; then
+  if [ ! -e "$d/tidy" ] && [ -z "$active$NX_REV_OK$NX_REV_HUMAN$NX_REV_HELD$NX_REV_REVIEW" ] && [ "$NX_LEASE" != live ]; then
     p=0
     while :; do
       lk=""
@@ -479,8 +592,10 @@ next_route() { # next_route — the decision table (role-handover.md), first mat
   # bg job (scanned above). review/ work only a human can land is NOT in flight (role-handover.md
   # v3): it no longer holds a run open mid-way — row 6 closes the run and names it, and the merge
   # still waits for the human's recorded yes (Invariant 9).
-  if [ -n "$active" ] || [ "$NX_LEASE" = live ] || [ -n "$bgs" ]; then
+  if [ -n "$active" ] || [ "$NX_LEASE" = live ] || [ -n "$bgs" ] || [ -n "$rvb" ]; then
     printf 'wait\n'
+    [ -n "$rvb" ] && note "being reviewed: $rvb"
+    [ -n "$rvw" ] && note "waiting for review: $rvw"
     [ -n "$active" ] && note "active: $active"
     [ "$NX_LEASE" = live ] && note "lease: $NX_LEASE_WHO (${NX_LEASE_M}m)"
     for n in $bgs; do note "bg: $n running"; done
@@ -535,6 +650,7 @@ EOF_DD
   [ -n "$blocked" ] && note "blocked/: $blocked"
   [ -n "$NX_REV_HUMAN" ] && note "risk: high awaiting approval: $NX_REV_HUMAN"
   [ -n "$NX_REV_HELD" ] && note "held for a yes: $NX_REV_HELD"
+  [ -n "$rvw" ] && note "waiting for review: $rvw"
   for n in $crs; do note "crashed: $n"; done
   return 0
 }
@@ -580,6 +696,7 @@ EOF_EV
     resume|build)      rfile=BUILDER;;
     integrate|promote) rfile=INTEGRATOR;;
     tidy)              rfile=TIDY;;
+    review)            rfile=REVIEWER;;
     *)                 rfile="$role";;
   esac
   [ "$rfile" = none ] || printf 'run bash ops/polaris role %s if this context lost it\n' "$rfile"

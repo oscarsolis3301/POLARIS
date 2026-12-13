@@ -1,0 +1,100 @@
+--- no review yet: row 0.5 names the reviewer, before the landable row
+review T-RN1
+   REVIEWER: a separate context reads T-RN1 from the primary checkout — bash ops/polaris role REVIEWER, then bash ops/polaris audit T-RN1 --review --show
+--- the anchor maps review to REVIEWER
+next: review T-RN1
+--- a builder standing in that card's worktree is not sent there; another gated card is named
+integrate
+review T-RN2
+--- from the primary the same card is named: the primary is not inside the worktree
+review T-RN1
+--- a clean review of the card's tree now: it lands on the integrate row
+integrate
+   review/: T-RN1 T-RN3
+--- a stale review (feat/T-RN1 moved since round 1): back to the reviewer
+review T-RN1
+--- an open medium finding: not landable, not the reviewer's, row 1 names it
+integrate
+   review/: T-RN3
+   waiting for review: T-RN1
+--- set aside after its rounds (held: yes): skipped, never named
+integrate
+   review/: T-RN3
+   held for a yes: T-RN1
+--- held with the owner's yes recorded, no review yet: waits for review, the reviewer is named (finding 4)
+review T-RN1
+   REVIEWER: a separate context reads T-RN1 from the primary checkout — bash ops/polaris role REVIEWER, then bash ops/polaris audit T-RN1 --review --show
+--- an unreadable record fails closed: neither landable nor the reviewer's
+integrate
+   review/: T-RN3
+   waiting for review: T-RN1
+--- a missing review lib: the gated card fails closed, the normal card still lands
+integrate
+   review/: T-RN3
+   waiting for review: T-RN1
+--- the finish row names what waits for review (finding 6)
+finish
+   waiting for review: T-RN1
+--- own card (findings 1-2): the builder record's main-thread row, wherever the caller stands
+finish
+   waiting for review: T-RN1
+--- a conductor (every row of this session carries an agent id) is named
+review T-RN1
+--- no builder record: the lock's session decides
+finish
+   waiting for review: T-RN1
+review T-RN1
+--- feat/T-RN1 not here: listed, never named (finding 8)
+finish
+   waiting for review: T-RN1 (branch feat/T-RN1 not found here)
+--- the Stop hook: blocks on review <ID> with the § 5.2 line, and marks the card
+block:review
+mark: epoch ok · tree current
+{"decision":"block","reason":"You are the REVIEWER (hop 1) for T-RN1 — a context that did not build it. From the primary checkout: bash ops/polaris role REVIEWER, then bash ops/polaris audit T-RN1 --review --show, and record one round with audit T-RN1 --review. Then bash ops/polaris next. If you conduct this run, spawn ONE polaris-reviewer agent for it instead, and carry on if one is already reading it."}
+mark: epoch ok · tree current
+block:review
+mark: epoch ok · tree current
+--- the hop's next stop sees the mark: wait while the reviewer reads, named again after 20 minutes
+wait
+   being reviewed: T-RN1
+review T-RN1
+review T-RN1
+review T-RN1
+--- a mark that is not the hook's: no mark, the card is named and next never fails (N1, N2)
+lead0 → review T-RN1 (rc 0) · brief review T-RN1
+digits30 → review T-RN1 (rc 0) · brief review T-RN1
+letters → review T-RN1 (rc 0) · brief review T-RN1
+empty → review T-RN1 (rc 0) · brief review T-RN1
+dir → review T-RN1 (rc 0) · brief review T-RN1
+future → review T-RN1 (rc 0) · brief review T-RN1
+twolines → review T-RN1 (rc 0) · brief review T-RN1
+uppertree → review T-RN1 (rc 0) · brief review T-RN1
+hook, a leading-zero mark → block:review
+--- own card (findings 1-2): the stop goes through whatever event came last
+1 handoff T-RN1 → allow:own-review
+1 all-review T-RN1 → allow:own-review
+1 handoff T-RN6 → allow:own-review
+1 done T-RN6 → allow:own-review
+(real output: 0 bytes)
+mark: none
+allow:own-review
+allow:own-review
+allow:own-review
+--- a conductor whose builder agent handed it off is blocked (finding 3)
+block:review
+mark: epoch ok · tree current
+--- an armed away run: its own card goes through, no stall (finding 1)
+allow:own-review
+allow:own-review
+allow:own-review
+stalled: no
+--- an armed conductor (finding 3): blocked once with the spawn sentence, then the real next says wait
+{"decision":"block","reason":"The owner approved the plan and left. Do not ask. Take the recommended option and write it down as an assumed: line; if there is no safe default, park that one piece and finish the rest. Work left — next says review T-RN1; do it. Arm the pulse: CronCreate every 10 min, prompt \"bash ops/polaris pulse, then follow line 1\". If you conduct this run, spawn ONE polaris-reviewer agent for it instead, and carry on if one is already reading it."}
+allow:wait
+allow:wait
+allow:wait
+stalled: no
+--- the lock fallback where the primary's .git is a file (N5)
+.git is a file: yes
+allow:own-review
+block:review
