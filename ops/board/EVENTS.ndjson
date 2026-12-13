@@ -2443,3 +2443,4 @@
 {"ts":1797154761,"ev":"claim","id":"T-488","who":"oscar@Dino","note":"","pts":3}
 {"ts":1797154920,"ev":"note","id":"T-488","who":"oscar@Dino","note":""}
 {"ts":1797154940,"ev":"handoff","id":"T-488","who":"oscar@Dino","note":""}
+{"ts":1797155037,"ev":"claim","id":"T-486","who":"oscar@Dino","note":"","pts":2}
