@@ -1,3 +1,5 @@
+# 7.4.0 no-dead-ends: assert 3 also pins that T-207, cut from main, records no cut, so the gate judges it
+#   from merge-base(feat/T-207, main) as before (no-dead-ends.md § 19; a cut card: shots-base).
 # The shots tree, the before/after gate, the generated index and the committed gallery
 # (ops/contracts/visual-check.md § v2) are four waves of code that THIS repo never runs: POLARIS sets
 # no `visual:` key and no `gallery:` key, so every line of it is code only OTHER people's repos
@@ -130,6 +132,7 @@ echo '== 3. captures older than the branch base do not count: rc 1, task stays i
 # taken before the branch started is a picture of the OLD screen. Fixed past stamps, never `date`
 # arithmetic — `date -d` is GNU-only and this file has to be byte-identical on macOS too.
 ( cd "$R" && bash "$KIT" claim T-207 ) >/dev/null 2>&1
+printf -- '-- T-207 recorded cut: %s --\n' "$(git -C "$R" config --get branch.feat/T-207.polaris-cut 2>/dev/null || echo none)"
 ( cd "$WT" && git config user.email t@t && git config user.name t \
   && echo changed > web/a.txt && git add -A && git commit -qm 'visual change' ) >/dev/null 2>&1
 mkdir -p "$R/.polaris/shots"
