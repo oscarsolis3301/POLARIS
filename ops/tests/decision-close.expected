@@ -1,0 +1,35 @@
+== 0. no decision, not the kit repo: nothing new ==
+(end)
+== 1. end to end: a real choice, read by next, listed by the close ==
+asked: D-1-rrrr which colour for the header? — options: red, blue; answer by typing: POLARIS decision D-1-rrrr: red
+   decision open: D-1-rrrr — which colour for the header? (answer by typing: POLARIS decision D-1-rrrr: red)
+⛔ needs you: decision D-1-rrrr — which colour for the header? — type in this chat: POLARIS decision D-1-rrrr: red
+== 2. one plan decision: its full line, never a bare go ==
+asked: D-2-rrrr Approve plan walk? — answer by typing: POLARIS decision D-2-rrrr for plan walk: go (or hold), or just go as your next message — go approves every card of plan walk, now and filed later in this session, as approving in plan mode does; listed below is what it covers today:
+⛔ needs you: decision D-1-rrrr — which colour for the header? — type in this chat: POLARIS decision D-1-rrrr: red
+⛔ needs you: decision D-2-rrrr — Approve plan walk? — type in this chat: POLARIS decision D-2-rrrr for plan walk: go
+== 3. two plan decisions: each full line ==
+⛔ needs you: decision D-2-rrrr — Approve plan walk? — type in this chat: POLARIS decision D-2-rrrr for plan walk: go
+⛔ needs you: decision D-3-rrrr — Approve plan trail? — type in this chat: POLARIS decision D-3-rrrr for plan trail: go
+== 4. a risk choice with two relay rows: the newest is shown, control characters removed ==
+rows with an escape or CR byte: 0
+⛔ needs you: decision D-4-rrrr — merge the change now? — type in this chat: POLARIS decision D-4-rrrr: now
+   relayed: "merge [2Kit now" as relayed by bridge:session_leadB
+== 5. a decision opened in another session: the re-open lines ==
+⛔ needs you: decision D-5-rrrr — which font? — opened in another session; in a new chat first: bash ops/polaris defer --ask --reopen D-5-rrrr
+   then type the answer line that command prints — the decision gets a new id there
+== 6. an empty approvals file and a malformed decision file: finish still ends with its verdict ==
+finish rc=0
+⛔ needs you: decision D-2-rrrr — Approve plan walk? — type in this chat: POLARIS decision D-2-rrrr for plan walk: go
+verdict lines: 1
+malformed listed: 0
+== 7. the rule: for each source the close and the landing check agree ==
+plan: agree: yes
+auto: agree: yes
+hand: agree: yes
+typed: agree: yes
+== 8. an answered choice leaves the list ==
+0
+== 9. the kit repo (kit/ops/VERSION): the parked block ==
+parked for you:
+- a decision relayed from another chat grants nothing in 7.4.0 (two security reads: the transcript and the session mark can be forged by an agent that runs code) — say if you want a granting relay designed again

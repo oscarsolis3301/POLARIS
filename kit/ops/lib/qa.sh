@@ -790,7 +790,8 @@ _fin_ny_lines() { # _fin_ny_lines <_fin_needs_you rows> — approve-once § 6: t
 }
 
 _fin_run_plans() { # _fin_run_plans — review-gate § 13.2: one slug per line, every plan whose record is valid
-  # (approve-once § 1: line 1 a well-formed `approved` row) AND was made or extended in THIS run: a row
+  # (approve-once § 1: line 1 a well-formed `approved` row, its source word judged by the landing check
+  # itself — _fin_rec_ok, one-decision-amend-T-483 § 2) AND was made or extended in THIS run: a row
   # bound to $CLAUDE_CODE_SESSION_ID (the approved row's <sid>, a session row, a card row's <sid>), or,
   # with no valid session id, the approved row or a session or card row dated today — a BEST GUESS
   # (amend-T-453 § 9): it can count another session's plan approved today and miss a run that crossed
@@ -806,7 +807,7 @@ _fin_run_plans() { # _fin_run_plans — review-gate § 13.2: one slug per line, 
     _FS="$sid" _FD="$td" awk -F'\t' 'BEGIN { sid = ENVIRON["_FS"]; td = ENVIRON["_FD"]; bad = 0; ok = 0 }
       { sub(/\r$/, "") }
       NR == 1 { if (!($1 == "approved" && NF == 7 && $2 ~ /^[0-9]+$/ \
-          && ($3 == "plan" || $3 == "auto" || $3 == "hand") && $4 ~ /^[A-Za-z0-9_-]+$/ \
+          && $3 ~ /^[a-z]+$/ && $4 ~ /^[A-Za-z0-9_-]+$/ \
           && $6 ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/)) { bad = 1; exit }
         if (sid != "" && $4 == sid) ok = 1
         if (sid == "" && $6 == td) ok = 1
@@ -814,6 +815,7 @@ _fin_run_plans() { # _fin_run_plans — review-gate § 13.2: one slug per line, 
       sid != "" && (($1 == "session" && $2 == sid) || ($1 == "card" && $3 == sid)) { ok = 1 }
       sid == "" && (($1 == "session" && $3 == td) || ($1 == "card" && $4 == td)) { ok = 1 }
       END { if (NR == 0 || bad) exit 1; exit !ok }' "$f" 2>/dev/null || continue
+    _fin_rec_ok "$s" || continue   # the close never names a plan the landing check would not accept
     printf '%s\n' "$s"
   done
   return 0
@@ -829,6 +831,76 @@ _fin_covered() { # _fin_covered — approve-once § 6: `this run's yes covered:`
   done <<EOF
 $(_fin_run_plans)
 EOF
+  return 0
+}
+
+_fin_rec_ok() { # _fin_rec_ok <slug> — one-decision-amend-T-483 § 2: rc 0 iff the LANDING CHECK's own
+  # reader (_plan_record_covers, ownership.sh) accepts <slug>'s record. It is asked in a subshell whose
+  # $BOARD is a throwaway folder holding a copy of the record plus one `card` row for a probe card, so
+  # the question is the record's alone (line 1, its source word, no second approved row) and the real
+  # record is never touched. The close then never calls a plan approved, or names it covered, when the
+  # landing check would not, whichever source words that check accepts. No file, an unreadable or empty
+  # one → rc 1 (the close says less, never more). Never fails under set -e.
+  local s="${1:-}" f t rc=1
+  f="$(_plan_record_path "$s" 2>/dev/null)" || return 1
+  if [ ! -f "$f" ] || [ ! -r "$f" ] || [ ! -s "$f" ]; then return 1; fi
+  t="$(mktemp -d 2>/dev/null)" || return 1
+  if mkdir -p "$t/approvals" 2>/dev/null \
+     && awk '{ print } END { print "card\tfin-probe\t-\t2000-01-01" }' "$f" > "$t/approvals/$s.tsv" 2>/dev/null \
+     && printf -- '---\nid: fin-probe\nplan: %s\n---\n' "$s" > "$t/probe.md" 2>/dev/null \
+     && ( BOARD="$t"; _plan_record_covers "$t/probe.md" ) >/dev/null 2>&1; then rc=0; fi
+  rm -rf "$t" 2>/dev/null || true
+  return "$rc"
+}
+
+_fin_clean() { # _fin_clean <text> — the text with every control character dropped (an ESC or CR in a
+  # hand-written decision file must not redraw a line of the close; amend-T-483 § 3). Builtins only.
+  printf '%s' "${1//[[:cntrl:]]/}"
+}
+
+_fin_decisions() { # _fin_decisions — one-decision § 4 (finish) as amended by one-decision-amend-T-483, and § 6:
+  # per OPEN decision (_dec_scan, pulse.sh: the one reader of § 1, file order) its `⛔ needs you:` line with
+  # the FULL line the owner types (never a bare go: amend § 1); a decision opened in another session (known
+  # only with a valid CLAUDE_CODE_SESSION_ID) names the re-open command instead, then says the answer line
+  # comes after it; and its newest relay row. A plan decision whose record the landing check accepts
+  # (_fin_rec_ok): one line, no ⛔. Then, in the kit's own repo only (kit/ops/VERSION), the parked owner
+  # decision. Every printed field goes through _fin_clean. Read-only, rc 0; no decision file → no fork.
+  local l id st e x kd sl sd q ks sid="${CLAUDE_CODE_SESSION_ID:-}" ty rl rw rv
+  case "$sid" in ''|*[!A-Za-z0-9_-]*) sid="";; esac
+  l="$(_dec_scan)"
+  if [ -n "$l" ]; then
+    while IFS="$POLARIS_TAB" read -r id st e x kd sl sd x q ks; do
+      if [ "$st" != open ]; then continue; fi
+      q="$(_fin_clean "$q")"
+      if [ "$kd" = plan ]; then
+        if _fin_rec_ok "$sl"; then
+          printf 'decision %s — plan %s is already approved on record\n' "$id" "$sl"; continue
+        fi
+        ty="$(_dec_line "$id" plan "$sl" go)"
+      else
+        ty="$(_dec_line "$id" choice - "${ks%%,*}")"
+      fi
+      if [ -n "$sid" ] && [ "$sd" != "$sid" ]; then
+        printf '⛔ needs you: decision %s — %s — opened in another session; in a new chat first: bash ops/polaris defer --ask --reopen %s\n' "$id" "$q" "$id"
+        printf '   then type the answer line that command prints — the decision gets a new id there\n'
+      else
+        printf '⛔ needs you: decision %s — %s — type in this chat: %s\n' "$id" "$q" "$ty"
+      fi
+      # the newest relay row (append-only: the last one); fields relay epoch key origin.from ts date words
+      rl="$(awk -F'\t' '{ sub(/\r$/, "") } $1 == "relay" && NF == 7 { w = $7; v = $4 } END { if (v != "") printf "%s\t%s", w, v }' \
+        "$BOARD/decisions/$id.tsv" 2>/dev/null)" || rl=""
+      if [ -n "$rl" ]; then
+        rw="$(_fin_clean "${rl%%"$POLARIS_TAB"*}")"; rv="$(_fin_clean "${rl#*"$POLARIS_TAB"}")"
+        printf '   relayed: "%s" as relayed by %s\n' "$rw" "$rv"
+      fi
+    done <<EOF
+$l
+EOF
+  fi
+  if [ -f "$PRIMARY/kit/ops/VERSION" ]; then
+    printf 'parked for you:\n'
+    printf -- '- a decision relayed from another chat grants nothing in 7.4.0 (two security reads: the transcript and the session mark can be forged by an agent that runs code) — say if you want a granting relay designed again\n'
+  fi
   return 0
 }
 
@@ -1114,6 +1186,7 @@ cmd_finish() { # finish [--force] — is the RUN over? (ops/contracts/run-finish
       _fin_ny_lines "$fin_ny" "$fin_as"
     fi
   fi
+  _fin_decisions   # one-decision § 4 and § 6: every open decision, the line the owner types, the parked owner decision
   _fin_covered
   # review-gate § 6 and the T-443 review's addition: the reviewers' leftovers, after the covered block
   _fin_lows
