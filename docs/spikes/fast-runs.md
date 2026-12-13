@@ -590,3 +590,14 @@ It changes <what>. Without it, <what stays stuck>. Nothing else needs you.
 - Five cards were retired without landing; replacement cards re-delivered two of them. One card
   waits for the owner.
 - Three full checks of the sealed base ran mid-run: 175, 199 and 208 tests.
+
+### After the release
+
+1. A command the safety check refuses always waits for the owner's answer. A plan must say so at the
+   plan question, and must never promise that nothing will be asked.
+2. Tell the owner the moment a refusal happens, not at the close.
+3. A late refusal parks the whole close, so publish the part that is already proven first.
+4. A card that changes approval rules is handed off and landed by the chat that holds the owner's
+   approval, never by a helper.
+5. An attempt to turn refusals into a report that never waits was itself refused by the safety check
+   as undermining oversight. Do not propose it again.
