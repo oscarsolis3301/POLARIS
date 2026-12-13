@@ -2258,3 +2258,4 @@
 {"ts":1797146449,"ev":"new","id":"T-452","who":"oscar@Dino","note":"ready","pts":8}
 {"ts":1797146450,"ev":"new","id":"T-453","who":"oscar@Dino","note":"backlog","pts":8}
 {"ts":1797146452,"ev":"grant","id":"T-443","who":"oscar@Dino","note":"ops/tests/api-kit.cmd"}
+{"ts":1797146466,"ev":"grant","id":"T-444","who":"oscar@Dino","note":"ops/tests/check-parallel.expected"}
