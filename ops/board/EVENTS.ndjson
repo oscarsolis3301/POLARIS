@@ -2346,3 +2346,4 @@
 {"ts":1797149913,"ev":"claim","id":"T-436","who":"oscar@Dino","note":"","pts":8}
 {"ts":1797149950,"ev":"handoff","id":"T-450","who":"oscar@Dino","note":""}
 {"ts":1797150020,"ev":"claim","id":"T-445","who":"oscar@Dino","note":"","pts":8}
+{"ts":1797150023,"ev":"amend","id":"T-445","who":"oscar@Dino","note":"verify[2]"}
