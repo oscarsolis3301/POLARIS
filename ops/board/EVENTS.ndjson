@@ -2585,3 +2585,4 @@
 {"ts":1797167000,"ev":"new","id":"T-493","who":"oscar@Dino","note":"backlog","pts":3}
 {"ts":1797167000,"ev":"new","id":"T-494","who":"oscar@Dino","note":"backlog","pts":3}
 {"ts":1797167150,"ev":"new","id":"T-495","who":"oscar@Dino","note":"ready","pts":5}
+{"ts":1797167157,"ev":"amend","id":"T-494","who":"oscar@Dino","note":"deps +T-495"}
