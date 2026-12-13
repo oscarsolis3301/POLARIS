@@ -2620,3 +2620,4 @@
 {"ts":1797170138,"ev":"done","id":"T-495","who":"oscar@Dino","note":"","pts":5}
 {"ts":1797170200,"ev":"promote","id":"T-494","who":"oscar@Dino","note":"deps done: T-493, T-495","pts":3}
 {"ts":1797170287,"ev":"claim","id":"T-494","who":"oscar@Dino","note":"","pts":3}
+{"ts":1797171808,"ev":"grant","id":"T-472","who":"oscar@Dino","note":"kit/ops/lib/selftest/board.sh"}
