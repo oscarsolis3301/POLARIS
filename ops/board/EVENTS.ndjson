@@ -2387,3 +2387,4 @@
 {"ts":1797152436,"ev":"new","id":"T-478","who":"oscar@Dino","note":"ready","pts":2}
 {"ts":1797152437,"ev":"new","id":"T-479","who":"oscar@Dino","note":"ready","pts":2}
 {"ts":1797152437,"ev":"new","id":"T-480","who":"oscar@Dino","note":"ready","pts":1}
+{"ts":1797152469,"ev":"release","id":"T-470","who":"oscar@Dino","note":"→ backlog: plan no-dead-ends: the conductor promotes (planner, per brief)"}
