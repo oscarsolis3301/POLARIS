@@ -2354,3 +2354,8 @@
 {"ts":1797150098,"ev":"note","id":"T-436","who":"oscar@Dino","note":""}
 {"ts":1797150301,"ev":"note","id":"T-448","who":"oscar@Dino","note":""}
 {"ts":1797150453,"ev":"approve-plan","id":"faster-lanes","who":"oscar@Dino","note":""}
+{"ts":1797150458,"ev":"promote","id":"T-464","who":"oscar@Dino","note":"deps done: none","pts":2}
+{"ts":1797150460,"ev":"promote","id":"T-463","who":"oscar@Dino","note":"deps done: T-439","pts":2}
+{"ts":1797150461,"ev":"promote","id":"T-467","who":"oscar@Dino","note":"deps done: T-450","pts":3}
+{"ts":1797150463,"ev":"promote","id":"T-466","who":"oscar@Dino","note":"deps done: T-449","pts":5}
+{"ts":1797150467,"ev":"promote","id":"T-460","who":"oscar@Dino","note":"deps done: T-434","pts":6}
