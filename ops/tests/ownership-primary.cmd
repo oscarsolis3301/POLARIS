@@ -5,6 +5,8 @@
 # mechanism: exit 2 + stderr, deliberately NOT checkout-guard's JSON-on-stdout. The two hooks deny
 # by different mechanisms and BOTH are correct as shipped (v2.1) — a golden asserting a shared
 # shape would fail against correct behavior, so each hook's golden asserts its own.
+# 7.4.0 review-gate: json-deny-in-this-hook 0 → 1 — contract § 14's folder refusal prints the deny
+# object AND the line on stderr AND exits 2 (golden write-guard); every gate pinned here still denies by exit 2.
 H=kit/ops/hooks/ownership-guard.sh
 printf 'pinned-refusal-lines: %s\n' "$(grep -c 'builders never edit the shared primary — claim a task and work in its worktree: bash ops/polaris claim, then cd .polaris/wt/<ID>' "$H")"
 printf 'primary-gate-fn: %s\n' "$(grep -c '^primary_gate()' "$H")"

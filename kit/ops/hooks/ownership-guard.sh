@@ -176,6 +176,106 @@ trap cleanup EXIT
 [ -n "$FILE" ] || exit 0                       # nothing path-like to police
 [ -n "$CWD" ] || CWD="$PWD"                    # what $(pwd) printed, minus the subshell
 
+# --- review-gate § 14: the two folders only a hook writes ----------------------------------------
+# The review guard (review-guard.sh, § 12) refuses SHELL writes into the builder record
+# (<x>/.polaris/agents/) and the presence hook's approval mark (<state> = the folder below); this is the
+# same refusal for Write, Edit, MultiEdit and NotebookEdit. The kit's hooks write both from inside their
+# own process, never through a tool call, so nothing legitimate is refused. It runs BEFORE git: the
+# state folder lies outside every repo, and a non-repo cwd must not stand this check down.
+# Folding, builtins only and linear in the path (no fork, no `${s//x/y}` / `${s#*x}` on the path): one
+# IFS split on `/` AND `\`, then a loop over the parts — `.` and empty parts dropped, `..` removes the
+# part before it (never past the root). Roots: `C:` / `C:\` / `/c/` / `\\?\C:\` / `\\.\C:\` are drive c;
+# any other leading separator (`/x`, `//server/share`) is the posix root; `~` is $HOME; a relative path
+# (and a drive-relative `C:x`) is joined to the payload's cwd. Names compare case-blind with both cases
+# spelled out (no nocasematch), and a part's trailing dots and blanks are ignored, as Windows ignores
+# them (`agents.` IS `agents` there). The shell is never run, so `$VAR` and globs are taken as written.
+# Out of reach, as for the shell route: symlinks, junctions, 8.3 short names and mount points.
+_wg_part() { # _wg_part <part> -> REPLY: the part as Windows names it (trailing dots/blanks dropped)
+  REPLY="$1"
+  [ "${#REPLY}" -le 255 ] || return 0            # longer is no file name anywhere — never a match
+  while :; do case "$REPLY" in *[.\ ]) REPLY="${REPLY%?}";; *) break;; esac; done
+}
+# The folded parts live in scalars _wg_s0 … (printf -v / ${!name}): a hashed name lookup is O(1) on
+# every bash, where an indexed array read or overwrite walks the list on bash 3.2 (O(n²) in all).
+_wg_fold() { # _wg_fold <path> <base> -> WG_R (root: '' · / · <drive>:) + _wg_s0.._wg_s<WG_N-1>
+  local p="$1" c g=0 IFS='/\'
+  local -a P
+  WG_R=''; WG_N=0
+  case "$p" in
+    [/\\][/\\][?.][/\\][A-Za-z]:|[/\\][/\\][?.][/\\][A-Za-z]:[/\\]*) c="${p:4:1}"; p="${p:6}";;
+    [A-Za-z]:|[A-Za-z]:[/\\]*) c="${p:0:1}"; p="${p:2}";;
+    [/\\][A-Za-z]|[/\\][A-Za-z][/\\]*) c="${p:1:1}"; p="${p:2}";;
+    [/\\]*) c=/;;
+    '~'|'~'[/\\]*) if [ -n "${HOME:-}" ]; then _wg_fold "$HOME" ''; p="${p:1}"; else _wg_fold "$2" ''; fi; c='';;
+    [A-Za-z]:*) _wg_fold "$2" ''; c=''; p="${p:2}";;
+    *) [ -z "$2" ] || _wg_fold "$2" ''; c='';;
+  esac
+  case "$c" in
+    '') ;;
+    /) WG_R=/;;
+    *) case "$c" in [A-Z]) lc "$c"; c="$REPLY";; esac; WG_R="$c:";;
+  esac
+  case "$-" in *f*) g=1;; esac
+  set -f; P=( $p ); [ "$g" = 1 ] || set +f
+  [ "${#P[@]}" -gt 0 ] || return 0
+  for c in "${P[@]}"; do
+    case "$c" in
+      ''|.) ;;
+      ..) ((WG_N > 0)) && ((WG_N--));;
+      *) printf -v "_wg_s$WG_N" '%s' "$c"; ((WG_N++));;
+    esac
+  done
+  return 0
+}
+_wg_check() { # rc 0 + WG_LINE when FILE resolves into either folder (or IS one); rc 1 otherwise
+  local i a b k r n
+  local -a T
+  WG_LINE=''
+  # Only a path, cwd or home that spells `agents` or `model-state` (either case) can resolve into a
+  # folder: every resolved part comes from those three, and the state folder's last part is model-state.
+  # Anything else — nearly every write — skips the fold. One case match each, no scan-and-cut.
+  a="$FILE"; case "$FILE" in /*|\\*|[A-Za-z]:[/\\]*) ;; '~'*) a="$a/${HOME:-}/$CWD";; *) a="$a/$CWD";; esac
+  case "$a" in
+    *[Aa][Gg][Ee][Nn][Tt][Ss]*|*[Mm][Oo][Dd][Ee][Ll]-[Ss][Tt][Aa][Tt][Ee]*) ;;
+    *) return 1;;
+  esac
+  # the resolved state folder — the presence lib's own spelling (_presence_file); its parts (few,
+  # short) trimmed and lowercased into T
+  _wg_fold "${POLARIS_HOME:-${CLAUDE_CONFIG_DIR:-${HOME:-}/.claude}/polaris}/model-state" "$PWD"
+  r="$WG_R"; k="$WG_N"
+  for ((i = 0; i < k; i++)); do n="_wg_s$i"; _wg_part "${!n}"; lc "$REPLY"; T[i]="$REPLY"; done
+  _wg_fold "$FILE" "$CWD"
+  [ "$WG_N" -gt 0 ] || return 1
+  # 1 + 2b: the name pairs, under any root; the leftmost pair decides, as in review-guard.sh. A part
+  # that cannot start either name costs one case test.
+  for ((i = 0; i < WG_N; i++)); do
+    n="_wg_s$i"
+    case "${!n}" in
+      .[Pp]*|[Pp][Oo]*)
+        _wg_part "${!n}"; a="$REPLY"
+        case "$a" in
+          .[Pp][Oo][Ll][Aa][Rr][Ii][Ss]|[Pp][Oo][Ll][Aa][Rr][Ii][Ss])
+            if [ $((i + 1)) -lt "$WG_N" ]; then
+              n="_wg_s$((i + 1))"; _wg_part "${!n}"; b="$REPLY"
+              case "$a:$b" in
+                .*:[Aa][Gg][Ee][Nn][Tt][Ss]) WG_LINE="⛔ refused: .polaris/agents/ is written only by the review guard"; return 0;;
+                [!.]*:[Mm][Oo][Dd][Ee][Ll]-[Ss][Tt][Aa][Tt][Ee]) WG_LINE="⛔ refused: the session's approval mark is written only by the presence hook"; return 0;;
+              esac
+            fi;;
+        esac;;
+    esac
+  done
+  # 2a: inside the resolved state folder (or the folder itself): same root, the same first k parts
+  [ "$k" -gt 0 ] && [ "$WG_N" -ge "$k" ] && [ "$r" = "$WG_R" ] || return 1
+  for ((i = 0; i < k; i++)); do
+    n="_wg_s$i"; _wg_part "${!n}"
+    [ "${#REPLY}" = "${#T[i]}" ] || return 1     # lengths first: only short parts are lowercased
+    lc "$REPLY"; [ "$REPLY" = "${T[i]}" ] || return 1
+  done
+  WG_LINE="⛔ refused: the session's approval mark is written only by the presence hook"
+}
+# (run right after lc below is defined — the first check on the path, before norm and git)
+
 # --- normalize (best effort for Windows-style paths) -------------------------
 # REPLY-returning, not stdout-returning, and pure bash: `x="$(norm "$x")"` forks a subshell even
 # for a shell function, and a fork is ~80ms here. Six of them were 480ms of every write. Same
@@ -197,6 +297,11 @@ norm() { # -> REPLY
   case "$s" in [A-Za-z]:/*) lc "${s:0:1}"; s="/$REPLY${s:2}";; esac
   REPLY="$s"
 }
+if _wg_check; then                             # review-gate § 14 (the functions above)
+  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' "$WG_LINE"
+  printf '%s\n' "$WG_LINE" >&2
+  exit 2                                       # exit 2 as well: dispatch.sh appends a pending note to
+fi                                             # a child's stdout on rc 0, which would spoil the JSON
 norm "$FILE"; FILE="$REPLY"
 norm "$CWD";  CWD="$REPLY"
 

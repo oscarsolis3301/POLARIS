@@ -137,7 +137,7 @@ RM4GIT
       || { cat "$T/T-304/a5.out"; echo "ONE PUSH STATUS LINE FAIL (status names what is still on this machine)"; exit 1; }
     PATH="$rm4_p" "$SELF" finish > "$T/T-304/a6.out" 2>&1 || { cat "$T/T-304/a6.out"; echo "ONE PUSH FINISH RC FAIL"; exit 1; }
     [ "$(grep -c . "$rm4_gd/pushes" 2>/dev/null)" = 1 ] || { cat "$rm4_gd/pushes" "$T/T-304/a6.out"; echo "ONE PUSH COUNT FAIL (finish makes exactly ONE push)"; exit 1; }
-    grep -q -- '--atomic' "$rm4_gd/pushes" && grep -qF 'refs/heads/main:refs/heads/main' "$rm4_gd/pushes" && grep -qF 'refs/tags/sprint/30' "$rm4_gd/pushes" \
+    grep -q -- '--atomic' "$rm4_gd/pushes" && grep -qF "$(git rev-parse main):refs/heads/main" "$rm4_gd/pushes" && grep -qF 'refs/tags/sprint/30' "$rm4_gd/pushes" \
       || { cat "$rm4_gd/pushes"; echo "ONE PUSH CARGO FAIL (one atomic push carrying base and the sprint tag)"; exit 1; }
     grep -qE '^✅ pushed: [0-9]+ commit\(s\) and [0-9]+ tag\(s\) to origin in one push$' "$T/T-304/a6.out" \
       || { cat "$T/T-304/a6.out"; echo "ONE PUSH GREEN LINE FAIL"; exit 1; }

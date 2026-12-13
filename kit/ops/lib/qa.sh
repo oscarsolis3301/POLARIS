@@ -4,11 +4,15 @@
 _qa_key() { # PRIVATE to cmd_qa: _qa_key <key> <cmd> <selection|""> <n> <logfile> — runs ONE suite key
   # from the repo root in $PRIMARY and prints today's green/red lines for it; rc 1 = red. A selection
   # (scoped test) runs each selected command in order and the first red stops, naming that command.
-  local k="$1" c="$2" sel="$3" m="$4" log="$5" c2
+  # review-gate amend-T-453 § 2: in clean mode (QA_ROOT set) every command runs in the clean copy and
+  # each key prints its `check:` line (QA_CHK=1) just before the green/red line.
+  local k="$1" c="$2" sel="$3" m="$4" log="$5" c2 r=0 root="${QA_ROOT:-$PRIMARY}"
   if [ -n "$sel" ]; then
     while IFS= read -r c2; do
       [ -z "$c2" ] && continue
-      if ( cd "$PRIMARY" && bash -c "$c2" ) >"$log" 2>&1; then continue; fi
+      r=0; ( cd "$root" && bash -c "$c2" ) >"$log" 2>&1 || r=$?
+      [ "$r" -eq 0 ] && continue
+      _qa_chk "$k" "$r" "$log"
       printf '⛔ %s — RED: %s
 ' "$k" "$c2"
       tail -20 "$log" | sed 's/^/     /'
@@ -16,25 +20,113 @@ _qa_key() { # PRIVATE to cmd_qa: _qa_key <key> <cmd> <selection|""> <n> <logfile
     done <<EOF
 $sel
 EOF
+    _qa_chk "$k" 0 "$log"
     say "$k — green (scoped: $m command(s))"
     return 0
   fi
-  if ( cd "$PRIMARY" && bash -c "$c" ) >"$log" 2>&1; then say "$k — green"; return 0; fi
+  ( cd "$root" && bash -c "$c" ) >"$log" 2>&1 || r=$?
+  _qa_chk "$k" "$r" "$log"
+  if [ "$r" -eq 0 ]; then say "$k — green"; return 0; fi
   printf '⛔ %s — RED: %s
 ' "$k" "$c"
   tail -20 "$log" | sed 's/^/     /'
   return 1
 }
 
+_qa_chk() { # PRIVATE to _qa_key: _qa_chk <label> <rc> <log> — review-gate § 8.4's `check:` line, only
+  # in clean mode (QA_CHK=1); silent otherwise, so qa without --clean prints exactly what it did.
+  [ "${QA_CHK:-0}" = 1 ] || return 0
+  printf 'check: %s — rc %s — %s\n' "$1" "$2" "$(_last_line "$3" 2>/dev/null)"
+}
+
+_qa_kill_tree() { # PRIVATE to _qa_sig: _qa_kill_tree <pid>… — TERM each pid and, first, every process
+  # below it, read from ONE `ps` listing (`ps -A -o pid= -o ppid=`; Git Bash: `ps -e`, its first two
+  # columns). Best effort: no listing → only the pids themselves.
+  local all p kids
+  all="$(ps -A -o pid= -o ppid= 2>/dev/null)" || all=""
+  case "$all" in *[0-9]*) ;; *) all="$(ps -e 2>/dev/null | awk '$1 ~ /^[0-9]+$/ { print $1, $2 }')" || all="";; esac
+  for p in "$@"; do
+    case "$p" in ''|*[!0-9]*) continue;; esac
+    kids="$(printf '%s\n' "$all" | awk -v p="$p" '$2 == p && $1 != p { print $1 }')"
+    # shellcheck disable=SC2086 # pids, one per word
+    [ -z "$kids" ] || _qa_kill_tree $kids
+    kill "$p" 2>/dev/null || true
+  done
+  return 0
+}
+
+_qa_sig() { # PRIVATE to cmd_qa's traps (amend-T-453 § 8): _qa_sig <exit code> — stop the keys still
+  # running side by side (and what they started), release qa's heavy slot, exit; the EXIT trap then
+  # drops the clean copy. INT 130 · TERM 143 · HUP 129.
+  trap - INT TERM HUP
+  # shellcheck disable=SC2086 # pids, one per word
+  [ -z "${_QA_PIDS:-}" ] || _qa_kill_tree $_QA_PIDS
+  wait 2>/dev/null || true
+  _heavy_off
+  exit "$1"
+}
+
+_qa_clean_open() { # PRIVATE to cmd_qa (sets its locals qroot qclab qtraps): make the clean copy of
+  # qsha (amend-T-453 § 2, § 5: one folder per run — the label plus this process and a random number,
+  # so two runs never drop each other's copy), print the `suite:` line, arm the drop on every exit
+  # path (EXIT, and INT/TERM/HUP → _qa_sig) after saving the traps it replaces, export
+  # POLARIS_CLEAN_COPY. rc 1 = no copy.
+  local d
+  qclab="qa-${qlabel:-run}-$$-$RANDOM"; _QA_CLAB="$qclab"   # a global: the EXIT trap may run outside cmd_qa's frame
+  qtraps="$(trap -p EXIT INT TERM HUP)"
+  trap '[ -z "${_QA_CLAB:-}" ] || _clean_copy_drop "$_QA_CLAB" >/dev/null 2>&1' EXIT
+  trap '_qa_sig 130' INT
+  trap '_qa_sig 143' TERM
+  trap '_qa_sig 129' HUP
+  if ! d="$(_clean_copy_add "$qclab" "$qsha")"; then
+    _qa_clean_close
+    printf '⛔ suite — RED: no clean copy of %s could be made\n' "$qref"
+    return 1
+  fi
+  qroot="$d"; QA_ROOT="$d"; QA_CHK=1
+  POLARIS_CLEAN_COPY="$d"; export POLARIS_CLEAN_COPY
+  printf 'suite: in a clean copy of %s at %.7s (tracked files only)\n' "$qref" "$qsha"
+  return 0
+}
+
+_qa_clean_close() { # PRIVATE to cmd_qa: drop the clean copy (its ⚠ line, if any, is printed) and put
+  # back the traps _qa_clean_open replaced. Safe to call twice.
+  [ -n "$qclab" ] || return 0
+  _clean_copy_drop "$qclab"
+  trap - EXIT INT TERM HUP
+  [ -z "$qtraps" ] || eval "$qtraps"
+  qclab=""; _QA_CLAB=""; qtraps=""; QA_ROOT=""; QA_CHK=0
+  unset POLARIS_CLEAN_COPY
+  return 0
+}
+
+_qa_cfg_back() { # PRIVATE to cmd_qa (reads its locals qcfg qconv0 qsurf0): put the checkout's settings
+  # back after the ref's were used for the suite (amend-T-453 § 6). Safe to call twice.
+  [ -n "$qcfg" ] || return 0
+  CONV="$qconv0"; SURFACES="$qsurf0"; _SURFACES_CACHED=""
+  rm -rf "$qcfg"; qcfg=""
+  return 0
+}
+
 _qa_drain() { # PRIVATE to cmd_qa (reads and sets its locals qpids qkeys qpd red sred_any): wait for
   # every key started side by side, each by its PID, then replay each key's own lines in the order it
   # was started (today's key order) — a red key keeps its own block, never interleaved.
-  local kk
+  # Clean mode (amend-T-453 § 2, review-gate § 8.3): a red key that ran beside another one, unscoped,
+  # is re-run ONCE alone; green alone counts green. The retry re-enters the heavy slot qa already holds
+  # (HEAVY_SLOT cleared in its subshell, so its _heavy_off never releases qa's slot).
+  local kk nk=0
   [ -n "$qpids" ] || return 0
   wait $qpids || true
+  _QA_PIDS=""
+  for kk in $qkeys; do nk=$((nk+1)); done
   for kk in $qkeys; do
     cat "$qpd/$kk.say" 2>/dev/null || true
-    [ "$(cat "$qpd/$kk.rc" 2>/dev/null)" = 0 ] || { red=1; sred_any=1; }
+    [ "$(cat "$qpd/$kk.rc" 2>/dev/null)" = 0 ] && continue
+    if [ -n "${QA_ROOT:-}" ] && [ "$nk" -gt 1 ] && [ -f "$qpd/$kk.unscoped" ] \
+       && ( HEAVY_SLOT=""; _proof_retry "$kk" "$QA_ROOT" "$(cfg "$kk" "")" ); then
+      continue
+    fi
+    red=1; sred_any=1
   done
   qpids=""; qkeys=""
 }
@@ -58,10 +150,45 @@ cmd_qa() { # qa [--force] [--full] — ONE answer to "is everything okay?": the 
   # whatever depth_for actually answered (any of the four words), empty when the gate never ran
   # (--force, --full, or an unbounded change set) — decision_log below fires only when non-empty.
   local depth_skip=0 ddepth="" dwhy="" dtf="" dcsf="" dline dbaseline dcur dsubj dsid df qf qplan qtaskid qpf dsecs
-  for a in "$@"; do
-    case "$a" in --force) force=1;; --full) full=1;; esac
+  # review-gate § 8.2 as amended by amend-T-453 § 2: --clean runs whatever qa decides to run in a clean
+  # copy of <ref> (default $BASE); --label stamps the tested tree. qcl=1 ⇔ clean mode is on.
+  local qcl=0 qclean=0 qref="" qlabel="" qsha="" qroot="" qclab="" qtraps="" qtree="" qsetup qskey qslog r=0
+  local qcfg="" qconv0="" qsurf0=""
+  local qu="usage: polaris qa [--force] [--full] [--clean [--ref <ref>] [--label <scope>]]"
+  QA_ROOT=""; QA_CHK=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --force) force=1;;
+      --full) full=1;;
+      --clean) qclean=1;;
+      --ref) [ $# -ge 2 ] && [ -n "$2" ] || die "$qu"; qref="$2"; shift;;
+      --label) [ $# -ge 2 ] && [ -n "$2" ] || die "$qu"; qlabel="$2"; shift;;
+    esac
+    shift
   done
   [ "$force" -eq 1 ] && fflag="--force"   # a 0/1 counter, so ${force:+…} would always be true
+  head="$(git -C "$PRIMARY" rev-parse HEAD 2>/dev/null || echo none)"
+  if [ "$qclean" -eq 1 ] && [ "$(cfg proof_copy clean)" != inplace ]; then
+    qcl=1; qref="${qref:-$BASE}"
+    qsha="$(git -C "$PRIMARY" rev-parse -q --verify "$qref^{commit}" 2>/dev/null)" || die "qa: --ref $qref is not a commit"
+    qtree="$(git -C "$PRIMARY" rev-parse -q --verify "$qsha^{tree}" 2>/dev/null)" || die "qa: --ref $qref is not a commit"
+    # the change-size decisions read HEAD: on any other commit everything configured runs, as --full
+    [ "$qsha" = "$head" ] || full=1
+    # amend-T-453 § 6: every setting that decides what runs (the suite keys, test_select and the depth
+    # globs, the test map, proof_setup/bootstrap) is read from <ref>'s own ops/CONVENTIONS.md and
+    # ops/SURFACES.tsv, never from the checkout; put back before drift and doctor (_qa_cfg_back).
+    qcfg="$(mktemp -d)"; qconv0="$CONV"; qsurf0="${SURFACES:-}"
+    if git -C "$PRIMARY" cat-file -e "$qsha:ops/CONVENTIONS.md" 2>/dev/null \
+       && git -C "$PRIMARY" show "$qsha:ops/CONVENTIONS.md" > "$qcfg/CONVENTIONS.md" 2>/dev/null; then
+      CONV="$qcfg/CONVENTIONS.md"
+    else
+      note "qa: $qref has no ops/CONVENTIONS.md — its suite settings are read from the checkout"
+    fi
+    git -C "$PRIMARY" show "$qsha:ops/SURFACES.tsv" > "$qcfg/SURFACES.tsv" 2>/dev/null || : > "$qcfg/SURFACES.tsv"
+    SURFACES="$qcfg/SURFACES.tsv"; _SURFACES_CACHED=""
+  else
+    qlabel=""   # --ref/--label mean nothing without a clean copy (proof_copy: inplace = 7.3.1)
+  fi
 
   # SUITE STAMP. A green suite is a fact about a COMMIT, not about a moment: if HEAD has not moved
   # and the tree is clean, re-running it cannot learn anything new. Measured here: test: 805s and
@@ -70,18 +197,21 @@ cmd_qa() { # qa [--force] [--full] — ONE answer to "is everything okay?": the 
   # over the identical tree. That duplicate was the single largest block of wall-clock in a run.
   # Deliberately conservative: any uncommitted change, any HEAD move, or --force re-runs everything.
   # drift and doctor below are seconds and always run, so the board is still audited every time.
-  head="$(git -C "$PRIMARY" rev-parse HEAD 2>/dev/null || echo none)"
   dirty="$(git -C "$PRIMARY" status --porcelain 2>/dev/null | head -1)"
-  if [ "$force" -eq 0 ] && [ -z "$dirty" ] && [ -f "$PRIMARY/.polaris/suite-stamp" ]; then
+  # clean mode: the copy holds the commit's tracked files only, so an uncommitted edit changes nothing
+  # that runs — gdirty is what the skip and the change-size gates read (amend-T-453 § 2)
+  local gdirty="$dirty" qwant="$head"
+  [ "$qcl" -eq 0 ] || { gdirty=""; qwant="$qsha"; }
+  if [ "$force" -eq 0 ] && [ -z "$gdirty" ] && [ -f "$PRIMARY/.polaris/suite-stamp" ]; then
     stamped="$(cut -d' ' -f1 < "$PRIMARY/.polaris/suite-stamp" 2>/dev/null || true)"
-    [ -n "$stamped" ] && [ "$stamped" = "$head" ] && skip=1
+    [ -n "$stamped" ] && [ "$stamped" = "$qwant" ] && skip=1
   fi
 
   t0="$(date +%s)"
   out="$(mktemp)"
   if [ "$skip" -eq 1 ]; then
     sc="$(suite_stamp_scope "$PRIMARY/.polaris/suite-stamp" || true)"
-    say "suite already green at $(printf '%.7s' "$head") — skipped, proven ${sc:-full} (qa --force re-runs it)"
+    say "suite already green at $(printf '%.7s' "$qwant") — skipped, proven ${sc:-full} (qa --force re-runs it)"
   else
   # test-depth.md § 4: decide ONCE whether this change needs the suite at all, before the per-key
   # loop below. --force/--full and an unbounded change set (no proven baseline) never consult
@@ -93,7 +223,7 @@ cmd_qa() { # qa [--force] [--full] — ONE answer to "is everything okay?": the 
   # that an uncommitted edit (a CONVENTIONS.md config change included) might be exactly what the
   # next suite run needs to see — qa's own stated philosophy ("any uncommitted change... re-runs
   # everything"), so the gate defers to it instead of reading a stale, HEAD-only "nothing changed".
-  if [ "$force" -eq 0 ] && [ "$full" -eq 0 ] && [ -z "$dirty" ]; then
+  if [ "$force" -eq 0 ] && [ "$full" -eq 0 ] && [ -z "$gdirty" ]; then
     dcsf="$(mktemp)"
     if surface_change_set > "$dcsf"; then
       # task files: every `[<ID>]` subject since the baseline (SURFACE_BASELINE, else $BASE on a
@@ -156,7 +286,7 @@ EOF
     # two lanes cannot disagree. Unset ⇒ this block is never entered and the loop is 6.3, byte for
     # byte. Selection is all-or-nothing: one changed path without a row ⇒ the whole suite (D3).
     sel=""
-    if [ "$k" = test ] && [ "$full" -eq 0 ] && [ -z "$dirty" ] && { [ -n "$(cfg test_select "")" ] || [ "$(cfg test_related "")" != "-" ]; }; then
+    if [ "$k" = test ] && [ "$full" -eq 0 ] && [ -z "$gdirty" ] && { [ -n "$(cfg test_select "")" ] || [ "$(cfg test_related "")" != "-" ]; }; then
       csf="$(mktemp)"
       if surface_change_set $fflag > "$csf"; then
         if [ ! -s "$csf" ] && [ -z "$(cfg test_select "")" ]; then
@@ -197,11 +327,31 @@ EOF
       fi
       rm -f "$csf"
     fi
+    # amend-T-453 § 2: the clean copy is made at the first key that actually runs, then proof_setup
+    # runs in it once (red → the check is red, label setup, and no key runs)
+    if [ "$qcl" -eq 1 ] && [ -z "$qroot" ]; then
+      if ! _qa_clean_open; then red=1; sred_any=1; ran=$((ran+1)); break; fi
+      # amend-T-453 § 2: proof_setup, else the project's bootstrap: — run the way a builder's worktree
+      # runs it (builder.sh: `( cd <dir> && bash -c "$bootstrap" )`), so a copy gets the same setup
+      qsetup="$(cfg proof_setup "")"; qskey=proof_setup
+      [ -n "$qsetup" ] || { qsetup="$(cfg bootstrap "")"; qskey=bootstrap; }
+      if [ -n "$qsetup" ]; then
+        qslog="$(mktemp)"; r=0
+        ( cd "$qroot" && bash -c "$qsetup" ) >"$qslog" 2>&1 < /dev/null || r=$?
+        printf 'check: setup — rc %s — %s\n' "$r" "$(_last_line "$qslog" 2>/dev/null)"
+        if [ "$r" -ne 0 ]; then
+          printf '⛔ setup — RED: %s: %s\n' "$qskey" "$qsetup"; tail -20 "$qslog" | sed 's/^/     /'
+          rm -f "$qslog"; red=1; sred_any=1; ran=$((ran+1)); break
+        fi
+        rm -f "$qslog"
+      fi
+    fi
     ran=$((ran+1))
     [ -z "$sel" ] || scope=scoped
     if [ "$qpar" -eq 1 ] && { [ "$k" = test ] || [ "$k" = lint ] || [ "$k" = typecheck ]; }; then
+      [ -n "$sel" ] || : > "$qpd/$k.unscoped"   # only an unscoped key is re-run alone (_qa_drain)
       ( r=0; _qa_key "$k" "$c" "$sel" "$m" "$qpd/$k.log" || r=1; echo "$r" > "$qpd/$k.rc" ) > "$qpd/$k.say" 2>&1 &
-      qpids="$qpids $!"; qkeys="$qkeys $k"
+      qpids="$qpids $!"; qkeys="$qkeys $k"; _QA_PIDS="$qpids"   # _QA_PIDS: what _qa_sig stops
       continue
     fi
     _qa_key "$k" "$c" "$sel" "$m" "$out" || { red=1; sred_any=1; }
@@ -209,7 +359,23 @@ EOF
   _qa_drain
   [ -z "$qheavy" ] || _heavy_off
   [ -z "$qpd" ] || rm -rf "$qpd"
+  _qa_clean_close
   fi
+  fi
+  # amend-T-453 § 3-4: clean mode — depth none/look says so with the tree; --label ALWAYS records the
+  # tree qa judged (rc 0: green, or nothing needed to run, or no suite configured · rc 1: red). A row
+  # that cannot be written is red: no proof, no close.
+  if [ "$qcl" -eq 1 ]; then
+    [ "$depth_skip" -eq 0 ] || printf 'suite: nothing in this change needs a run (depth %s) — tree %.7s\n' "$ddepth" "$qtree"
+    if [ -n "$qlabel" ]; then
+      if ! _proof_stamp "$qlabel" "$qsha" "$sred_any" 2>/dev/null; then
+        printf '⛔ tested — RED: the tested tree could not be recorded for %s (.polaris/proof/tested.tsv)\n' "$qlabel"
+        red=1; hred=1
+      elif [ "$sred_any" -eq 0 ]; then
+        printf 'tested: tree %.7s recorded for %s\n' "$qtree" "$qlabel"
+      fi
+    fi
+    _qa_cfg_back
   fi
   # T-031 (ops/contracts/verification-tiering.md): stamp how long the suite took — one line,
   # "<seconds> <epoch>", written only when ≥1 suite command actually ran. `land` reads it for
@@ -282,7 +448,10 @@ EOF
   # ran a selection, full otherwise; a carried verdict re-stamps HEAD with the baseline's own scope.
   # Readers go through suite_stamp_scope (a 2-field pre-6.4 stamp reads as full).
   if { [ "$ran" -ge 1 ] || [ "$carry" -eq 1 ] || [ "$depth_skip" -eq 1 ] || [ "$uiskip" -eq 1 ]; } && [ "$head" != "none" ] && [ "$sred_any" -eq 0 ] && [ "$hred" -eq 0 ]; then
-    if [ "$head2" = "$head" ] && [ -z "$dirty" ] && [ -z "$dirty2" ]; then
+    # clean mode: what ran was the commit's tracked files, so dirt does not void it; the commit must be HEAD
+    if [ "$qcl" -eq 1 ] && [ "$qsha" != "$head" ]; then
+      :
+    elif [ "$head2" = "$head" ] && { [ "$qcl" -eq 1 ] || { [ -z "$dirty" ] && [ -z "$dirty2" ]; }; }; then
       mkdir -p "$PRIMARY/.polaris" 2>/dev/null || true
       printf '%s %s %s\n' "$head" "$(date +%s)" "$scope" > "$PRIMARY/.polaris/suite-stamp" 2>/dev/null || true
       [ "$red" -eq 0 ] || note "suite stamp kept at $(printf '%.7s' "$head") — the only reds are leftover branches (CRUFT), so the next qa here skips the suite"
@@ -395,22 +564,56 @@ _finish_push() { # PRIVATE to cmd_finish: the run's ONE push (ops/contracts/hour
   done <<EOF
 $lt
 EOF
+  # amend-T-453 § 1: what goes is the TESTED commit by its id (<sha>:refs/heads/<base>), never the
+  # branch name — a commit another session lands meanwhile stays here. No tested commit (proof_copy:
+  # inplace) → the branch, as before. No force on the base, ever.
+  local src="${1:-}"
+  [ -n "$src" ] || src="refs/heads/$BASE"
   if [ -z "$rb" ]; then
-    FP_N=$(git -C "$PRIMARY" rev-list --count "$BASE" 2>/dev/null || echo 0)
+    FP_N=$(git -C "$PRIMARY" rev-list --count "$src" 2>/dev/null || echo 0)
   elif git -C "$PRIMARY" cat-file -e "$rb^{commit}" 2>/dev/null; then
-    FP_N=$(git -C "$PRIMARY" rev-list --count "$rb..$BASE" 2>/dev/null || echo 0)
+    FP_N=$(git -C "$PRIMARY" rev-list --count "$rb..$src" 2>/dev/null || echo 0)
   else
-    FP_N=$(git -C "$PRIMARY" rev-list --count "$BASE" --not --remotes=origin 2>/dev/null || echo 0)
+    FP_N=$(git -C "$PRIMARY" rev-list --count "$src" --not --remotes=origin 2>/dev/null || echo 0)
   fi
-  [ "$FP_N" -gt 0 ] && specs="refs/heads/$BASE:refs/heads/$BASE$specs"
+  [ "$FP_N" -gt 0 ] && specs="$src:refs/heads/$BASE$specs"
   [ -n "$specs" ] || return 0
   _heavy_on "finish push $BASE"
+  # the heavy slot can take minutes: the base must still hold the tested tree once it is ours
+  if ! _fin_same_tree; then _heavy_off; return 2; fi
   ( cd "$PRIMARY" && git push --atomic -q $leases origin $specs ) >/dev/null 2>&1 || rc=1
   _heavy_off
   if [ "$rc" -ne 0 ]; then base_push_reject; return 1; fi
   base_push_clear
   say "pushed: $FP_N commit(s) and $k tag(s) to origin in one push"
   return 0
+}
+
+_fin_tested_row() { # _fin_tested_row tree|commit — the tree (field 2) or commit (field 3) of the LAST rc-0
+  # `finish` row of .polaris/proof/tested.tsv (review-gate § 8.2; scope matched whole). rc 1: none, or
+  # not a full hex id — an unreadable record is no record.
+  local f="$PRIMARY/.polaris/proof/tested.tsv" v n=2
+  [ "${1:-}" = commit ] && n=3
+  [ -f "$f" ] || return 1
+  v="$(awk -F '\t' -v n="$n" '{ sub(/\r$/, "") } $1 == "finish" && $5 == "0" { v = $n } END { print v }' "$f" 2>/dev/null)" || return 1
+  case "$v" in ''|*[!0-9a-f]*) return 1;; esac
+  [ "${#v}" -eq 40 ] || [ "${#v}" -eq 64 ] || return 1
+  printf '%s\n' "$v"
+}
+
+_fin_same_tree() { # _fin_same_tree — rc 0 when there is nothing to compare (fin_tt empty: proof_copy:
+  # inplace) or refs/heads/$BASE's tree is still the tested tree fin_tt (cmd_finish's local); rc 1
+  # otherwise, with FIN_NT = the tree now (amend-T-453 § 1). Read at every release point.
+  FIN_NT=""
+  [ -n "${fin_tt:-}" ] || return 0
+  FIN_NT="$(git -C "$PRIMARY" rev-parse -q --verify "refs/heads/$BASE^{tree}" 2>/dev/null)" || FIN_NT=""
+  [ "$FIN_NT" = "$fin_tt" ]
+}
+
+_fin_moved_die() { # _fin_moved_die — the refusal at a release point (amend-T-453 § 1): the finished
+  # marker is taken back, nothing was pushed or run, rc 1.
+  [ -z "${hsd:-}" ] || rm -f "$hsd/finished" 2>/dev/null || true
+  die "finish: $BASE moved after its suite (tested tree $(printf '%.7s' "$fin_tt"), now $(printf '%.7s' "${FIN_NT:--}")) — nothing was pushed or run; bash ops/polaris finish"
 }
 
 _fin_gated() { # _fin_gated <armed file> <armed epoch> — walk-away § 5.1: every HUMAN-GATED item of an
@@ -471,6 +674,9 @@ EOF
         while IFS= read -r sc; do
           [ -n "$sc" ] || continue
           case "$have" in *"$nl$sc|"*) continue;; esac
+          # amend-T-453 § 6.11: since approve-once a plan's record covers its cards with nothing stamped
+          # on them — the merge yes is already on record (plan_covers' own test; a held card never is)
+          if [ "$sc" = merge ] && _plan_record_covers "$f" 2>/dev/null; then continue; fi
           if [ "$sc" = merge ]; then
             if [ -n "$pl" ]; then printf '%s:%s\tbash ops/polaris approve --plan %s -m "why"\t%s is risk: high — it lands only with your yes\n' "$col" "$id" "$pl" "$id"
             else printf '%s:%s\tbash ops/polaris land %s\t%s is risk: high — it lands only with your yes\n' "$col" "$id" "$id" "$id"; fi
@@ -534,14 +740,20 @@ _fin_needs_you() { # never-stall § 17.3 — UNARMED finish: one line `<ID>\t<re
   # card that waits on the owner: plan_covers refuses it, or it is `held: yes` with no approved: entry.
   # Only a card that can wait on a yes (risk: high, held: yes, or a needs: list) is asked — plan_covers
   # and approved_entries never run for any other card. Read-only; none → silent.
-  local f pl rk hd nd id why sc
+  # [<_fin_aside rows>] (amend-T-453 § 4): a set-aside card in review/ ALWAYS gets a row — covered by its
+  # plan or not — so it is named (its § 6 line) and never counted as waiting to land.
+  local f pl rk hd nd id why sc as=" "
+  as=" $(printf '%s\n' "${1:-}" | awk -F'\t' 'NF >= 2 { printf "%s ", $1 }')"
   set --
   for f in "$BOARD/review/"*.md; do [ -f "$f" ] && set -- "$@" "$f"; done
   [ $# -gt 0 ] || return 0
   while IFS="$POLARIS_TAB" read -r f pl rk hd nd; do
     [ -n "$f" ] || continue
-    [ "$rk" = high ] || [ "$hd" = yes ] || [ "$nd" = y ] || continue
     id="${f##*/}"; id="${id%.md}"
+    case "$as" in *" $id "*)
+      printf '%s\tset aside by its review\tbash ops/polaris approve %s review -m "<their words>"\t%s\t%s\n' "$id" "$id" "$pl" "$hd"
+      continue;; esac
+    [ "$rk" = high ] || [ "$hd" = yes ] || [ "$nd" = y ] || continue
     if why="$(plan_covers "$f" 2>/dev/null)"; then
       [ "$hd" = yes ] || continue
       [ -z "$(approved_entries "$f")" ] || continue
@@ -559,31 +771,154 @@ EOF
 
 _fin_ny_lines() { # _fin_ny_lines <_fin_needs_you rows> — approve-once § 6: the cards of one plan share ONE
   # line and ONE `approve --plan` command, printed where the plan's first card stands; a held: yes card
-  # and a card with no plan: keep today's per-card `needs you:` line.
-  printf '%s\n' "$1" | awk -F'\t' -v q="'" '
+  # and a card with no plan: keep today's per-card `needs you:` line. [<_fin_aside rows>] (review-gate § 6):
+  # a set-aside card's per-card line is REPLACED by its review line (ID matched as a whole field).
+  printf '%s\n' "$1" | _FA="${2:-}" awk -F'\t' -v q="'" '
+    BEGIN { m = split(ENVIRON["_FA"], A, "\n")
+      for (j = 1; j <= m; j++) { t = index(A[j], "\t"); if (t > 1) as[substr(A[j], 1, t - 1)] = substr(A[j], t + 1) } }
     NF < 3 { next }
-    { n++; id[n] = $1; why[n] = $2; cmd[n] = $3; p = $4; if (p == "-" || $5 == "yes") p = ""; pl[n] = p
+    { n++; id[n] = $1; why[n] = $2; cmd[n] = $3; p = $4; if (p == "-" || $5 == "yes" || ($1 in as)) p = ""; pl[n] = p
       if (p != "") { c[p]++; l[p] = l[p] (c[p] > 1 ? ", " : "") $1 " (" $2 ")" } }
     END { for (i = 1; i <= n; i++) {
         p = pl[i]
+        if (p == "" && (id[i] in as)) { print as[id[i]]; continue }
         if (p == "") { print "needs you: " id[i] " — " why[i] " — " cmd[i]; continue }
         if (done[p]++) continue
         print "⛔ needs you: plan " p " — " c[p] " card(s) set aside: " l[p] " — bash ops/polaris approve --plan " p " -m \"<the owner" q "s words>\"" } }'
 }
 
-_fin_covered() { # _fin_covered — approve-once § 6: `this run's yes covered:`, then _covers_list (pulse.sh)
-  # for every plan with a valid record (§ 1: line 1 a well-formed `approved` row). None → silent, no fork.
-  local f s hd=""
+_fin_run_plans() { # _fin_run_plans — review-gate § 13.2: one slug per line, every plan whose record is valid
+  # (approve-once § 1: line 1 a well-formed `approved` row) AND was made or extended in THIS run: a row
+  # bound to $CLAUDE_CODE_SESSION_ID (the approved row's <sid>, a session row, a card row's <sid>), or,
+  # with no valid session id, the approved row or a session or card row dated today — a BEST GUESS
+  # (amend-T-453 § 9): it can count another session's plan approved today and miss a run that crossed
+  # midnight. Whole-field matches only, never a prefix; the sid and date reach awk through ENVIRON (no
+  # -v escape processing). None → silent.
+  local f s sid="${CLAUDE_CODE_SESSION_ID:-}" td
+  case "$sid" in ''|*[!A-Za-z0-9_-]*) sid="";; esac
+  td="$(date +%F)"
   for f in "$BOARD"/approvals/*.tsv; do
     [ -f "$f" ] || continue
     s="${f##*/}"; s="${s%.tsv}"
     case "$s" in ''|*[!A-Za-z0-9._-]*) continue;; esac
-    awk -F'\t' '{ sub(/\r$/, "") } NR == 1 { exit !($1 == "approved" && NF == 7 && $2 ~ /^[0-9]+$/ \
-      && ($3 == "plan" || $3 == "auto" || $3 == "hand") && $4 ~ /^[A-Za-z0-9_-]+$/ \
-      && $6 ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/) } END { if (NR == 0) exit 1 }' "$f" 2>/dev/null || continue
+    _FS="$sid" _FD="$td" awk -F'\t' 'BEGIN { sid = ENVIRON["_FS"]; td = ENVIRON["_FD"]; bad = 0; ok = 0 }
+      { sub(/\r$/, "") }
+      NR == 1 { if (!($1 == "approved" && NF == 7 && $2 ~ /^[0-9]+$/ \
+          && ($3 == "plan" || $3 == "auto" || $3 == "hand") && $4 ~ /^[A-Za-z0-9_-]+$/ \
+          && $6 ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/)) { bad = 1; exit }
+        if (sid != "" && $4 == sid) ok = 1
+        if (sid == "" && $6 == td) ok = 1
+        next }
+      sid != "" && (($1 == "session" && $2 == sid) || ($1 == "card" && $3 == sid)) { ok = 1 }
+      sid == "" && (($1 == "session" && $3 == td) || ($1 == "card" && $4 == td)) { ok = 1 }
+      END { if (NR == 0 || bad) exit 1; exit !ok }' "$f" 2>/dev/null || continue
+    printf '%s\n' "$s"
+  done
+  return 0
+}
+
+_fin_covered() { # _fin_covered — approve-once § 6: `this run's yes covered:`, then _covers_list (pulse.sh)
+  # for every plan of THIS run (§ 13.2, _fin_run_plans). None → no block and no heading.
+  local s hd=""
+  while IFS= read -r s; do
+    [ -n "$s" ] || continue
     [ -n "$hd" ] || { printf "this run's yes covered:\n"; hd=1; }
     _covers_list "$s"
+  done <<EOF
+$(_fin_run_plans)
+EOF
+  return 0
+}
+
+_fin_rv_lib() { # _fin_rv_lib — load the review lib with contract § 0's one line; rc 1 when it is still
+  # missing (finish's review lines are display and backlog work, never a gate: a missing lib prints none)
+  declare -F _review_gate >/dev/null 2>&1 || . "$OPS_DIR/lib/review.sh" 2>/dev/null || true
+  declare -F _review_last >/dev/null 2>&1 && declare -F _review_file_lows >/dev/null 2>&1
+}
+
+_fin_lows() { # _fin_lows — review-gate § 6: `review lows: <k>` and one `- <ID> <FID> <where> — <text>` line
+  # per open low finding of every LANDED card (done/, amend-T-453 § 10), each filed ONCE as a backlog card by _review_file_lows inside the
+  # board mutex and finish's own board commit; a filed line ends ` → filed <T-ID>`. Filed findings are
+  # no longer open, so a second finish lists and files nothing. k = 0 → nothing printed, no mutex.
+  local rows filed k
+  _fin_rv_lib || return 0
+  rows="$(_review_lows --landed)"
+  [ -n "$rows" ] || return 0
+  mutex_on
+  rows="$(_review_lows --landed)"
+  filed=""
+  if [ -n "$rows" ]; then
+    filed="$(_review_file_lows --landed)"
+    if [ -n "$filed" ]; then
+      k="$(printf '%s\n' "$filed" | grep -c .)" || k=0
+      board_commit "chore(board): finish files $k review follow-up card(s)"
+      sync_board
+    fi
+  fi
+  mutex_off; trap - EXIT
+  [ -n "$rows" ] || return 0
+  # the filed lines matched to the listed ones by ID AND FID, both whole fields (T-1 is not T-10)
+  printf '%s\n\n%s\n' "$filed" "$rows" | awk -F'\t' '
+    BEGIN { p = 1 }
+    p == 1 && $0 == "" && !sep { sep = 1; p = 2; next }
+    p == 1 { t[$1 "\t" $2] = $5; next }
+    NF >= 4 { k++; l[k] = "- " $1 " " $2 " " $3 " — " $4 (($1 "\t" $2) in t ? " → filed " t[$1 "\t" $2] : "") }
+    END { if (k) { print "review lows: " k; for (i = 1; i <= k; i++) print l[i] } }'
+}
+
+_fin_withdrawals() { # _fin_withdrawals — every finding a review round of THIS run's plans (§ 13.2) took
+  # back: `review withdrawals: <ID> <FID> <severity> — <why>`. A record whose card (any column, exact
+  # file name) is of one of those plans is read through _review_last, the lib's one parser; a record it
+  # cannot read says so (fail closed: `review withdrawals: <ID> review record unreadable — fail closed`),
+  # never silence. Plans compared as whole words. None → silent.
+  local plans p id tf pl f rn sev st where text
+  _fin_rv_lib || return 0
+  plans="$(_fin_run_plans)"
+  [ -n "$plans" ] || return 0
+  plans=" $(printf '%s\n' "$plans" | tr '\n' ' ')"
+  for p in "$BOARD"/reviews/*.tsv; do
+    [ -f "$p" ] || continue
+    id="${p##*/}"; id="${id%.tsv}"
+    _review_id_ok "$id" || continue
+    tf=""
+    for f in "$BOARD"/*/"$id.md"; do [ -f "$f" ] && { tf="$f"; break; }; done
+    [ -n "$tf" ] || continue
+    pl="$(fm_get plan "$tf" 2>/dev/null)" || pl=""
+    [ -n "$pl" ] || continue
+    case "$plans" in *" $pl "*) ;; *) continue;; esac
+    if ! _review_last "$id"; then
+      printf 'review withdrawals: %s review record unreadable — fail closed\n' "$id"; continue
+    fi
+    while IFS="$POLARIS_TAB" read -r f rn sev st where text; do
+      case "$st" in "withdrawn "*) printf 'review withdrawals: %s %s %s — %s\n' "$id" "$f" "$sev" "${st#withdrawn }";; esac
+    done <<EOT
+$_RV_FIND
+EOT
   done
+  return 0
+}
+
+_fin_aside() { # _fin_aside — review-gate § 6: `<ID><TAB><line>` per set-aside card (_review_aside), the line
+  # that REPLACES approve-once's held-card line for it in the needs-you block. Each open blocking finding
+  # as `<FID> <severity> <where>`, `; `-joined, read back through _review_last. None → silent.
+  local id n rest f rn sev st where text lst k
+  _fin_rv_lib || return 0
+  declare -F _review_aside >/dev/null 2>&1 || return 0
+  while IFS="$POLARIS_TAB" read -r id n rest; do
+    [ -n "$id" ] || continue
+    _review_last "$id" || continue
+    lst=""; k=0
+    while IFS="$POLARIS_TAB" read -r f rn sev st where text; do
+      [ -n "$f" ] && [ "$st" = open ] && [ "$sev" != low ] || continue
+      k=$((k+1)); lst="${lst:+$lst; }$f $sev $where"
+    done <<EOT
+$_RV_FIND
+EOT
+    printf '%s\t⛔ needs you: %s set aside by its review after %s rounds — %s finding(s) open: %s — read: bash ops/polaris audit %s --review --show · to land it anyway: bash ops/polaris approve %s review -m "<their words>"\n' \
+      "$id" "$id" "$n" "$k" "$lst" "$id" "$id"
+  done <<EOF
+$(_review_aside)
+EOF
   return 0
 }
 
@@ -719,9 +1054,9 @@ cmd_finish() { # finish [--force] — is the RUN over? (ops/contracts/run-finish
   # The verdict is recomputed on EVERY invocation; only the hook is memoised. That split is what
   # lets an agent re-run finish freely while chasing pendings without muting the signal.
   local force="" PEND=0 CAV=0 CAVS="" br dr n out w it stamp key fired bl rd ib lk f line sc ssha
-  local lho lag lsm
+  local lho lag lsm fp_rc=0
   local fin_t0 fin_plan fin_pf fin_arm="" fin_ae="" fin_g="" fin_grev=0
-  local fin_nosteps="" fin_ss="" fin_ny="" fin_nyids=""
+  local fin_nosteps="" fin_ss="" fin_ny="" fin_nyids="" fin_rc=0 fin_tested="" fin_as="" fin_tc="" fin_tt="" fin_q0=0 fin_se=0 fin_own=""
   fin_t0="$(date +%s)"
   while [ $# -gt 0 ]; do
     case "$1" in --force) force=1;; --no-steps) fin_nosteps=1;; esac   # never-stall § 14.1: --no-steps
@@ -756,18 +1091,31 @@ cmd_finish() { # finish [--force] — is the RUN over? (ops/contracts/run-finish
     read -r fin_ae 2>/dev/null < "$fin_arm" || true; fin_ae="${fin_ae%$'\r'}"
     case "$fin_ae" in ''|*[!0-9]*) fin_ae=0;; esac
     fin_g="$(_fin_gated "$fin_arm" "$fin_ae")"
+    # amend-T-453 § 4: armed too, every set-aside card prints its § 6 line here and is one of the items
+    # only the owner can clear (`review:<ID>`), so the run parks on it instead of "waiting to land"
+    fin_as="$(_fin_aside)"
+    if [ -n "$fin_as" ]; then
+      printf '%s\n' "$fin_as" | cut -f2-
+      fin_g="$(printf '%s\n%s\n' "$fin_g" "$(printf '%s\n' "$fin_as" | awk -F'\t' 'NF >= 2 {
+        print "review:" $1 "\tbash ops/polaris approve " $1 " review -m \"<their words>\"\t" $1 " was set aside by its review" }')" \
+        | awk -F'\t' 'NF >= 3 && !s[$2 FS $3]++')"
+    fi
     [ -z "$fin_g" ] || fin_grev="$(printf '%s\n' "$fin_g" | awk -F'\t' '$1 ~ /^review:/ && !s[$1]++ { n++ } END { print n + 0 }')"
   else
     # never-stall § 17.3: unarmed too, a review/ card that waits on the owner is not "waiting to
     # land" — it is named ONCE here, and the rest of finish runs as if it were not in review/.
-    fin_ny="$(_fin_needs_you)"
+    fin_as="$(_fin_aside)"
+    fin_ny="$(_fin_needs_you "$fin_as")"
     if [ -n "$fin_ny" ]; then
       fin_grev="$(printf '%s\n' "$fin_ny" | grep -c .)" || fin_grev=0
       fin_nyids="$(printf '%s\n' "$fin_ny" | awk -F'\t' 'NF { o = o (o == "" ? "" : ",") $1 } END { printf "%s", o }')"
-      _fin_ny_lines "$fin_ny"
+      _fin_ny_lines "$fin_ny" "$fin_as"
     fi
   fi
   _fin_covered
+  # review-gate § 6 and the T-443 review's addition: the reviewers' leftovers, after the covered block
+  _fin_lows
+  _fin_withdrawals
 
   # PHASE A — board + git. Free, and every finding is accumulated: one pass paints the whole picture,
   # the same reason cmd_qa and cmd_drift never short-circuit on the first red.
@@ -984,12 +1332,32 @@ EOF
   if [ "$PEND" -eq 0 ]; then
     note "checking the suite on $BASE (quiet unless red; skipped when already green at this commit)"
     out="$(mktemp)"
-    if ( cmd_qa ${force:+--force} ) >"$out" 2>&1; then
+    # review-gate § 8.2 as amended (amend-T-453 § 1, § 5): whatever qa decides to run, it runs in a
+    # clean copy of $BASE and records the tree as `finish`; never --full. Its proof lines are passed on.
+    fin_q0="$(date +%s)"
+    fin_rc=0; ( cmd_qa ${force:+--force} --clean --label finish ) >"$out" 2>&1 || fin_rc=1
+    grep -E '^(suite: |check: |re-run alone: |tested: tree )' "$out" || true
+    grep -qE '^tested: tree [0-9a-f]+ recorded for finish$' "$out" && fin_tested=1
+    if [ "$fin_rc" -eq 0 ]; then
       # Say what was proven (test-surfaces.md § 6): the stamp's scope — full, or scoped to the
       # commands the changed surfaces map to. A scoped green is accepted, never rejected: refusing
       # it would put the full suite back on the one lane a one-line change takes.
-      if sc="$(suite_stamp_scope)"; then
-        ssha="$(cut -d' ' -f1 < "$PRIMARY/.polaris/suite-stamp" 2>/dev/null || true)"
+      # amend-T-453 § 7: in clean mode the line names the commit the tested record names — never an
+      # older suite stamp; its scope only when the suite stamp is about that same commit AND is this
+      # qa's own verdict (written by it, or the stamp it skipped on) — else `tested at <c7>`.
+      fin_tc=""; [ -z "$fin_tested" ] || fin_tc="$(_fin_tested_row commit)" || fin_tc=""
+      ssha="$(cut -d' ' -f1 < "$PRIMARY/.polaris/suite-stamp" 2>/dev/null || true)"
+      fin_se="$(cut -d' ' -f2 < "$PRIMARY/.polaris/suite-stamp" 2>/dev/null || true)"
+      case "$fin_se" in ''|*[!0-9]*) fin_se=0;; esac
+      fin_own=""
+      { [ "$fin_se" -ge "$fin_q0" ] || grep -q '^✅ suite already green at ' "$out"; } && fin_own=1
+      if [ -n "$fin_tc" ]; then
+        if [ -n "$fin_own" ] && [ "$ssha" = "$fin_tc" ] && sc="$(suite_stamp_scope)"; then
+          say "qa green on $BASE — proven $sc at $(printf '%.7s' "$fin_tc")"
+        else
+          say "qa green on $BASE — tested at $(printf '%.7s' "$fin_tc")"
+        fi
+      elif sc="$(suite_stamp_scope)"; then
         say "qa green on $BASE — proven $sc at $(printf '%.7s' "$ssha")"
       else
         say "qa green on $BASE"
@@ -1030,6 +1398,27 @@ EOF
     [ "$PEND" -eq 1 ] && { w="thing"; it="it"; } || { w="things"; it="them"; }
     die "finish: not done — $PEND $w pending; fix $it and run finish again"
   fi
+  # review-gate § 8.2/8.4 as amended (amend-T-453 § 5): what is released is what was tested. When this
+  # finish's qa recorded a tested tree, $BASE's tree must equal it before the done marker, the push,
+  # the ship link and the release steps; else refused, rc 1, nothing after this runs. An unreadable
+  # stamp or base reads as a mismatch (fail closed). No `tested:` line → no comparison (inplace, no suite).
+  # amend-T-453 § 3: in clean mode finish ALWAYS compares — no `tested:` line from this finish's qa, or
+  # a record that cannot be read, is a refusal (doubt is a refusal). proof_copy: inplace → 7.3.1.
+  fin_tt=""; fin_tc=""
+  if [ "$(cfg proof_copy clean)" != inplace ]; then
+    if [ -n "$fin_tested" ]; then
+      fin_tt="$(_fin_tested_row tree)" || fin_tt=""
+      fin_tc="$(_fin_tested_row commit)" || fin_tc=""
+    fi
+    if [ -z "$fin_tt" ] || [ -z "$fin_tc" ]; then
+      decision_log finish "$fin_plan" "" "" "" "$(( $(date +%s) - fin_t0 ))" 1
+      die "finish: no tested tree recorded for $BASE — bash ops/polaris finish"
+    fi
+    if ! _fin_same_tree; then
+      decision_log finish "$fin_plan" "" "" "" "$(( $(date +%s) - fin_t0 ))" 1
+      die "finish: $BASE moved after its suite (tested tree $(printf '%.7s' "$fin_tt"), now $(printf '%.7s' "${FIN_NT:--}")) — bash ops/polaris finish"
+    fi
+  fi
   decision_log finish "$fin_plan" "" "" "" "$(( $(date +%s) - fin_t0 ))" 0
 
   # From here down the verdict is rc 0 — the die above is the only exit. The Stop hook reads this
@@ -1058,7 +1447,9 @@ EOF
   # (normally nothing). Red → the pinned line, rc 1, no done signal, no finish stamp, and the
   # handover `finished` marker is taken back: the run is not over while its code is on one disk.
   if [ "$PUB" != "pr" ] && has_remote; then
-    if ! _finish_push; then
+    fp_rc=0; _finish_push "$fin_tc" || fp_rc=$?
+    [ "$fp_rc" -ne 2 ] || _fin_moved_die
+    if [ "$fp_rc" -ne 0 ]; then
       [ -z "${hsd:-}" ] || rm -f "$hsd/finished" 2>/dev/null || true
       die "finish: the push to origin failed — $FP_N commit(s) stay on this machine only; nothing else changed — run finish again"
     fi
@@ -1077,7 +1468,8 @@ EOF
       shp="ship/$(date +%F)"
     fi
     if [ "$shahead" -gt 0 ]; then
-      git -C "$PRIMARY" push -q origin "refs/heads/$BASE:refs/heads/$shp" >/dev/null 2>&1 \
+      _fin_same_tree || _fin_moved_die   # amend-T-453 § 1: the tested commit by its id, never the name
+      git -C "$PRIMARY" push -q origin "${fin_tc:-refs/heads/$BASE}:refs/heads/$shp" >/dev/null 2>&1 \
         || die "finish: could not fast-forward origin $shp (diverged? it must only ever grow) — nothing else was touched"
       mkdir -p "$PRIMARY/.polaris" 2>/dev/null || true
       printf '%s\n' "$shp" > "$PRIMARY/.polaris/ship" 2>/dev/null || true
@@ -1100,6 +1492,7 @@ EOF
       [ -f "$BOARD/steps/$sc.tsv" ] || continue
       awk -F'\t' '$1 ~ /^[0-9]+$/ && $5 ~ /^[ \t]*approved/ { f = 1 } END { exit !f }' "$BOARD/steps/$sc.tsv" 2>/dev/null || continue
       declare -F cmd_step >/dev/null 2>&1 || grep -qE '^[[:space:]]+step\)' "$SELF" 2>/dev/null || continue
+      _fin_same_tree || _fin_moved_die   # amend-T-453 § 1: a step never runs on an untested base
       say "release steps: $sc (approved with the plan)"
       if ! "$SELF" step run "$sc"; then
         [ -z "${hsd:-}" ] || rm -f "$hsd/finished" 2>/dev/null || true

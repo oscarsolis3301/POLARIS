@@ -165,6 +165,27 @@ _check_timer for anything timed; never write a second timer. Every function is `
 - [ ] New golden proof-copy (hermetic fixture repo): an untracked file in the checkout is absent in the clean copy; drop removes the copy and its worktree entry; a leftover of the same label is replaced; _proof_stamp then _proof_tested returns the tree, rc 1 for an unknown scope or a red row; _proof_retry prints the green-alone line for a command that fails only on its first run and the red-again line for one that always fails; _last_line skips blank lines and cuts at 160; check started inside a copy uses the copy's ops/tests.
 - [ ] Existing check goldens unchanged when nothing fails (the re-run-alone line appears only after a red golden).
 
+## T-446 — handing off a high-risk card asks for a separate reviewer and it waits in review/ until its review is clean; handoff prints the last line of every check it ran
+points 5 · risk high · landed 37b80ff3 (2026-12-13) · claimed 2026-12-13
+files touched: kit/ops/lib/builder.sh, kit/ops/lib/ownership.sh, kit/ops/polaris, ops/tests/review-handoff.cmd, ops/tests/review-handoff.expected
+
+### Why
+At handoff a high-risk card must get its reviewer, not land. cmd_handoff stamps review: pending <n>
+and prints the § 3.1 line; self_land, after plan_covers passes and before the lease, asks
+_review_gate and prints the wait line instead of landing. cmd_approve accepts the owner's scope
+`review` on a risk: high card (§ 4.1) - approve stays owner-only and refused on feat/*. Handoff
+prints one `check:` line per verify line it ran (§ 8.3-8.4); do it in _run_verify_list
+(ownership.sh) only when handoff calls it, so verify and run-verify stay byte-unchanged. Help text
+in kit/ops/polaris gains audit --review, approve <ID> review and qa --clean/--ref/--label (T-447
+implements qa's flags - a contract-only dependency). Dependencies: T-435 and T-436 are same-files
+(ownership.sh; builder.sh, kit/ops/polaris, cli-help.expected); T-443 is a code dependency.
+Search the goldens that run handoff with verify lines in their fixtures: the new check lines move
+them - own each one you must re-pin, or hand back naming it.
+
+### Acceptance
+- [ ] New golden review-handoff: a high-risk handoff stamps review: pending 1 and prints the § 3.1 line; self_land does not land it and prints the wait line; after a clean review recorded in the fixture it lands; a normal card's handoff is byte-unchanged except the check lines; approve <ID> review accepted on a high card and refused on a normal card; handoff prints check: verify[1] — rc 0 — <last line>.
+- [ ] approve-once and yes-lands still green (wave 1's high-risk landing now also needs a clean review in those fixtures: add it to the fixture, never weaken the gate).
+
 ## T-448 — next names the reviewer when a high-risk card waits for one, and the Stop hook keeps a session on it - never the session that just handed that card off
 points 3 · risk high · landed 2bbaf6ca (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/hooks/handover-hook.sh, kit/ops/lib/handover.sh, ops/contracts/approve-once-amend-T-448.md, ops/tests/review-next.cmd, ops/tests/review-next.expected, ops/tests/stop-approval.cmd, ops/tests/stop-approval.expected
@@ -222,6 +243,47 @@ only. Dependency: T-442 is same-files (it owns these docs and api-kit.expected).
 - [ ] New golden route-reviewer: route --role REVIEWER prints strong with its notes; role REVIEWER serves the file; route-tier unchanged.
 - [ ] api-kit re-pinned for REVIEWER.md headings and nothing else.
 
+## T-453 — the close runs its suite in a clean copy and releases only the tested tree; it lists low review findings and files them as cards, and names every card its review set aside; its covered list names only this run's plans
+points 8 · risk high · landed 1a841a5a (2026-12-13) · claimed 2026-12-13
+files touched: kit/ops/KEYS.tsv, kit/ops/lib/qa.sh, kit/ops/lib/review.sh, kit/ops/lib/selftest/remote.sh, ops/contracts/review-gate-amend-T-453.md, ops/tests/approve-once-close.cmd, ops/tests/approve-once-close.expected, ops/tests/review-finish.cmd, ops/tests/review-finish.expected
+
+### Why
+finish is the last proof before release steps run, so it must test exactly what is released and
+report what the reviewers left. qa (qa.sh) gains --clean/--ref/--label using T-444's clean-copy and
+tested-tree helpers; finish compares base's tree with the tested tree before any release step. The
+close lists open low findings and files each as one backlog card through T-443's _review_file_lows
+(straight into backlog/, never through new, so no plan record is written for it), and names each
+set-aside card with the § 6 line and the owner's remedy. Contract § 13.2: approve-once § 6's
+`this run's yes covered:` block names only plans whose record holds a row bound to the current
+session id (today's date with no session id) - records are never pruned, so the literal reading would
+list every plan ever approved. The early full run on the widest card uses
+the same qa flags (conductor procedure, T-449). Dependencies: T-439 is same-files (it owns qa.sh);
+T-443 and T-444 are code dependencies. finish-needs-you and finish-parked are T-439's goldens: run
+them; if this card moves them, own them after T-439 lands or hand back naming them.
+
+### Acceptance
+- [ ] New golden review-finish: a fixture run's suite prints the clean-copy line and a check line, stamps finish; a base moved after the suite → refusal, rc 1, no release step run; two open lows listed and filed as backlog cards, a second finish files nothing; a set-aside card gets the § 6 line instead of the held line; proof_copy: inplace prints nothing new; the covered block lists a plan whose record has a row for the current session and omits an older plan's record, and with no matching record prints no heading.
+
+## T-454 — the write guard - a Write, Edit or NotebookEdit into the review guard's builder record or the presence hook's approval mark folder is refused, on both install kinds
+points 3 · risk high · landed 6f00d9df (2026-12-13) · claimed 2026-12-13
+files touched: kit/ops/hooks/ownership-guard.sh, ops/tests/ownership-primary.cmd, ops/tests/ownership-primary.expected, ops/tests/write-guard.cmd, ops/tests/write-guard.expected
+
+### Why
+T-452's review guard refuses shell writes into `.polaris/agents/` and the presence state folder, but
+it sees only Bash and PowerShell calls; a Write or Edit tool call could still forge the builder record
+or the session's approval mark (T-452's amendment § 4 names the gap - read it with
+`git show feat/T-452:ops/contracts/review-gate-amend-T-452.md`). Build contract § 14 in
+kit/ops/hooks/ownership-guard.sh, the guard every Write/Edit/MultiEdit/NotebookEdit already reaches on
+both install kinds (per-project as the registered hook; joined installs through dispatch.sh, which
+execs it). Path folding is builtins only - the guard already pays its one `cat` fork; add none (golden
+hook-budget). Print nothing when the check does not refuse; every other path goes on to the existing
+gates unchanged. Dependency: T-452 is same-files (it owns hook-budget and hook-dispatch, and
+dispatch.sh, which this card should not need to edit - if it does, hand back naming it).
+ownership-primary is run and re-pinned only if it moves, with the reason.
+
+### Acceptance
+- [ ] New golden write-guard, through both ownership-guard.sh and dispatch.sh: a Write into each folder refused with its exact line; an Edit and a NotebookEdit into each refused; a Write beside each folder allowed; a prefix-only path (.polaris/agents-old/x, polaris/model-state2/x) allowed; `a/../.polaris/agents/T-1.tsv`, a backslash spelling, a /c/ spelling and a mixed-case Model-State path refused; a relative path resolved against cwd into a folder refused; an ordinary path gives no output from this check.
+
 ## T-460 — drift flags a dependency between cards that share no file and two open cards owning one test file, and a quoted verify line is refused when a card is filed and flagged at the ready gate
 points 6 · risk normal · landed b1aab2bb (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/lib/author.sh, kit/ops/lib/drift.sh, ops/tests/drift-deps.cmd, ops/tests/drift-deps.expected, ops/tests/drift-lanes.cmd, ops/tests/drift-lanes.expected, ops/tests/new-task.cmd, ops/tests/new-task.expected, ops/tests/pack-named-tests.cmd, ops/tests/pack-named-tests.expected
@@ -248,7 +310,7 @@ and pins the reach block.
 - [ ] drift-lanes pins every line above; drift-deps, new-task and pack-named-tests re-pinned with the 7.4.0 header.
 
 ## T-461 — speed --plan prints the card map - each card, each dependency marked same-files or contract-only, and the longest chain; heal's model line says Haiku never runs; the kit's agent lists name the reviewer file
-points 5 · risk normal · landed a08b4cdc (2026-12-13) · claimed 2026-12-13
+points 5 · risk normal · landed a08b4cdc (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/lib/admin.sh, ops/tests/agent-lists.cmd, ops/tests/agent-lists.expected, ops/tests/card-map.cmd, ops/tests/card-map.expected, ops/tests/heal-design.cmd, ops/tests/heal-design.expected, ops/tests/heal-model-line.cmd, ops/tests/heal-model-line.expected, ops/tests/speed-plan.cmd, ops/tests/speed-plan.expected, ops/tests/update-pending.cmd
 
 ### Why

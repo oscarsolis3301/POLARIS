@@ -1,0 +1,196 @@
+== 1. the suite runs in a clean copy ==
+rc=0
+suite: in a clean copy of main at <sha> (tracked files only)
+check: test — rc 0 — suite ok
+tested: tree <sha> recorded for finish
+✅ qa green on main — proven full at <sha>
+✅ finish: run complete — done signal fired
+clean copies left: 0 · worktrees: 1
+== 2. a docs-only change: nothing runs ==
+rc=0
+suite: nothing in this change needs a run (depth none) — tree <sha>
+tested: tree <sha> recorded for finish
+✅ qa green on main — proven none at <sha>
+✅ finish: run complete — done signal fired
+clean copies left: 0 · worktrees: 1
+== 3. base moves while the suite runs ==
+rc=1
+suite: in a clean copy of main at <sha> (tracked files only)
+check: test — rc 0 — suite ok
+tested: tree <sha> recorded for finish
+✅ qa green on main — tested at <sha>
+⛔ finish: main moved after its suite (tested tree <sha>, now <sha>) — bash ops/polaris finish
+clean copies left: 0 · worktrees: 1
+== 3b. the next close goes through ==
+rc=0
+suite: nothing in this change needs a run (depth none) — tree <sha>
+tested: tree <sha> recorded for finish
+✅ qa green on main — proven none at <sha>
+✅ finish: run complete — done signal fired
+clean copies left: 0 · worktrees: 1
+== 4. review records; this run's plan walk is bound to the session ==
+rc=0
+⛔ needs you: T-2 set aside by its review after 3 rounds — 1 finding(s) open: R1-1 medium src/c.txt:4 — read: bash ops/polaris audit T-2 --review --show · to land it anyway: bash ops/polaris approve T-2 review -m "<their words>"
+this run's yes covered:
+## What your yes covers
+- high risk: T-1 — card T-1
+- high risk: T-10 — card T-10
+- high risk: T-2 — card T-2
+- high risk: T-3 — card T-3
+review lows: 3
+- T-1 R1-1 src/a.txt:3 — name the loop → filed T-011
+- T-1 R1-2 src/b.txt — say why # here → filed T-012
+- T-10 R1-1 src/z.txt — a low of T-10 → filed T-013
+review withdrawals: T-1 R1-3 medium — the loop is bounded by the list
+review withdrawals: T-3 review record unreadable — fail closed
+tested: tree <sha> recorded for finish
+✅ qa green on main — proven none at <sha>
+✅ finish: run complete — done signal already fired
+clean copies left: 0 · worktrees: 1
+backlog cards: T-011.md T-012.md T-013.md 
+T-012 title: title: review follow-up (T-1 R1-2): say why No. here
+T-012 files_owned:   - src/b.txt
+T-1 filed marks: 2
+== 5. a second close files nothing ==
+rc=0
+⛔ needs you: T-2 set aside by its review after 3 rounds — 1 finding(s) open: R1-1 medium src/c.txt:4 — read: bash ops/polaris audit T-2 --review --show · to land it anyway: bash ops/polaris approve T-2 review -m "<their words>"
+this run's yes covered:
+## What your yes covers
+- high risk: T-1 — card T-1
+- high risk: T-10 — card T-10
+- high risk: T-2 — card T-2
+- high risk: T-3 — card T-3
+review withdrawals: T-1 R1-3 medium — the loop is bounded by the list
+review withdrawals: T-3 review record unreadable — fail closed
+tested: tree <sha> recorded for finish
+✅ qa green on main — proven none at <sha>
+✅ finish: run complete — done signal already fired
+clean copies left: 0 · worktrees: 1
+backlog cards: 3
+== 6. another session: no covered heading, no withdrawals ==
+rc=0
+⛔ needs you: T-2 set aside by its review after 3 rounds — 1 finding(s) open: R1-1 medium src/c.txt:4 — read: bash ops/polaris audit T-2 --review --show · to land it anyway: bash ops/polaris approve T-2 review -m "<their words>"
+tested: tree <sha> recorded for finish
+✅ qa green on main — proven none at <sha>
+✅ finish: run complete — done signal already fired
+clean copies left: 0 · worktrees: 1
+== 6b. a set-aside card its plan covers, and a low on a card still in review (amend-T-453 § 4, § 10) ==
+rc=0
+⛔ needs you: T-2 set aside by its review after 3 rounds — 1 finding(s) open: R1-1 medium src/c.txt:4 — read: bash ops/polaris audit T-2 --review --show · to land it anyway: bash ops/polaris approve T-2 review -m "<their words>"
+⛔ needs you: T-6 set aside by its review after 3 rounds — 1 finding(s) open: R1-1 high src/e.txt:2 — read: bash ops/polaris audit T-6 --review --show · to land it anyway: bash ops/polaris approve T-6 review -m "<their words>"
+this run's yes covered:
+## What your yes covers
+- high risk: T-1 — card T-1
+- high risk: T-10 — card T-10
+- high risk: T-2 — card T-2
+- high risk: T-3 — card T-3
+- high risk: T-6 — card T-6
+review withdrawals: T-1 R1-3 medium — the loop is bounded by the list
+review withdrawals: T-3 review record unreadable — fail closed
+tested: tree <sha> recorded for finish
+✅ qa green on main — proven none at <sha>
+✅ finish: run complete — done signal already fired
+clean copies left: 0 · worktrees: 1
+backlog cards: 3 (the review-only low is not filed)
+== 6c. armed: the set-aside lines are printed and the run parks on them ==
+rc=1
+⛔ needs you: T-2 set aside by its review after 3 rounds — 1 finding(s) open: R1-1 medium src/c.txt:4 — read: bash ops/polaris audit T-2 --review --show · to land it anyway: bash ops/polaris approve T-2 review -m "<their words>"
+⛔ needs you: T-6 set aside by its review after 3 rounds — 1 finding(s) open: R1-1 high src/e.txt:2 — read: bash ops/polaris audit T-6 --review --show · to land it anyway: bash ops/polaris approve T-6 review -m "<their words>"
+this run's yes covered:
+## What your yes covers
+- high risk: T-1 — card T-1
+- high risk: T-10 — card T-10
+- high risk: T-2 — card T-2
+- high risk: T-3 — card T-3
+- high risk: T-6 — card T-6
+review withdrawals: T-1 R1-3 medium — the loop is bounded by the list
+review withdrawals: T-3 review record unreadable — fail closed
+tested: tree <sha> recorded for finish
+✅ qa green on main — proven none at <sha>
+⛔ finish: parked - 3 waiting on you
+clean copies left: 0 · worktrees: 1
+== 6c2. armed: a high-risk card the plan's record covers is not asked for a yes; a held one is (§ 6.11) ==
+rc=1
+⛔ pending: 4 waiting to land — T-2, T-6, T-7, T-8 (audit + land + seal them)
+T-7 asked for a yes: 0 · finish said: 0
+rc=1
+⛔ waiting on you: bash ops/polaris approve --plan walk -m "why" - T-8 is risk: high — it lands only with your yes
+== 6d. base moves while finish waits for the heavy slot to push: nothing pushed ==
+rc=1
+⛔ finish: main moved after its suite (tested tree <sha>, now <sha>) — nothing was pushed or run; bash ops/polaris finish
+origin main unmoved: yes
+== 6e. the next close tests the new base and pushes it ==
+✅ pushed: 2 commit(s) and 0 tag(s) to origin in one push
+✅ finish: run complete — done signal fired
+== 7. proof_copy: inplace prints nothing new ==
+rc=0
+⛔ needs you: T-2 set aside by its review after 3 rounds — 1 finding(s) open: R1-1 medium src/c.txt:4 — read: bash ops/polaris audit T-2 --review --show · to land it anyway: bash ops/polaris approve T-2 review -m "<their words>"
+⛔ needs you: T-6 set aside by its review after 3 rounds — 1 finding(s) open: R1-1 high src/e.txt:2 — read: bash ops/polaris audit T-6 --review --show · to land it anyway: bash ops/polaris approve T-6 review -m "<their words>"
+this run's yes covered:
+## What your yes covers
+- high risk: T-1 — card T-1
+- high risk: T-10 — card T-10
+- high risk: T-2 — card T-2
+- high risk: T-3 — card T-3
+- high risk: T-6 — card T-6
+review withdrawals: T-1 R1-3 medium — the loop is bounded by the list
+review withdrawals: T-3 review record unreadable — fail closed
+✅ qa green on main — proven full at <sha>
+✅ finish: run complete — done signal fired
+clean copies left: 0 · worktrees: 1
+== B. qa --clean on its own (settings from the ref, setup, re-run alone, red, two runs, TERM, stamp) ==
+-- B1. usage errors
+1
+1
+1
+-- B2. the suite comes from the ref's settings, not an uncommitted edit in the checkout
+rc=0
+suite: in a clean copy of main at <sha> (tracked files only)
+check: test — rc 0 — ref test
+tested: tree <sha> recorded for q
+clean copies left: 0
+-- B3. no proof_setup: the copy runs bootstrap: as a worktree does; a red bootstrap names the setting
+rc=0
+suite: in a clean copy of main at <sha> (tracked files only)
+check: setup — rc 0 — 
+check: test — rc 0 — dep ok
+tested: tree <sha> recorded for q
+clean copies left: 0
+rc=1
+suite: in a clean copy of main at <sha> (tracked files only)
+check: setup — rc 3 — 
+⛔ setup — RED: bootstrap: exit 3
+clean copies left: 0
+-- B4. a red key beside another is re-run alone; a key red alone stays red
+rc=0
+suite: in a clean copy of main at <sha> (tracked files only)
+check: test — rc 1 — busy beside lint
+⛔ test — RED: sleep 1; if [ -f "$RF_BUSY" ]; then echo "busy beside lint"; exit 1; fi; echo "test alone ok"
+re-run alone: test — passed alone, counted green (it failed beside others)
+check: lint — rc 0 — lint ok
+tested: tree <sha> recorded for q
+clean copies left: 0
+rc=1
+suite: in a clean copy of main at <sha> (tracked files only)
+check: test — rc 1 — really red
+⛔ test — RED: echo "really red"; exit 1
+re-run alone: test — failed again — red
+check: lint — rc 0 — lint ok
+clean copies left: 0
+-- B5. two runs with one label: each in its own copy, each records its own tree
+main run: check: test — rc 0 — main
+other run: check: test — rc 0 — other
+rows for same: 2 · trees right: yes
+clean copies left: 0
+-- B6. TERM while the keys run: the keys stop, the slot and the copy go, rc 143
+rc=143
+clean copies left: 0 · heavy slots left: 0
+-- B7. the tested tree cannot be recorded: red
+rc=1
+suite: in a clean copy of main at <sha> (tracked files only)
+check: test — rc 0 — fine
+⛔ tested — RED: the tested tree could not be recorded for q (.polaris/proof/tested.tsv)
+clean copies left: 0
+-- B7b. finish there: no tested tree, no close
+⛔ pending: qa is red on main — tested
+⛔ finish: not done — 1 thing pending; fix it and run finish again
