@@ -2458,3 +2458,5 @@
 {"ts":1797155946,"ev":"blocked","id":"T-452","who":"oscar@Dino","note":"→ blocked: conductor: set aside after three review rounds, as the plan says. Round 3 at 7da22d5b closed every earlier finding but left one blocker its own last fix introduced: splitting the command into parts lets a builder's own verdict through in three ordinary forms (a line continuation, --tree \"$(…)\", a finding text holding |), plus an override placed before a bash -c wrapper. The branch feat/T-452 is kept. A successor card rebuilds the two detections on a simpler, conservative rule."}
 {"ts":1797155989,"ev":"grant","id":"T-486","who":"oscar@Dino","note":"ops/contracts/one-decision-amend-T-486.md"}
 {"ts":1797155998,"ev":"handoff","id":"T-479","who":"oscar@Dino","note":""}
+{"ts":1797156056,"ev":"retire","id":"T-452","who":"oscar@Dino","note":"→ T-492"}
+{"ts":1797156059,"ev":"new","id":"T-492","who":"oscar@Dino","note":"ready","pts":5}
