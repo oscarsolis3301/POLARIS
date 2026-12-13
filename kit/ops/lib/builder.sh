@@ -612,7 +612,7 @@ _handoff_old_words() { # _handoff_old_words <ID> <taskfile> — faster-lanes § 
   rm -f "$pf" "$of" "$ef"
   [ -n "$hits" ] || return 0
   owned="$(fm_list files_owned "$tf" 2>/dev/null || true)"
-  while IFS="$(printf '\t')" read -r path ln ph; do
+  while IFS="$POLARIS_TAB" read -r path ln ph; do
     [ -n "$path" ] || continue
     o=""
     while IFS= read -r pat; do [ -n "$pat" ] && match_one "$path" "$pat" && { o=1; break; }; done <<EOF

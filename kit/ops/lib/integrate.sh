@@ -155,8 +155,9 @@ cmd_amend() { # amend <ID> --verify <n> -m "why" -- <cmd…> — the SANCTIONED 
     tok="$n"
   fi
   case "$n" in add) ;; ''|*[!0-9]*) die "amend: <n> is the 1-based verify: line, got '$n' ($u)";; esac
-  tf="$(task_file "$id" active)" || tf="$(task_file "$id" review)" \
-    || die "$id is not in active/ or review/ (state: $(task_col "$id" || echo unknown)) — amend corrects a CLAIMED task's acceptance list; anything else is a Planner edit"
+  # no-dead-ends § 5: an unclaimed ready/ card too, so a conductor never waits for a claim to fix a list
+  tf="$(task_file "$id" ready)" || tf="$(task_file "$id" active)" || tf="$(task_file "$id" review)" \
+    || die "$id is not in ready/, active/ or review/ (state: $(task_col "$id" || echo unknown)) — amend corrects a ready or CLAIMED task's acceptance list; anything else is a Planner edit"
   len="$(fm_list verify "$tf" | awk 'END{print NR+0}')"
   if [ "$n" != add ]; then
     { [ "$n" -ge 1 ] && [ "$n" -le "$len" ]; } || die "amend: verify has $len line(s), no line $n"
@@ -322,7 +323,9 @@ _landed_net() { # _landed_net <ID> [<taskfile>] — review-gate-amend-T-445 § 8
     t="$(git -C "$PRIMARY" rev-parse -q --verify "refs/heads/feat/$id^{commit}" 2>/dev/null)" \
       || t="$(git -C "$PRIMARY" rev-parse -q --verify "refs/remotes/origin/feat/$id^{commit}" 2>/dev/null)" || t=""
     if [ -n "$t" ] && [ "$t" != "$lf" ]; then
-      if r="$(_land_gate "$tf" "$t" plain 2>/dev/null)"; then
+      # the gate, then the review record's tree = <t>'s tree even under the owner's override: the
+      # override passed the gate for the version that landed, never for a commit nobody read
+      if r="$(_land_gate "$tf" "$t" plain 2>/dev/null)" && _land_read_tree "$tf" "$t"; then
         _LN_FROM="$t"
       else
         _LN_FROM="$lf"
@@ -401,6 +404,8 @@ _done_reland() { # _done_reland <ID> <task-file> <paths> [<feat-sha>] — safe-l
 
 cmd_done() { # Integrator only, after the task is landed (squash) or merged (legacy) into BASE
   local id="${1:?usage: polaris done <ID>}"
+  # no-dead-ends § 4: a second done on a finished card is a no-op, never a failure — nothing written
+  if task_file "$id" done >/dev/null 2>&1; then say "already done — skipped ($id is in done/)"; return 0; fi
   local tf; tf="$(task_file "$id" review)" || die "$id is not in review/"
   # merged? A squash landing (polaris land) is NEVER an ancestor of $BASE, so ancestry alone
   # went blind the day land shipped. Rule 1: the landed commit record — subject suffix [<ID>]
@@ -845,6 +850,22 @@ EOF
   return 0
 }
 
+_land_read_tree() { # _land_read_tree <taskfile> <tip> — rc 0 when the card is not `risk: high`, or its review
+  # record's last round read exactly <tip>'s tree. Asked AFTER _land_gate passed, wherever a LATER commit
+  # than the one that landed would reach the base (the update land, done, the seal's net): the owner's
+  # review override (§ 4.1) skips the gate's tree match, and it answered for the landed version only.
+  local tf="$1" tip="$2" id tt
+  _RV_N=""
+  [ "$(fm_get risk "$tf" 2>/dev/null || true)" = high ] || return 0
+  id="${tf##*/}"; id="${id%.md}"
+  declare -F _review_last >/dev/null 2>&1 || . "$OPS_DIR/lib/review.sh" 2>/dev/null || true
+  declare -F _review_last >/dev/null 2>&1 || return 1
+  _RV_TREE=""
+  _review_last "$id" >/dev/null 2>&1 || return 1
+  tt="$(git -C "$PRIMARY" rev-parse -q --verify "$tip^{tree}" 2>/dev/null)" || return 1
+  [ -n "${_RV_TREE:-}" ] && [ "$tt" = "$_RV_TREE" ]
+}
+
 cmd_land() { # land <ID> — Integrator, primary checkout, ON the integrate branch: audit, then
   # squash feat/<ID> into exactly ONE commit whose message comes from the task file. Makes NO
   # board write, NO evt, NO board commit — a red task unwinds with a single
@@ -872,9 +893,17 @@ cmd_land() { # land <ID> — Integrator, primary checkout, ON the integrate bran
   int_on "land $id" || return $?
   # idempotence gate 1: already in $BASE (a sealed earlier wave — the task may even be done/) →
   # skip BEFORE the review/ gate can die on another integrator's completed work. Nothing mutated.
+  local lold lnew
   if landed_sha "$id" >/dev/null; then
     [ -n "$land_had" ] || int_off
     say "already landed — skipped ($id is in $BASE history)"
+    # no-dead-ends § 1: the card's branch moved after the version in $BASE landed — the rest is a fix
+    # card's job (that wave is sealed); nothing lands here, so no gate is asked
+    lold="$(_landed_from "$id")" || lold=""
+    lnew="$(git rev-parse -q --verify "refs/heads/feat/$id^{commit}" 2>/dev/null)" || lnew=""
+    if [ -n "$lold" ] && [ -n "$lnew" ] && [ "$lold" != "$lnew" ]; then
+      printf '   feat/%s moved since it landed (%.7s → %.7s) — file a fix card for the rest (fixes: %s)\n' "$id" "$lold" "$lnew" "$id"
+    fi
     return 0
   fi
   local tf; tf="$(task_file "$id" review)" || { int_off; die "$id is not in review/ — only handed-off work lands"; }
@@ -900,25 +929,64 @@ cmd_land() { # land <ID> — Integrator, primary checkout, ON the integrate bran
   fi
   # idempotence gate 2: already on THIS wave branch (an adopted wave, or a re-run mid-wave) →
   # skip; the earlier landing pass already did the work.
+  # no-dead-ends § 1: the version on this wave (its Landed-from:) is compared with $tip. The same tip,
+  # or no trailer → today's skip. A newer tip lands ON TOP as an update commit — it already passed
+  # _land_gate above against $tip, and below it passes the same audit, rules and squash as any land.
+  local lupd=""
   if landed_sha "$id" HEAD >/dev/null; then
-    [ -n "$land_had" ] || int_off
-    say "already landed — skipped ($id is on $br)"
-    return 0
+    lold="$(_landed_from "$id" HEAD)" || lold=""
+    if [ -z "$lold" ] || [ "$lold" = "$tip" ]; then
+      [ -n "$land_had" ] || int_off
+      say "already landed — skipped ($id is on $br)"
+      return 0
+    fi
+    # the owner's review override (§ 4.1) answered for the version that landed, never for a later one:
+    # an update of a gated card needs a review record of exactly $tip's tree
+    if ! _land_read_tree "$tf" "$tip"; then
+      int_off
+      case "${_RV_N:-0}" in
+        0) _land_refuse "$id" "no review yet (round 1 of $(_review_rounds 2>/dev/null || echo '?'))";;
+        *) _land_refuse "$id" "review is stale — feat/$id changed since round $_RV_N was read";;
+      esac
+    fi
+    lupd=1
   fi
   # audit BEFORE any merge — ownership + rules on the feat branch, exactly as `polaris audit`
   check_ownership "$tf" "$tip"
   check_rules "$tip" "$id"         # ID threaded: an `ask` rule cleared by <ID>'s approved: list
   # build the message BEFORE the merge, so no failure path can strand staged state
   local msgf; msgf="$(mktemp)"
-  cmd_task_commit_msg "$tf" > "$msgf"
+  if [ -n "$lupd" ]; then
+    # ` (update)` joins the first line BEFORE the [<ID>] suffix: every reader of a landing (landed_sha,
+    # _landed_from, the seal's bullets) keys on a subject that ENDS with [<ID>]
+    cmd_task_commit_msg "$tf" | awk -v k=" [$id]" 'NR == 1 && length($0) > length(k) && substr($0, length($0) - length(k) + 1) == k {
+        $0 = substr($0, 1, length($0) - length(k)) " (update)" k } { print }' > "$msgf"
+  else
+    cmd_task_commit_msg "$tf" > "$msgf"
+  fi
   printf '\nLanded-from: %s\n' "$tip" >> "$msgf"
   # git 2.53 narrates a squash even under -q: "Squash commit -- not updating HEAD" on stdout AND, on a
   # divergent merge, "Automatic merge went well; stopped before committing as requested" on STDERR.
   # Silence BOTH on success; on a real conflict re-emit the captured stderr so the failure still
   # surfaces, then kick back. --express shares this path (one fix, both). (clean-history v2.2)
-  local mergeerr
+  local mergeerr mok=0
   mergeerr="$(mktemp)"
-  if ! git merge --squash -q "$tip" >/dev/null 2>"$mergeerr"; then
+  if [ -n "$lupd" ]; then
+    # an update: the wave already holds the landed version, so only the step from it to $tip is applied
+    # (amend-T-471 § 2) — grown from it or not. A squash would merge from the old base and keep lines only
+    # the landed version had, a mix nobody reviewed. A step that does not apply is refused, never mixed.
+    if git diff --quiet "$lold" "$tip" -- 2>/dev/null; then mok=1
+    elif git diff --binary "$lold" "$tip" -- 2>/dev/null | git apply -q --index --3way >/dev/null 2>"$mergeerr"; then mok=1
+    else
+      rm -f "$mergeerr" "$msgf"
+      git reset -q --hard                 # the wave as it was, tree clean
+      int_off
+      _land_refuse "$id" "its current tip $(printf '%.7s' "$tip") does not apply on top of the landed version $(printf '%.7s' "$lold") — file a fix card for the rest (fixes: $id)"
+    fi
+  elif git merge --squash -q "$tip" >/dev/null 2>"$mergeerr"; then
+    mok=1
+  fi
+  if [ "$mok" -eq 0 ]; then
     cat "$mergeerr" >&2                 # real conflict output stays visible on the failure path
     rm -f "$mergeerr"
     git reset -q --hard                 # restore the integrate HEAD, tree clean
@@ -930,9 +998,15 @@ cmd_land() { # land <ID> — Integrator, primary checkout, ON the integrate bran
   rm -f "$mergeerr"
   if git diff --cached --quiet; then
     git reset -q --hard; rm -f "$msgf"
+    if [ -n "$lupd" ]; then
+      [ -n "$land_had" ] || int_off
+      say "already landed — skipped ($id is on $br; its current tip $(printf '%.7s' "$tip") adds nothing)"
+      return 0
+    fi
     int_off
     die "feat/$id brings no changes over $br — nothing to land (your call: kickback it, or done it by hand)"
   fi
+  [ -z "$lupd" ] || printf 'landed an older version of %s (%.7s) — landing its current tip %.7s on top\n' "$id" "$lold" "$tip"
   git commit -q -F "$msgf" || { rm -f "$msgf"; git reset -q --hard; int_off; die "commit failed — squash unwound, $br clean"; }
   rm -f "$msgf"
   # re-stamp the lease after the land (worktree-liveness.md § steals): a drain of many tasks, or a
@@ -1821,6 +1895,82 @@ EOF
   return 0
 }
 
+_seal_fix_open() { # _seal_fix_open <subjects> <date> — no-dead-ends § 2 as amend-T-471 § 1 leaves it: one notice
+  # line per open fix card (any column but done/, or review/ and not landed on this wave) whose `fixes:` names a
+  # card landed on this wave (a subject of <subjects> ending [<ID>]). It NEVER makes the seal wait: the rule
+  # "a fix card lands before the seal" was set aside after three review rounds each found a new way for it
+  # to stall a run; the seal names the card and goes on, and the fix lands on a later wave.
+  local wids c f fid x where
+  wids=" $(printf '%s\n' "$1" | sed -n 's/.*\[\([^][]*\)\]$/\1/p' | tr '\n' ' ')"
+  for c in backlog ready active review blocked; do
+    for f in "$BOARD/$c/"*.md; do
+      [ -f "$f" ] || continue
+      fid="${f##*/}"; fid="${fid%.md}"
+      if [ "$c" = review ]; then case "$wids " in *" $fid "*) continue;; esac; fi
+      for x in $(fm_list fixes "$f" 2>/dev/null | tr ',[]' '   '); do
+        case "$wids " in *" $x "*) ;; *) continue;; esac
+        where="in $c/"
+        case "$c" in
+          ready) where="in ready/, not claimed yet";;
+          review)
+            if [ "$(fm_get held "$f" 2>/dev/null || true)" = yes ]; then where="in review/, held"
+            else
+              declare -F _review_last >/dev/null 2>&1 || . "$OPS_DIR/lib/review.sh" 2>/dev/null || true
+              if declare -F _review_last >/dev/null 2>&1 && _review_last "$fid" >/dev/null 2>&1 \
+                 && [ "${_RV_VERDICT:-}" = set-aside ]; then where="in review/, set aside by its review"; fi
+            fi;;
+        esac
+        printf '⛔ needs you: fix card %s for %s is not landed (%s) — the seal goes on without it; it lands on a later wave (or bash ops/polaris seal --undo %s -m "why")\n' "$fid" "$x" "$where" "$2"
+      done
+    done
+  done
+}
+
+_seal_undo() { # _seal_undo <date> <why> — no-dead-ends § 3: `seal --undo`. A wave not yet in $BASE is set
+  # aside by a RENAME to undone/<date>-<epoch>: no branch is deleted, $BASE is never touched, no commit
+  # is removed. The review/ cards landed on it wait to land again; their next land opens a fresh wave
+  # (wave_on finds no integrate/<date>), through the same gates as any land.
+  local date="$1" why="$2" had="" ids="" s x new
+  in_primary || die "seal --undo runs in the primary checkout — cd \"$PRIMARY\" first"
+  if int_mine; then had=1; fi
+  int_on "seal --undo $date" || return $?
+  if ! git rev-parse -q --verify "refs/heads/integrate/$date" >/dev/null; then
+    printf '⛔ seal --undo: no wave integrate/%s\n' "$date" >&2
+    [ -n "$had" ] || int_off
+    exit 1
+  fi
+  if git merge-base --is-ancestor "refs/heads/integrate/$date" "$BASE" 2>/dev/null; then
+    printf '⛔ seal --undo: wave %s is already in %s — undo it with a revert on %s, never here\n' "$date" "$BASE" "$BASE" >&2
+    [ -n "$had" ] || int_off
+    exit 1
+  fi
+  while IFS= read -r s; do
+    x="$(printf '%s\n' "$s" | sed -n 's/.*\[\([^][]*\)\]$/\1/p')"
+    [ -n "$x" ] && [ -f "$BOARD/review/$x.md" ] || continue
+    case " $ids " in *" $x "*) ;; *) ids="${ids:+$ids }$x";; esac
+  done <<EOF
+$(git log --reverse --no-merges --format=%s "$BASE..integrate/$date" 2>/dev/null | tr -d '\r')
+EOF
+  if [ "$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)" = "integrate/$date" ]; then
+    if ! git diff --quiet || ! git diff --cached --quiet; then
+      if park "seal --undo $date"; then note "⚠ parked your dirt — bash ops/polaris unpark returns it"
+      else [ -n "$had" ] || int_off; die "working tree not clean — commit or stash first"; fi
+    fi
+    git checkout -q "$BASE" || { [ -n "$had" ] || int_off; die "could not check out $BASE — the wave is left as it was"; }
+  fi
+  new="undone/$date-$(date +%s)"
+  # two undos of one date inside the same second: the next second's name, never an overwrite
+  while git rev-parse -q --verify "refs/heads/$new" >/dev/null; do sleep 1; new="undone/$date-$(date +%s)"; done
+  git branch -m "integrate/$date" "$new" || { [ -n "$had" ] || int_off; die "could not rename integrate/$date — the wave is left as it was"; }
+  mutex_on
+  evt undo "integrate/$date" "$why"
+  board_commit "chore(board): undo wave $date"
+  sync_board
+  mutex_off              # the EXIT trap stays: int_on armed on_die for the lease still held
+  [ -n "$had" ] || int_off
+  say "wave $date undone — kept as $new; back to waiting to land: ${ids:-none}"
+}
+
 cmd_seal() { # seal [<date>] [--no-check -m "why"] | seal --sync [<date>] — close an integration wave: ONE --no-ff merge
   # of integrate/<date> into $BASE, tagged sprint/<n>. Message = sprint header + a bullet per landed
   # commit — the changelog entry `history` shows forever. sprint/<n> always marks the sprint's
@@ -1835,15 +1985,23 @@ cmd_seal() { # seal [<date>] [--no-check -m "why"] | seal --sync [<date>] — cl
   # smooth.md § 3: before the merge the seal runs the wave check (_seal_wave_check) — the tests that
   # cover what the wave changed; a red keeps the wave open. `--no-check -m "why"` is the recorded way
   # past a red that is not the wave's code: refused on any feat/* branch and without -m.
-  local sync="" typed=1 date="" nocheck="" ncwhy="" ncbr
-  local su='usage: polaris seal [<date>] [--no-check -m "why"] | seal --sync [<date>]'
+  local sync="" typed=1 date="" nocheck="" ncwhy="" ncbr undo=""
+  local su='usage: polaris seal [<date>] [--no-check -m "why"] | seal --sync [<date>] | seal --undo <date> -m "why"'
   while [ $# -gt 0 ]; do case "$1" in
     --sync)     sync=1; shift;;
     --no-check) nocheck=1; shift;;
+    --undo)     undo=1; shift;;
     -m)         ncwhy="${2:-}"; [ $# -ge 2 ] && shift 2 || shift;;
     -*)         die "unknown flag $1 — $su";;
     *)          date="$1"; shift;;
   esac; done
+  if [ -n "$undo" ]; then
+    { [ -z "$sync" ] && [ -z "$nocheck" ]; } || die "seal --undo goes alone — $su"
+    [ -n "$date" ] || die "seal --undo needs the wave's date — $su"
+    [ -n "$ncwhy" ] || die 'seal --undo needs -m "why" — the reason goes on the record'
+    _seal_undo "$date" "$ncwhy" || return $?
+    return 0
+  fi
   if [ -n "$nocheck" ]; then
     ncbr="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
     case "$ncbr" in feat/*) die "seal --no-check refused on $ncbr — run it from the primary checkout";; esac
@@ -1913,6 +2071,9 @@ cmd_seal() { # seal [<date>] [--no-check -m "why"] | seal --sync [<date>] — cl
   # and then dies word for word. A good seal is unchanged — it checks the wave out itself.
   local onwave=""
   [ "$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)" = "integrate/$date" ] && onwave=1
+  # no-dead-ends § 2 (amend-T-471 § 1): every open fix card of this wave is named, and the seal goes on —
+  # it never waits for one. A re-land's own child seal (POLARIS_SEAL_NOCHECK) only puts back what landed.
+  [ -n "${POLARIS_SEAL_NOCHECK:-}" ] || _seal_fix_open "$subjects" "$date" || true
   [ -n "$n" ] || { [ -z "$onwave" ] || git checkout -q "$BASE" 2>/dev/null || true
     int_off; die "cannot read the sprint number — ops/SPRINT.md needs a '# SPRINT <n> — <goal>' header"; }
   goal="$(printf '%s' "${hdr#"$n"}" | sed -e 's/^[[:space:]]*//' -e 's/^—[[:space:]]*//' -e 's/^-[[:space:]]*//' \
@@ -2229,6 +2390,33 @@ cmd_rollback() { # rollback <ID | sprint/<n>> — one forward revert commit on $
   say "reverted $target — one forward commit on $BASE: $(git log -1 --format=%s)"
 }
 
+_sync_close() { # _sync_close — no-dead-ends § 4: after sync fast-forwarded $BASE, every review/ card whose
+  # [<ID>] subject is in $BASE history closes through `done <ID>` (a child, so one card's ⛔ never stops the
+  # next), in ID order. Prints the closed count when any closed, then one line per card that did not, its
+  # own ⛔ first. Never changes sync's rc.
+  local f id ids="" closed="" n=0 o fails=""
+  for f in "$BOARD/review/"*.md; do
+    [ -f "$f" ] || continue
+    id="${f##*/}"; id="${id%.md}"
+    landed_sha "$id" >/dev/null || continue
+    ids="$ids$id
+"
+  done
+  [ -n "$ids" ] || return 0
+  for id in $(printf '%s' "$ids" | LC_ALL=C sort -t- -k1,1 -k2,2n); do
+    if o="$(cd "$PRIMARY" && "$SELF" done "$id" 2>&1)"; then
+      closed="${closed:+$closed }$id"; n=$((n+1))
+    else
+      fails="$fails$(printf '%s\n' "$o" | tr -d '\r' | grep '^⛔' || true)
+sync: $id did not close — bash ops/polaris done $id says why
+"
+    fi
+  done
+  [ "$n" -eq 0 ] || printf 'sync: closed %s landed card(s): %s\n' "$n" "$closed"
+  [ -z "$fails" ] || printf '%s' "$fails" | sed '/^$/d'
+  return 0
+}
+
 cmd_sync() { # sync — publish: pr only, silent unless it acts (ops/contracts/publish-modes.md v2).
   # ONE fetch. A ship/* branch merged (merge commit) into origin's $BASE → ff the local $BASE, push
   # sprint tags, delete the ship branch local + remote, one line. Not merged → nothing. Squash-merged
@@ -2271,6 +2459,7 @@ cmd_sync() { # sync — publish: pr only, silent unless it acts (ops/contracts/p
     done
     board_changed_touch 2>/dev/null || true
     say "sync: ${merged# } merged — $BASE caught up, tags pushed, ship branch removed"
+    _sync_close
     return 0
   fi
   # nothing merged: origin $BASE strictly ahead/behind/equal is fine; neither (a squash merge or a

@@ -479,8 +479,23 @@ Two building blocks other cards of this wave use (contract § 2 and § 6). A car
 - [ ] _plan_set prints the sorted set for two records with one approval, nothing for an invalid record
 - [ ] fix-and-plan-set pins both and wave-fix-claim is re-pinned with the 7.4.0 header
 
+## T-471 — landing takes a card's current tip when an older version landed, a fix card must land before the seal, a wave can be undone, sync closes every landed card, done runs twice safely, amend takes a ready card
+points 9 · risk high · landed 322a409b (2026-12-13) · claimed 2026-12-13
+files touched: kit/ops/lib/integrate.sh, ops/contracts/no-dead-ends-amend-T-471.md, ops/tests/land-dead-ends.cmd, ops/tests/land-dead-ends.expected, ops/tests/landed-content.cmd, ops/tests/landed-content.expected
+
+### Why
+Five landing dead ends from part 4 of the lessons file and this run (contract § 1 to § 5): land skipped a card's newer tip because an older version with the same ID had landed; a fix card for an unsealed wave deadlocked with the seal; a wave branch could not be undone; nine done runs had to be typed one by one after a PR merge, and a second done on a finished card failed; amend refused an unclaimed ready card, so the conductor waited for a claim. Dependencies: T-445 is same-files (integrate.sh). The help lines for seal --undo are T-472's (kit/ops/polaris), a contract-only seam. landed-content pins the already-landed line.
+
+### Acceptance
+- [ ] every § 1 line, the update commit with (update) and its Landed-from trailer
+- [ ] the § 2 seal refusal, not waived by --no-check
+- [ ] the § 3 lines and the renamed branch kept
+- [ ] § 4's done skip and sync lines
+- [ ] § 5's amend line, and amend works on a ready card
+- [ ] land-dead-ends pins all of it, landed-content re-pinned with the 7.4.0 header
+
 ## T-472 — approve --plan acts only on its own slug and joins a slug that shares the approval, grant takes a ready card, note --plan files a plan fact, the help text is current
-points 7 · risk high · landed 81e475c6 (2026-12-13) · claimed 2026-12-13
+points 7 · risk high · landed 81e475c6 (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/lib/builder.sh, kit/ops/lib/selftest/board.sh, kit/ops/polaris, ops/tests/plan-set-approve.cmd, ops/tests/plan-set-approve.expected
 
 ### Why
@@ -520,7 +535,7 @@ Three changes to new (author.sh). The approval record's two low review findings 
 - [ ] new-note-card pins it all, new-task and approve-once-record re-pinned with the 7.4.0 header
 
 ## T-475 — finish --plan closes one plan - its own ship branch ship/<slug>, other plans' cards ignored, and one living PR text kept up to date
-points 5 · risk high · landed da639d3c (2026-12-13) · claimed 2026-12-13
+points 5 · risk high · landed da639d3c (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/lib/qa.sh, ops/contracts/no-dead-ends-amend-T-475.md, ops/tests/decision-close.cmd, ops/tests/finish-plan.cmd, ops/tests/finish-plan.expected, ops/tests/pr-one-link.cmd, ops/tests/pr-one-link.expected
 
 ### Why
@@ -547,7 +562,7 @@ Three drift.sh fixes (contract § 10 to § 12). A project's test map ran the wro
 - [ ] drift-dead-ends pins it all, drift-deps, qa-stamp and surfaces-scaffold re-pinned with the 7.4.0 header
 
 ## T-477 — audit --review --show marks the card as being reviewed, and the review lib reads a card's last Notes section
-points 2 · risk high · landed 4316afb4 (2026-12-13) · claimed 2026-12-13
+points 2 · risk high · landed 4316afb4 (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/lib/review.sh, ops/tests/review-mark.cmd, ops/tests/review-mark.expected, ops/tests/review-record.cmd, ops/tests/review-record.expected
 
 ### Why
@@ -843,3 +858,24 @@ No kit code, nothing under `.github/`, no new dependency: bash, git, python and 
 - [ ] tag never force-pushes or moves a tag; a tag already on the same commit goes on to the wait
 - [ ] the test stand-ins work only when the remote is a local path
 - [ ] docs/RELEASE.md gives the recipe, what each step changes or publishes, how to record the steps, and what to do on a half-done step
+
+## T-496 — the old-words check reads its tab-split lines with the kit's tab variable, so startup-budget is green again
+points 1 · risk high · landed d0df5fd8 (2026-12-13) · claimed 2026-12-13
+files touched: kit/ops/lib/builder.sh
+
+### Why
+A full check of the base found one red test out of 208. The golden `startup-budget` counts lines in
+`kit/ops/polaris` and `kit/ops/lib/*.sh` that set `IFS="$(printf ...)"`, because each one starts a
+new process on every loop pass. It expects 0. The old-words check that landed tonight added one, in
+`kit/ops/lib/builder.sh` about line 615:
+`while IFS="$(printf '\t')" read -r path ln ph; do`
+
+The fix: use the kit's own tab variable there, `IFS="$POLARIS_TAB"` (set once in
+`kit/ops/lib/core.sh`, about line 435). One line, no change in behaviour. Change nothing else in the
+file. The golden's expected file already says 0 and must not change.
+
+Its builder stops at "ready for review" and does not hand off.
+
+### Acceptance
+- [ ] that one line uses IFS="$POLARIS_TAB"; the diff is one line
+- [ ] startup-budget, handoff-words and review-handoff are green
