@@ -2232,3 +2232,11 @@
 {"ts":1797145858,"ev":"grant","id":"T-442","who":"oscar@Dino","note":"kit/.claude/output-styles/polaris.md"}
 {"ts":1797145891,"ev":"kickback","id":"T-438","who":"oscar@Dino","note":"review round 1 (independent reviewer, 2026-12-12): HIGH the text the pattern checks includes the transcript line's metadata (cut at the LAST quote-brace of the whole JSONL line), so a repo path or branch name containing a pattern word makes every closing question an approval question and the session cannot end until the harness cap; the golden misses it because its fixture lines carry no metadata. MEDIUM the new string cuts are quadratic: 0.55 s at 41 KB, 6.9 s at 72 KB on every stop that ends in a question; keep only the tail of the line before cutting. LOW the pinned pattern blocks ordinary questions and misses real ones (contract section 6); the integrate tail is ungrammatical (contract section 6); a second stop reads the transcript twice; in an armed away run the approval reason never shows. Fix HIGH and MEDIUM with a golden line that carries real trailing fields; the Lows as directed by the conductor."}
 {"ts":1797145894,"ev":"grant","id":"T-438","who":"oscar@Dino","note":"ops/contracts/approve-once.md"}
+{"ts":1797145986,"ev":"new","id":"T-443","who":"oscar@Dino","note":"ready","pts":8}
+{"ts":1797145986,"ev":"new","id":"T-444","who":"oscar@Dino","note":"ready","pts":5}
+{"ts":1797145987,"ev":"new","id":"T-445","who":"oscar@Dino","note":"backlog","pts":8}
+{"ts":1797145987,"ev":"new","id":"T-446","who":"oscar@Dino","note":"backlog","pts":5}
+{"ts":1797145988,"ev":"new","id":"T-447","who":"oscar@Dino","note":"backlog","pts":8}
+{"ts":1797145988,"ev":"new","id":"T-448","who":"oscar@Dino","note":"backlog","pts":3}
+{"ts":1797145988,"ev":"new","id":"T-449","who":"oscar@Dino","note":"backlog","pts":3}
+{"ts":1797145989,"ev":"new","id":"T-450","who":"oscar@Dino","note":"backlog","pts":5}
