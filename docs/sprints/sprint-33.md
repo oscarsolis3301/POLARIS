@@ -38,6 +38,27 @@ builds beside T-434. Re-pin plan-approval-gates where its cases now pass through
 ### Acceptance
 - [ ] New golden approve-once-covers: record-listed risk: high + needs: [schema] card → rc 0; same card not listed → rc 1 with the § 3 reason; `autonomy: standard` → rc 1 `autonomy: standard`; a 7.3.1 stamped card → rc 0; a malformed record (bad line 1, bad slug) → treated as none; an `ask` scope of a listed card is accepted by ask_approval_covers.
 
+## T-436 — approve --plan writes the plan record instead of stamping cards, a held card stays held, and a covered high-risk card lands at handoff here or away with no typed command
+points 8 · risk high · landed 796fff51 (2026-12-13) · claimed 2026-12-13
+files touched: kit/ops/MANUAL.md, kit/ops/lib/builder.sh, kit/ops/lib/ownership.sh, kit/ops/lib/selftest/history.sh, kit/ops/polaris, ops/tests/approve-once.cmd, ops/tests/approve-once.expected, ops/tests/away-yes.cmd, ops/tests/away-yes.expected, ops/tests/builder-cmds.cmd, ops/tests/builder-cmds.expected, ops/tests/plan-approval.cmd, ops/tests/plan-approval.expected, ops/tests/step-run.cmd, ops/tests/step-run.expected, ops/tests/yes-lands.cmd, ops/tests/yes-lands.expected
+
+### Why
+This is the Sonoba fix itself: a finished risk: high card with a migration sat unmerged although the
+owner had approved the plan. `cmd_approve_plan` (builder.sh) stamps only the cards that exist when
+it runs, and `_handoff_away_yes` stamps a card only when the session counts as away, and in auto mode
+only for merge. Change approve --plan to write the plan record through T-434's `_plan_record_*`
+helpers (§ 2.2) and stamp nothing; stop releasing `held: yes` cards on a plan approval; make the
+handoff print one `approved:` line for a record-covered card whatever the presence (§ 4); change the
+self_land refusal and the --hold lines (§ 4). Update the approve/preflight help text in kit/ops/polaris
+and re-pin cli-help. Then the end-to-end golden proves the whole wave: no `approve` call, no prompt.
+Depends on T-434 (the helpers) and T-435 (plan_covers reads the record) — real code dependencies,
+which is why this is the one chain of two in the wave.
+
+### Acceptance
+- [ ] Golden approve-once: session mark → `new` files a plan's cards → later `new` files a risk: high card with needs: [schema] → claim, handoff → it lands with no `approve` call; the same with the mark in auto mode; a `held: yes` card stays in review/ after `approve --plan` runs again; `autonomy: standard` → the card is set aside with the § 4 line.
+- [ ] `setup-narrow` stays green unchanged: no verb added, `approve` still not pre-approved.
+- [ ] kit/ops/lib/selftest/history.sh expects the new self_land line.
+
 ## T-438 — a session can no longer end its turn on an approval question while the plan has work left; the Stop hook says to set that card aside and carry on
 points 3 · risk high · landed 7ed8e079 (2026-12-12) · claimed 2026-12-12 → done 2026-12-12
 files touched: kit/ops/hooks/handover-hook.sh, ops/contracts/approve-once.md, ops/tests/stop-approval.cmd, ops/tests/stop-approval.expected
@@ -145,7 +166,7 @@ _check_timer for anything timed; never write a second timer. Every function is `
 - [ ] Existing check goldens unchanged when nothing fails (the re-run-alone line appears only after a red golden).
 
 ## T-448 — next names the reviewer when a high-risk card waits for one, and the Stop hook keeps a session on it - never the session that just handed that card off
-points 3 · risk high · landed 2bbaf6ca (2026-12-13) · claimed 2026-12-13
+points 3 · risk high · landed 2bbaf6ca (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/hooks/handover-hook.sh, kit/ops/lib/handover.sh, ops/contracts/approve-once-amend-T-448.md, ops/tests/review-next.cmd, ops/tests/review-next.expected, ops/tests/stop-approval.cmd, ops/tests/stop-approval.expected
 
 ### Why
@@ -299,7 +320,7 @@ Dependencies: T-450 is same-files (it owns all four files). Contract-only seams:
 - [ ] No heading added or changed; doc-refs and plain-voice green.
 
 ## T-470 — a fix card for an open wave is cut from the wave tip, and one helper names every slug that shares an approval
-points 3 · risk normal · landed b6e235fd (2026-12-13) · claimed 2026-12-13
+points 3 · risk normal · landed b6e235fd (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/lib/core.sh, kit/ops/lib/presence.sh, ops/tests/fix-and-plan-set.cmd, ops/tests/fix-and-plan-set.expected, ops/tests/wave-fix-claim.cmd, ops/tests/wave-fix-claim.expected
 
 ### Why
@@ -309,3 +330,109 @@ Two building blocks other cards of this wave use (contract § 2 and § 6). A car
 - [ ] a fixes: card is cut from the wave tip and recorded in branch.feat/<ID>.polaris-cut, an unrelated card is not
 - [ ] _plan_set prints the sorted set for two records with one approval, nothing for an invalid record
 - [ ] fix-and-plan-set pins both and wave-fix-claim is re-pinned with the 7.4.0 header
+
+## T-473 — drain takes every slug of the run's approved plan, the next approved plan starts while the first waits for its PR, and the anchor names the conductor when its subagents hold the locks
+points 7 · risk high · landed eb602e86 (2026-12-13) · claimed 2026-12-13
+files touched: kit/ops/lib/handover.sh, ops/tests/drain-default.cmd, ops/tests/drain-default.expected, ops/tests/drain-plan-set.cmd, ops/tests/drain-plan-set.expected, ops/tests/request-scope.cmd, ops/tests/request-scope.expected
+
+### Why
+drain: plan promoted only one slug, so a plan filed under several slugs ran one wave at a time, and a second approved plan sat behind the first while the first only waited for its PR merge. After a context reset a conductor whose subagents held the locks was told it was a BUILDER. Contract § 6, § 7 and § 8 fix all three in next (handover.sh). Dependencies: T-448 is same-files (handover.sh); T-470 provides _plan_set, behaviour this card calls. drain-default and request-scope pin today's drain lines.
+
+### Acceptance
+- [ ] a card of another slug of the same approval is picked and promoted, a foreign slug still is not
+- [ ] the § 7 note and the run-plan write when only the PR is left
+- [ ] § 8 role CONDUCTOR with an agent id, BUILDER without
+- [ ] drain-plan-set pins it all, drain-default and request-scope re-pinned with the 7.4.0 header
+
+## T-478 — the picture check compares a card against its own base, not against main with the wave's other cards in it
+points 2 · risk normal · landed bd238e6b (2026-12-13) · claimed 2026-12-13
+files touched: kit/ops/lib/visual.sh, ops/tests/shots-base.cmd, ops/tests/shots-base.expected, ops/tests/shots-gallery.cmd, ops/tests/shots-gallery.expected
+
+### Why
+On a wave with siblings the picture check counted the siblings' files, because it diffed main...HEAD; a card cut from the wave tip asked for pictures of screens it never touched. It now diffs against the card's recorded cut point, else the merge base with BASE (contract § 19). No dependencies: visual.sh has no open owner. shots-gallery is visual.sh's surface test and gains a case.
+
+### Acceptance
+- [ ] a card cut from a wave with a visual sibling is not asked for pictures
+- [ ] the printed lines are unchanged
+- [ ] shots-base pins it, shots-gallery re-pinned with the 7.4.0 header
+
+## T-479 — reap ignores jobs that already ended
+points 2 · risk normal · landed 3a78b672 (2026-12-13) · claimed 2026-12-13
+files touched: kit/ops/lib/bgwatch.sh, ops/tests/bg-budget.cmd, ops/tests/reap-ended.cmd, ops/tests/reap-ended.expected, ops/tests/reap.cmd
+
+### Why
+reap --dry-run proposed killing processes of jobs that ended months ago, whose pids had since been reused. A job whose record shows it ended (an rc file or an end file) is never proposed or killed (contract § 19). No dependencies: bgwatch.sh has no open owner. bg-budget is its surface test; reap pins the reaper.
+
+### Acceptance
+- [ ] an ended job is never listed or killed, a live job past budget still is
+- [ ] reap-ended pins it, bg-budget and reap re-pinned with the 7.4.0 header
+
+## T-480 — the kit's PowerShell files are plain ASCII, and two lines still describing chunked waits are brought up to date
+points 1 · risk high · landed e289095e (2026-12-13) · claimed 2026-12-13
+files touched: kit/ops/hooks/awake-press.ps1, kit/ops/roles/TIDY.md, ops/CONVENTIONS.md, ops/tests/ps1-ascii.cmd, ops/tests/ps1-ascii.expected
+
+### Why
+A project's own test failed on the kit's awake-press.ps1, which carries 4 lines with non-ASCII characters (dashes in comments); Windows PowerShell 5.1 can misread a file like that. Every tracked kit .ps1 becomes plain ASCII and a new golden keeps it so (contract § 17). Two lines still describe the chunked wait that T-464 replaced: kit/ops/roles/TIDY.md about line 87 and ops/CONVENTIONS.md about line 56. No dependencies: no open card owns these files. Risk high only because awake-press.ps1 sits in the hooks folder: the change is to comment characters.
+
+### Acceptance
+- [ ] ps1-ascii lists every tracked kit/**/*.ps1 and finds no non-ASCII byte
+- [ ] the TIDY.md and CONVENTIONS.md lines say one bg wait call
+- [ ] awake-press.ps1 changes only in comment characters (git diff shows no code line changed)
+
+## T-484 — next shows each open decision and the line that answers it
+points 1 · risk normal · landed 848f3d93 (2026-12-13) · claimed 2026-12-13
+files touched: kit/ops/lib/handover.sh, ops/tests/decision-next.cmd, ops/tests/decision-next.expected
+
+### Why
+Contract § 4: `next` keeps its line 1 and adds one `   decision open: …` line per open decision, so a
+chat that resumes sees what waits on the owner. The Stop hook reads only its existing prefixes, so
+no hook verdict changes. Your golden writes decision files itself (data shape only).
+
+### Acceptance
+- [ ] decision-next: no decision → output byte-unchanged; two open decisions → two lines after line 1; a closed one is not shown.
+
+## T-485 — the presence hook keeps a pointer to this chat's transcript from the main session only, and while the owner is away it never lets the agent pick an option for a risk question
+points 3 · risk high · landed 321b8020 (2026-12-13) · claimed 2026-12-13
+files touched: kit/ops/hooks/presence-guard.sh, ops/tests/away-risk.cmd, ops/tests/away-risk.expected, ops/tests/presence-guard.cmd, ops/tests/presence-guard.expected
+
+### Why
+Two hook jobs from the contract. § 0 and § 7: write `<state>/<sid>.transcript` (one line, builtins only)
+from a payload that has NO `agent_id` and whose `transcript_path` ends in `<sid>.jsonl` — the only place
+`defer --answer` (T-481) learns where the transcript is; a subagent's payload never moves it. § 5: while
+the owner is away, an AskUserQuestion whose text matches the risk pattern is denied with the exact
+risk text (park it as a decision), never `PG_SAY`'s "take the recommended option". This card REPLACES
+T-437 (the hook-written typed-go mark, set aside): nothing of approve-once § 7 is built or reused —
+the owner's typed go is now read by `defer --answer` from the transcript (one-decision § 2).
+
+### Acceptance
+- [ ] away-risk: a risk question while away → the exact § 5 text; an ordinary question → PG_SAY unchanged; here → no deny.
+- [ ] The pointer: main-session payload writes it; a payload with agent_id, or a path not ending `<sid>.jsonl`, leaves it untouched.
+- [ ] presence-guard, presence-installed, perm-tools re-pinned only where the new text shows.
+
+## T-486 — the Stop hook's away step never tells the agent to pick an option for a risk question - it says to park it as a decision
+points 2 · risk high · landed 2488c45f (2026-12-13) · claimed 2026-12-13
+files touched: kit/ops/hooks/handover-hook.sh, ops/contracts/one-decision-amend-T-486.md, ops/tests/stop-risk.cmd, ops/tests/stop-risk.expected
+
+### Why
+Contract § 5: in the armed rung (`_hh_run`), a closing question that matches the risk pattern and is
+not an approval question (approve-once § 6 amendment keeps those) is answered with the same park-it
+text the presence hook uses, never "take the recommended option". The stall release is unchanged.
+T-465 also owns this file; the claim gate keeps the two from building at once.
+
+### Acceptance
+- [ ] stop-risk: away, a closing "Should I drop the old table?" → the § 5 text; "Which colour?" → today's text; an approval question → the § 6 amendment text.
+
+## T-488 — a LEAD role page - how a lead chat forwards the owner's words, what a relay does and does not do, server steps with proofs, and ready-made texts
+points 3 · risk normal · landed 0006e82a (2026-12-13) · claimed 2026-12-13
+files touched: kit/ops/roles/LEAD.md, ops/tests/api-kit.expected, ops/tests/lead-role.cmd, ops/tests/lead-role.expected
+
+### Why
+Contract § 8: one page (at most 12,000 bytes) with the sections listed there. It must say what a relay
+does in 7.4.0 — recorded on the led chat's decision with the lead's id, acted on only within what that
+chat may already do, a plan approval or risk question waiting for the owner's one typed `go` in that
+chat — and that from the Remote Control phone client the typed line may be refused until a card proves
+its record shape. No project names, hosts or secrets. The new headings move api-kit.expected (this card
+owns it; T-187, which also lists it, is blocked).
+
+### Acceptance
+- [ ] lead-role: the file exists, is at most 12,000 bytes, has the § 8 headings, and `role LEAD` serves it.
