@@ -2221,3 +2221,5 @@
 {"ts":1797145518,"ev":"hold","id":"T-438","who":"oscar@Dino","note":""}
 {"ts":1797145590,"ev":"claim","id":"T-441","who":"oscar@Dino","note":"","pts":3}
 {"ts":1797145699,"ev":"note","id":"T-437","who":"oscar@Dino","note":""}
+{"ts":1797145720,"ev":"handoff","id":"T-437","who":"oscar@Dino","note":""}
+{"ts":1797145720,"ev":"hold","id":"T-437","who":"oscar@Dino","note":""}
