@@ -2658,3 +2658,4 @@
 {"ts":1797181193,"ev":"step-add","id":"release-740","who":"oscar@Dino","note":"2 publish"}
 {"ts":1797181196,"ev":"step-add","id":"release-740","who":"oscar@Dino","note":"3 publish"}
 {"ts":1797181199,"ev":"step-add","id":"release-740","who":"oscar@Dino","note":"4 publish"}
+{"ts":1797181242,"ev":"approve-plan","id":"release-740","who":"oscar@Dino","note":""}
