@@ -19,6 +19,12 @@
 #      from the first line, so no call can reach the real ~/.claude. Cases 1-4 run with a session id and
 #      no approval on record: no state file appears. Then an approval on record: the plan: slug of every
 #      task filed is appended once to <sid>.approved, and a second task of a plan already bound adds nothing.
+#      7.4.0 approve-once: those calls also write ops/board/approvals/<slug>.tsv in the same board commit,
+#      one stderr approved: line per new record, stdout unchanged (ops/contracts/approve-once.md § 2.1).
+#      7.4.0 approve-once (amend-T-434 § 2.1): one plan-mode mark creates ONE plan's record — q, filed in the
+#      same call as p, gets no record and the not-covered line instead, and is not bound to the mark.
+# 7.4.0 approve-once (amend-T-434): an unbound plan-mode mark creates a record only within 2 hours of its
+# epoch; this golden's marks carry fixed epochs, so it sets the golden-only override POLARIS_MARK_FRESH_S high.
 #   6. a chain card (ops/contracts/hour.md § 6, T-303): 13 points with three valid steps is filed ready
 #      with its steps kept, and drift has nothing to say. Its four refusals (no steps, steps adding to 12,
 #      a step of 8, points 21) sit in 4 with the rest.
@@ -51,6 +57,7 @@
 FIX="$(mktemp -d)"
 trap 'rm -rf "$FIX"' EXIT
 export HOME="$FIX/home" USERPROFILE="$FIX/home" POLARIS_AWAKE_HOME="$FIX/awake"; mkdir -p "$HOME"
+export POLARIS_MARK_FRESH_S=4000000000
 export CLAUDE_CODE_SESSION_ID=new-task-sid
 ST="$HOME/.claude/polaris/model-state/$CLAUDE_CODE_SESSION_ID"
 KIT="$(pwd)/kit/ops/polaris"
@@ -205,6 +212,10 @@ mkdir -p "${ST%/*}"; printf '1\n' > "$ST.approved"
 run "$D/b1.md" "$D/q1.md"
 run "$D/b2.md"
 echo "approval file:"; sed 's/^/  /' "$ST.approved"
+# 7.4.0 approve-once: the same calls now write the plan record (approve-once.md § 2.1) — stdout above is
+# byte-unchanged, the one approved: line per plan is stderr, and the rows ride the call's one board commit
+echo "plan records:"; for s in p q; do echo "  $s:"; awk -F'\t' -v OFS='\t' '$1 == "approved" { $5 = "WHO" } { sub(/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/, "DATE"); print "    " $0 }' "ops/board/approvals/$s.tsv"; done
+echo "in the last board commit: $(git show --name-only --format= refs/heads/polaris/board | grep -c '^ops/board/approvals/')"
 echo "== 6. a chain card (ops/contracts/hour.md § 6)"
 run "$D/ch13.md"
 f="$(grep -l '^title: a chain card$' ops/board/*/T-*.md)"; echo "filed in: ${f%/*}"; sed -n '/^steps:/,/^---/p' "$f"

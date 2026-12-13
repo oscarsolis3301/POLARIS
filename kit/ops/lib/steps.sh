@@ -4,10 +4,12 @@
 # release tag, public release) and `content` (user-facing text or screenshots that ship as drafted).
 # They live on the board, one file per plan: ops/board/steps/<slug>.tsv, one TAB-separated row each:
 #   <n>  <kind>  <what>  <cmd or ->  <state>
-# state: `recorded` (added, not approved) · `approved: <who>, <date>` (approve --plan <slug> was given
+# state: `recorded` (added, not approved) · `approved: <who>, <date>` (the plan's yes was recorded
 # while the row existed) · `done` · `failed: <rc>`. Only the first word of state is ever matched.
-# Every write is ONE board commit through mutex_on + board_commit, like note/grant. Auto-mode arming
-# never writes this file: only `approve --plan` (a human's yes, refused on feat/*) approves a row.
+# Every write is ONE board commit through mutex_on + board_commit, like note/grant. Two paths approve a
+# row, both through _steps_approve: `approve --plan` (a human's yes, refused on feat/*), and `new` when
+# it creates the plan record from a plan-mode session mark (approve-once.md § 2.1). Auto-mode arming
+# approves none: no plan was shown, so no step was listed.
 
 _steps_file() { # _steps_file <slug> — the plan's step file path; refuses a slug outside [A-Za-z0-9._-]
   case "${1:-}" in ''|*[!A-Za-z0-9._-]*) die "step: '${1:-}' is not a plan slug (letters, digits, . _ -)";; esac
@@ -24,7 +26,8 @@ _steps_set() { # _steps_set <file> <n> <state> — rewrite row <n>'s state in pl
     && mv -f "$tmp" "$1" || { rm -f "$tmp"; die "step: could not write $1"; }
 }
 
-_steps_approve() { # _steps_approve <slug> <who> <day> — approve --plan's half (§ 14.1): every row that
+_steps_approve() { # _steps_approve <slug> <who> <day> — the plan yes's half (§ 14.1; approve --plan, or new
+  # creating the plan record from a plan-mode mark — approve-once.md § 2.1): every row that
   # is `recorded` or `failed` right now becomes `approved: <who>, <day>`. Caller holds the mutex and
   # makes the board commit. Sets _STEPS_K (rows approved). A missing file → 0, nothing written.
   local f; f="$(_steps_file "$1")"; _STEPS_K=0
