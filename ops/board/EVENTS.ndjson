@@ -2277,3 +2277,5 @@
 {"ts":1797146978,"ev":"grant","id":"T-434","who":"oscar@Dino","note":"ops/tests/rules-health.cmd"}
 {"ts":1797146981,"ev":"done","id":"T-444","who":"oscar@Dino","note":"","pts":5}
 {"ts":1797146983,"ev":"amend","id":"T-434","who":"oscar@Dino","note":"verify[3]"}
+{"ts":1797147040,"ev":"handoff","id":"T-435","who":"oscar@Dino","note":""}
+{"ts":1797147041,"ev":"hold","id":"T-435","who":"oscar@Dino","note":""}
