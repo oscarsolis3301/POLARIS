@@ -65,18 +65,16 @@ installed: yes
 == 4. here: a clean review of the tree that is handed off lands at handoff
   handoff rc=0
   check: verify[1] — rc 0 — 1
-  review: T-007 needs a separate reviewer before it lands (round 2 of 3) — conductor: spawn a REVIEWER (bash ops/polaris route --role REVIEWER); no subagent tool: bash ops/polaris next names it
   approved: T-007 lands on plan rv's approval (risk: high) — the close names it
   landed: 1 · self-land: 1 · failed: 0
-  column: review · stamp: pending 2 · away-yes events: 1
+  column: review · stamp:  · away-yes events: 1
   the lane busy (queued, nothing landed): no approved: line and no away-yes event
   T-008 ready — nothing to wait for
   handoff rc=3
   queued: integration lane busy — other@host holds it (Nm) — re-run when the lane frees; a conductor polls at wave boundaries
   check: verify[1] — rc 0 — 1
-  review: T-008 needs a separate reviewer before it lands (round 2 of 3) — conductor: spawn a REVIEWER (bash ops/polaris route --role REVIEWER); no subagent tool: bash ops/polaris next names it
   landed: 0 · self-land: 1 · failed: 0
-  column: review · stamp: pending 2 · away-yes events: 0
+  column: review · stamp:  · away-yes events: 0
 == 5. away (auto mode): a clean current review lands at handoff too
 presence: away
   T-009 ready — nothing to wait for
@@ -84,10 +82,9 @@ presence: away
   approved: plan rva — the owner's yes (auto) is on record; it covers every card of this plan, whenever it is filed
   handoff rc=0
   check: verify[1] — rc 0 — 1
-  review: T-009 needs a separate reviewer before it lands (round 2 of 3) — conductor: spawn a REVIEWER (bash ops/polaris route --role REVIEWER); no subagent tool: bash ops/polaris next names it
   approved: T-009 lands on plan rva's approval (risk: high) — the close names it
   landed: 1 · self-land: 1 · failed: 0
-  column: review · stamp: pending 2 · away-yes events: 1
+  column: review · stamp:  · away-yes events: 1
   and with no review, away: it waits
   handoff rc=0
   check: verify[1] — rc 0 — 1
@@ -99,10 +96,9 @@ presence: away
   T-011 ready — nothing to wait for
   handoff rc=0
   check: verify[1] — rc 0 — 1
-  review: T-011 needs a separate reviewer before it lands (round 2 of 3) — conductor: spawn a REVIEWER (bash ops/polaris route --role REVIEWER); no subagent tool: bash ops/polaris next names it
   set aside: T-011 waits in review/ — autonomy: standard; the rest goes on. The owner's one yes for the plan: bash ops/polaris approve --plan rv -m "<their words>"
   landed: 0 · self-land: 0 · failed: 0
-  column: review · stamp: pending 2 · away-yes events: 0
+  column: review · stamp:  · away-yes events: 0
 == 7. the review lib missing: a gated card fails closed, a normal card is untouched
   T-012 ready — nothing to wait for
   T-013 ready — nothing to wait for

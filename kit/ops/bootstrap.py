@@ -110,6 +110,10 @@ _NARROW_VERBS = (
     "find", "show", "hops", "help", "beat",
     "bg wait", "bg status", "bg tail",
 )
+# The dispatched verbs deliberately NOT pre-approved — each one's why is in the comment above
+# _NARROW_VERBS. A new verb goes in one of the two tuples (handoff refuses one named in neither).
+# Data only: no setup code reads it, so --setup writes exactly what it wrote before.
+_NARROW_EXCLUDED = ("bg", "watch", "approve", "unblock", "uninstall", "reap", "step")
 # The two blanket rules every kit before 7.1 wrote. --setup removes exactly these strings, nothing else.
 _NARROW_OLD = ("Bash(bash ops/polaris:*)", "Bash(ops/polaris:*)")
 

@@ -10,9 +10,11 @@
 # finding, a set-aside round and an unreadable record, each with the contract's reason · a clean current
 # review lands at handoff, here and away, with approve-once's approved: line and ONE away-yes event
 # (a land that does not go through — the lane busy — writes neither),
-# and the stamp reads `pending 2` · autonomy: standard still refuses first · a missing review lib fails
+# and no new stamp is written (a clean review is not asked for again) · autonomy: standard still refuses first · a missing review lib fails
 # closed for a gated card and changes nothing for a normal one · `approve <ID> review` lands a waiting
 # high card and is refused on a normal card · a red verify line prints `check: verify[1] — rc 1 — …`.
+# 7.4.0 faster-lanes: a card whose review already passes gets no `pending <n+1>` stamp and no reviewer line (T-462,
+# review addition 2), so cases 4, 4-queued, 5 and 6 lose that line and their stamp is empty.
 KIT_DIR="$(pwd)/kit"
 FIX="$(mktemp -d)"
 trap 'rm -rf "$FIX"' EXIT

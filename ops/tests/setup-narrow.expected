@@ -14,6 +14,20 @@
    ops/polaris next                           allowed by Bash(ops/polaris next:*)
    bash ops/polaris bg status                 allowed by Bash(bash ops/polaris bg status:*)
    bash ops/polaris bg tail x                 allowed by Bash(bash ops/polaris bg tail:*)
+   excluded bash ops/polaris bg x             no allow rule
+   excluded ops/polaris bg x                  no allow rule
+   excluded bash ops/polaris watch x          no allow rule
+   excluded ops/polaris watch x               no allow rule
+   excluded bash ops/polaris approve x        no allow rule
+   excluded ops/polaris approve x             no allow rule
+   excluded bash ops/polaris unblock x        no allow rule
+   excluded ops/polaris unblock x             no allow rule
+   excluded bash ops/polaris uninstall x      no allow rule
+   excluded ops/polaris uninstall x           no allow rule
+   excluded bash ops/polaris reap x           no allow rule
+   excluded ops/polaris reap x                no allow rule
+   excluded bash ops/polaris step x           no allow rule
+   excluded ops/polaris step x                no allow rule
    old Bash(bash ops/polaris:*)     gone
    old Bash(ops/polaris:*)          gone
    user Bash(make:*)                1 time(s)

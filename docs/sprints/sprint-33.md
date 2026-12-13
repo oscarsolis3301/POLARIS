@@ -333,6 +333,30 @@ a file the kit does not ship. drift § 2.1 will advise on it; that is expected.
 - [ ] _kit_footprint_paths and uninstall name polaris-reviewer.md, not polaris-runner.md; agent-lists has one case per list.
 - [ ] card-map and agent-lists pin the above; speed-plan, heal-model-line, heal-design and update-pending re-pinned with the 7.4.0 header.
 
+## T-462 — handoff refuses while old words a card changed are still in files it does not own, and refuses a new CLI command that bootstrap.py neither pre-approves nor excludes
+points 9 · risk high · landed 6f130780 (2026-12-13) · claimed 2026-12-13
+files touched: kit/ops/bootstrap.py, kit/ops/lib/builder.sh, kit/ops/polaris, ops/contracts/faster-lanes-amend-T-462.md, ops/tests/handoff-words.cmd, ops/tests/handoff-words.expected, ops/tests/review-handoff.cmd, ops/tests/review-handoff.expected, ops/tests/setup-narrow.cmd, ops/tests/setup-narrow.expected
+
+### Why
+Two close-outs of about 17 minutes each were lost on 2026-12-12 (T-431, T-432) because a card changed
+a printed line that a golden elsewhere still pinned, and an old word cost ARC's early wave-1 PR. The
+setup-narrow golden caught a new command with no pre-approval decision only at the close-out.
+handoff now catches both on the card's own branch, before the card leaves active/ (contract § 4,
+§ 5): it searches the repo for the old words the card removed and lists every file outside the card
+that still holds them, refusing until each is owned or acknowledged with --ack-old; and it refuses a
+new dispatch arm in kit/ops/polaris that kit/ops/bootstrap.py does not name in _NARROW_VERBS or the
+new _NARROW_EXCLUDED tuple. The tuple is data only: setup writes byte-identical settings.
+
+Dependencies: T-446 is same-files (it owns builder.sh, kit/ops/polaris and cli-help.expected, and
+itself waits on T-436). This is the plan's longest chain: T-434 → T-436 → T-446 → T-462.
+If the harness refuses an edit to kit/ops/bootstrap.py (it refused a different one from a subagent
+in 2026-10), hand back with the refusal text; do not reword around it.
+
+### Acceptance
+- [ ] handoff-words pins: a removed printed line still in an unowned golden → the § 4 refusal; --ack-old clears it and the Notes line is written; a moved phrase is not listed; no phrase → silent.
+- [ ] handoff-words pins: a new arm in a fixture kit/ops/polaris not named in bootstrap.py → the § 5 refusal; named in either tuple → passes.
+- [ ] cli-help re-pinned (handoff usage and the watch line) with the 7.4.0 header.
+
 ## T-463 — the plan gate shows the two settings a run cannot change later - preflight --covers ends with the autonomy line and the lane cap line
 points 2 · risk normal · landed e2d212b1 (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/lib/pulse.sh, ops/tests/approve-once-list.cmd, ops/tests/approve-once-list.expected, ops/tests/covers-settings.cmd, ops/tests/covers-settings.expected, ops/tests/pulse-run.cmd, ops/tests/pulse-run.expected
@@ -464,7 +488,7 @@ Three changes to new (author.sh). The approval record's two low review findings 
 - [ ] new-note-card pins it all, new-task and approve-once-record re-pinned with the 7.4.0 header
 
 ## T-476 — test-map rows carry their own command and can be removed, the leftover-branch finding says when nothing is lost, and rules health in a worktree reads the worktree's own file
-points 5 · risk high · landed 70df1f54 (2026-12-13) · claimed 2026-12-13
+points 5 · risk high · landed 70df1f54 (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/lib/drift.sh, kit/ops/lib/qa.sh, kit/ops/lib/selftest/policy.sh, ops/contracts/no-dead-ends-amend-T-476.md, ops/tests/drift-dead-ends.cmd, ops/tests/drift-dead-ends.expected, ops/tests/drift-deps.cmd, ops/tests/qa-stamp.cmd, ops/tests/surfaces-scaffold.cmd, ops/tests/surfaces-scaffold.expected
 
 ### Why
