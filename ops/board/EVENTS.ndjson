@@ -2573,3 +2573,4 @@
 {"ts":1797164441,"ev":"done","id":"T-465","who":"oscar@Dino","note":"","pts":8}
 {"ts":1797164451,"ev":"done","id":"T-487","who":"oscar@Dino","note":"","pts":3}
 {"ts":1797164848,"ev":"grant","id":"T-462","who":"oscar@Dino","note":"ops/tests/setup-narrow.expected"}
+{"ts":1797164851,"ev":"grant","id":"T-462","who":"oscar@Dino","note":"ops/tests/review-handoff.cmd"}
