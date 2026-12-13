@@ -1,0 +1,89 @@
+# Sprint 33 — One yes runs the plan (POLARIS 7.4.0, wave 1) (2026-12-12–)
+
+## T-438 — a session can no longer end its turn on an approval question while the plan has work left; the Stop hook says to set that card aside and carry on
+points 3 · risk high · landed 7ed8e079 (2026-12-12) · claimed 2026-12-12
+files touched: kit/ops/hooks/handover-hook.sh, ops/contracts/approve-once.md, ops/tests/stop-approval.cmd, ops/tests/stop-approval.expected
+
+### Why
+Today a closing question with work left is bounced once, then let through ("ask again and you will
+be let through"), so a chat that asks "may I merge T-3812?" twice stops the run. Contract § 6: an
+approval question (the pinned pattern) is blocked on EVERY stop while `next` names build, integrate
+or promote, with the pinned reason naming `defer --ask` as the way to set an uncovered card aside.
+Other questions keep today's once-bounce; finish/tidy/wait/stop/resume are unchanged. Also change the
+integrate hop's tail about risk: high cards (§ 6). Cheapest test first: the pattern match runs only
+when `q=1`.
+
+### Acceptance
+- [ ] New golden stop-approval: "May I merge T-1?" with build left → blocked, twice in a row; "Which colour do you prefer?" → today's once-bounce; approval question at finish → allowed.
+- [ ] stop-question, stop-away, handover-stop re-pinned only where the new reason or tail shows.
+
+## T-439 — the plan gate lists exactly what the owner's yes covers - high-risk cards, schema, new dependencies, deletions, protected paths, outside steps and affected accounts
+points 6 · risk normal · landed 8e00c4db (2026-12-12) · claimed 2026-12-12
+files touched: kit/ops/lib/pulse.sh, kit/ops/lib/qa.sh, kit/ops/templates/TASK.md, ops/tests/approve-once-close.cmd, ops/tests/approve-once-close.expected, ops/tests/approve-once-list.cmd, ops/tests/approve-once-list.expected, ops/tests/finish-needs-you.cmd, ops/tests/finish-needs-you.expected, ops/tests/pulse-run.cmd, ops/tests/pulse-run.expected
+
+### Why
+The owner should see what his yes covers before he gives it. Add `preflight <slug> --covers
+[<draft.md>…]` (a flag on a pre-approved command — contract § 5) whose body is the private helper
+`_covers_list`, which finish (T-440) also calls. Drafts are read like `speed --plan` reads them, so the
+planner can show the list before any card is filed. Add the optional `affects:` list to the task
+template (no heading changes). Make preflight's `has no yes for` check count a card listed in its
+plan's record as covered (read the record format of § 1 yourself; do not call presence.sh helpers).
+
+### Acceptance
+- [ ] New golden approve-once-list: board cards + one draft → the § 5 lines in order; no risky card → the single `nothing beyond ordinary code changes` line; rc 0; read-only (board ref unchanged).
+- [ ] preflight without --covers is byte-unchanged for a board with no record (pulse-run).
+
+## T-441 — the conductor and planner role files say one yes covers the plan - risk and needs set before the gate, the covered list shown, nothing asked mid-run
+points 3 · risk normal · landed adf1f7e9 (2026-12-12) · claimed 2026-12-12
+files touched: kit/ops/roles/CONDUCTOR.md, kit/ops/roles/PLANNER.md
+
+### Why
+The role files must say what the code now does (contract § 2, § 5, § 6). CONDUCTOR.md: drop the step
+that tells the conductor to run `approve --plan` (line ~197) — `new` records the yes; a covered
+risk: high card lands, it is no longer "still relayed" (~120, 171, 180-183, 203-205, 282-287,
+330-335, 432-433); when approval came before cards existed, the first progress line after filing is
+`preflight <slug> --covers`; never end a turn on an approval question — set an uncovered card aside
+with `defer --ask`. PLANNER.md: set `risk:`, `needs:` and `affects:` on the drafts BEFORE the plan is
+shown (~45, step 0), show `preflight <slug> --covers <drafts>` under the heading
+`## What your yes covers` at the gate, and replace the "record it with approve" wording (~66-98) with
+the record `new` writes. No markdown heading may change (api-kit pins headings).
+
+### Acceptance
+- [ ] Both files agree with kit/CLAUDE.md and BUILDER.md as T-442 leaves them (same terms: plan record, covered, set aside).
+
+## T-442 — every other role file and the kit's CLAUDE.md, PROTOCOL.md and MANUAL.md say the same thing about one yes for the plan
+points 3 · risk normal · landed 0cc328e2 (2026-12-12) · claimed 2026-12-12
+files touched: kit/.claude/output-styles/polaris.md, kit/CLAUDE.md, kit/ops/MANUAL.md, kit/ops/PROTOCOL.md, kit/ops/dashboard.py, kit/ops/roles/BUILDER.md, kit/ops/roles/INIT.md, kit/ops/roles/INTEGRATOR.md, kit/ops/roles/SOLO.md, kit/ops/roles/TIDY.md
+
+### Why
+Today the kit contradicts itself: BUILDER.md says "risk: high tasks ALWAYS ask" (~42, 51, 87),
+kit/CLAUDE.md says "never run approve yourself" (~91) and lists merging risk: high as stop-and-ask
+(~95-103), PROTOCOL.md (~105), SOLO.md (~176-180, 204-211), INTEGRATOR.md, TIDY.md (~59, it runs
+`approve --plan`), INIT.md and MANUAL.md describe the per-card yes. Make each say contract § 2-§ 8:
+the plan's approval is recorded once by `new`, covers every card of the plan (merge, needs:, `ask`
+paths) here or away, an uncovered card is set aside and listed at the close; keep "never run approve
+yourself" true only for `ask` scopes outside a plan; `autonomy: standard` stays the opt-out. The
+dashboard chip "RISK: HIGH — human approves merge" becomes "RISK: HIGH — reviewed, lands on the
+plan's yes". Headings stay unchanged; you own api-kit.expected only in case one must change — say why.
+
+### Acceptance
+- [ ] grep over kit/ for "ALWAYS ask", "still relayed" and "human approves merge" finds nothing outside CHANGELOG history.
+
+## T-444 — proof helpers - checks can run in a clean copy of the exact commit, the tested tree is recorded, a new failure is re-run alone once, and a check's last line can be printed
+points 5 · risk normal · landed 95d88cfe (2026-12-12) · claimed 2026-12-12
+files touched: kit/ops/lib/check.sh, kit/ops/lib/workspace.sh, ops/tests/check-parallel.cmd, ops/tests/check-parallel.expected, ops/tests/proof-copy.cmd, ops/tests/proof-copy.expected
+
+### Why
+Part H: on a real run, untracked local build files turned a close-out red on tests that pass in a
+clean copy, and nothing proved that the tree that was tested is the tree that landed. This card builds
+the shared machinery (contract § 8.1-8.3) that the seal (T-445) and finish (T-447) call:
+_clean_copy_add / _clean_copy_drop beside wt_add in workspace.sh (a detached worktree under
+.polaris/clean/<label>; the same commands on Windows Git Bash, macOS and Linux), _proof_stamp /
+_proof_tested (.polaris/proof/tested.tsv), and in check.sh: _proof_retry (a new failure re-run once,
+alone, under the heavy slot), _last_line, the re-run-alone of a golden that went red in a parallel
+check batch, and check's root selection when started inside a clean copy. Reuse _check_run and
+_check_timer for anything timed; never write a second timer. Every function is `_`-prefixed.
+
+### Acceptance
+- [ ] New golden proof-copy (hermetic fixture repo): an untracked file in the checkout is absent in the clean copy; drop removes the copy and its worktree entry; a leftover of the same label is replaced; _proof_stamp then _proof_tested returns the tree, rc 1 for an unknown scope or a red row; _proof_retry prints the green-alone line for a command that fails only on its first run and the red-again line for one that always fails; _last_line skips blank lines and cuts at 160; check started inside a copy uses the copy's ops/tests.
+- [ ] Existing check goldens unchanged when nothing fails (the re-run-alone line appears only after a red golden).
