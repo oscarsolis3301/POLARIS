@@ -10,6 +10,8 @@
 # HERMETIC: one throwaway repo under mktemp -d, no remote, no session id, HOME, USERPROFILE and
 # POLARIS_AWAKE_HOME faked together. The hanging test writes its sleeper's pid to a file the golden
 # polls; no fixed sleep. No sha, date, pid or path printed.
+# 7.4.0 review-gate: each wave-check command ends with one `check: <label> — rc <n> — <last line>` line
+# (review-gate.md § 8.4); a timed-out command is never re-run alone.
 unset CLAUDE_CODE_SESSION_ID POLARIS_INT_TOKEN POLARIS_SEAL_NOCHECK POLARIS_HEAVY_TOKEN POLARIS_HEAVY_DIR POLARIS_SEAL_LIMIT
 KIT="$(pwd)/kit/ops/polaris"
 FIX="$(mktemp -d)"

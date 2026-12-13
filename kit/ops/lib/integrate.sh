@@ -17,6 +17,12 @@ cmd_kickback() { # Integrator: red merge → review→active with the failure no
 }
 
 cmd_audit() { # Integrator: ownership check of a review branch, from anywhere
+  # review-gate.md § 3.2: `audit <ID> --review …` is the reviewer's one way to record a round — the body
+  # is the review lib's; a missing lib fails closed (nothing is recorded without it).
+  case " $* " in *" --review "*)
+    declare -F _review_gate >/dev/null 2>&1 || . "$OPS_DIR/lib/review.sh" 2>/dev/null || true
+    declare -F _review_record >/dev/null 2>&1 || die "review lib missing (ops/lib/review.sh) — re-run the installer"
+    _review_record "$@"; return;; esac
   local id="${1:?usage: polaris audit <ID>}"
   local tf; tf="$(task_file "$id")" || die "no task file for $id"
   check_ownership "$tf" "feat/$id"
@@ -280,7 +286,59 @@ _verdicts_refresh() { # _verdicts_refresh — walk-away § 7: the layout verdict
   ( cmd_tune ) >/dev/null 2>&1 || true
 }
 
-_done_reland() { # _done_reland <ID> <task-file> <paths> — safe-landing.md § 5.2, PRIVATE to cmd_done.
+_landed_from() { # _landed_from <ID> [<ref>] — review-gate-amend-T-445 § 8: the `Landed-from:` TRAILER of the
+  # newest [<ID>] commit on <ref> (default $BASE) that carries one — the commit the card was landed FROM,
+  # the one its gate checked. Read by git's own trailer parser (the message's last paragraph), never by
+  # a line match: the body copies the card's `## Why` verbatim, and a Why line `Landed-from: <x>` must
+  # never count. A re-land commit carries none, so the squash's own trailer is found below it. rc 1 =
+  # none. One git log, one awk; the subject must END with [<ID>]; the value must be a full hex id.
+  local id="$1" ref="${2:-$BASE}" lf
+  lf="$(git -C "$PRIMARY" log --fixed-strings --grep "[$id]" \
+      --format='%x01%s%x02%(trailers:key=Landed-from,valueonly,separator=%x20)' "$ref" -- 2>/dev/null | tr -d '\r' \
+    | awk -v k="[$id]" '
+      substr($0, 1, 1) != "\001" { next }
+      { i = index($0, "\002"); s = substr($0, 2, i - 2); v = substr($0, i + 1)
+        if (length(s) < length(k) || substr(s, length(s) - length(k) + 1) != k) next
+        n = split(v, w, " "); if (n == 0) next
+        x = w[n]; if (x ~ /^[0-9a-f]+$/ && (length(x) == 40 || length(x) == 64)) { print x; exit } }')"
+  [ -n "$lf" ] || return 1
+  printf '%s\n' "$lf"
+}
+
+_landed_net() { # _landed_net <ID> [<taskfile>] — review-gate-amend-T-445 § 8: sets _LN_FROM (the commit
+  # to read the card's content from, or empty = the branch as before) and _LN_BAD/_LN_RC from
+  # landed_content_ok. A card that is not `risk: high` is untouched (part F): the branch tip, as before,
+  # so a fix handed off after the squash still heals (safe-landing v1.1 § E). A GATED card whose branch
+  # moved after it landed: the later commit is read only when the land gate passes for it NOW (approved,
+  # reviewed clean at exactly that tree); otherwise ONE line says so and only the landed commit
+  # (Landed-from:) counts — the unread commit is never re-landed onto the base.
+  local id="$1" tf="${2:-}" t lf r
+  _LN_BAD=""; _LN_RC=0; _LN_FROM=""
+  [ -n "$tf" ] || tf="$(task_file "$id" 2>/dev/null)" || tf=""
+  if [ -n "$tf" ] && [ "$(fm_get risk "$tf" 2>/dev/null || true)" = high ]; then
+    # amend-T-445 § 8 (round 2): a gated card with no Landed-from: trailer has nothing to prove — never
+    # the branch, which may hold commits nobody reviewed
+    lf="$(_landed_from "$id")" || { _LN_RC=2; return 0; }
+    t="$(git -C "$PRIMARY" rev-parse -q --verify "refs/heads/feat/$id^{commit}" 2>/dev/null)" \
+      || t="$(git -C "$PRIMARY" rev-parse -q --verify "refs/remotes/origin/feat/$id^{commit}" 2>/dev/null)" || t=""
+    if [ -n "$t" ] && [ "$t" != "$lf" ]; then
+      if r="$(_land_gate "$tf" "$t" plain 2>/dev/null)"; then
+        _LN_FROM="$t"
+      else
+        _LN_FROM="$lf"
+        printf '⚠ feat/%s moved after it landed (landed %.7s, now %.7s) — only what landed counts; the later commit lands only through its own review\n' "$id" "$lf" "$t"
+      fi
+    else
+      _LN_FROM="$lf"
+    fi
+    _LN_BAD="$(landed_content_ok "$id" "$BASE" "$_LN_FROM")" || _LN_RC=$?
+    return 0
+  fi
+  _LN_BAD="$(landed_content_ok "$id")" || _LN_RC=$?
+  return 0
+}
+
+_done_reland() { # _done_reland <ID> <task-file> <paths> [<feat-sha>] — safe-landing.md § 5.2, PRIVATE to cmd_done.
   # Runs in a subshell cd'd to the primary, under the lease cmd_done holds: wave_on and cmd_seal both
   # re-enter it, and INT_TOOK=0 here means nothing in this subshell can ever release it. Restores each
   # mismatching path from the feat tip on today's wave (git rm for a path the tip deleted), makes ONE
@@ -289,12 +347,18 @@ _done_reland() { # _done_reland <ID> <task-file> <paths> — safe-landing.md § 
   # every failure after wave_on puts the wave back where it stood and returns to $BASE. The seal is a
   # child (`$SELF seal`, re-entering by the exported token) exactly as self_land runs it: this body
   # sits in cmd_done's `( … ) || rc`, where bash ignores set -e for anything run in-process.
+  # <feat-sha> (review-gate-amend-T-445 § 8): restore from the commit the card LANDED from, never the
+  # branch tip — a commit made to feat/<ID> after the land never rides a re-land onto the base.
   local id="$1" tf="$2" bad="$3" feat subj n keep gone pre nl oifs
   INT_TOOK=0
   nl='
 '
-  feat="$(git rev-parse -q --verify "refs/heads/feat/$id^{commit}" 2>/dev/null)" \
-    || feat="$(git rev-parse -q --verify "refs/remotes/origin/feat/$id^{commit}" 2>/dev/null)" || return 1
+  if [ -n "${4:-}" ]; then
+    feat="$(git rev-parse -q --verify "$4^{commit}" 2>/dev/null)" || return 1
+  else
+    feat="$(git rev-parse -q --verify "refs/heads/feat/$id^{commit}" 2>/dev/null)" \
+      || feat="$(git rev-parse -q --verify "refs/remotes/origin/feat/$id^{commit}" 2>/dev/null)" || return 1
+  fi
   # dirty tree → park + caveat, exactly as land does (the wave checkout needs the dirt gone)
   if ! git diff --quiet || ! git diff --cached --quiet; then
     park "re-land $id" || return 1
@@ -427,13 +491,15 @@ EOF
   # 2 (nothing to prove) → nothing printed, nothing committed: the normal path, byte for byte. A
   # mismatch re-lands only the missing paths through a wave + seal, then re-checks; still missing →
   # ONE ⛔ line and rc 1, with the task left in review/ and feat/$id kept, because it is the only copy.
-  local lc_bad lc_rc=0
-  lc_bad="$(landed_content_ok "$id")" || lc_rc=$?
+  local lc_bad lc_rc=0 lc_from
+  _landed_net "$id" "$tf"; lc_bad="$_LN_BAD"; lc_rc="$_LN_RC"; lc_from="$_LN_FROM"
   if [ "$lc_rc" -eq 1 ]; then
     printf '⚠ %s did not fully arrive — re-landing
 ' "$id"
-    ( cd "$PRIMARY" && _done_reland "$id" "$tf" "$lc_bad" ) || true
-    lc_rc=0; lc_bad="$(landed_content_ok "$id")" || lc_rc=$?
+    ( cd "$PRIMARY" && _done_reland "$id" "$tf" "$lc_bad" "$lc_from" ) || true
+    lc_rc=0
+    if [ -n "$lc_from" ]; then lc_bad="$(landed_content_ok "$id" "$BASE" "$lc_from")" || lc_rc=$?
+    else lc_bad="$(landed_content_ok "$id")" || lc_rc=$?; fi
     if [ "$lc_rc" -eq 1 ]; then
       die "$id still missing from $BASE: $(printf '%s
 ' "$lc_bad" | awk 'NR <= 5 { printf "%s%s", (NR > 1 ? " " : ""), $0 } END { if (NR > 5) printf " +%d more", NR - 5 }') — branch feat/$id kept"
@@ -693,6 +759,92 @@ suite_stamp_carry() { # suite_stamp_carry <tested-sha> <scope> — T-123 (verifi
   return 0
 }
 
+_land_hand() { # _land_hand <taskfile> <scope> — rc 0 when the card carries the owner's HAND-recorded
+  # entry for <scope>: approved_entries prints it as exactly `<scope>|-` (the shape `approve <ID>
+  # <scope> -m` writes). A plan-stamped entry never counts (review-gate-amend-T-443 § 2, amend-T-445).
+  local ap ent
+  declare -F approved_entries >/dev/null 2>&1 || return 1
+  ap="$(approved_entries "$1" 2>/dev/null)" || return 1
+  while IFS= read -r ent; do
+    [ "$ent" = "$2|-" ] && return 0
+  done <<EOF
+$ap
+EOF
+  return 1
+}
+
+_land_announce() { # _land_announce <taskfile> <ID> — prints approve-once § 4's `approved:` line when <ID> is
+  # risk: high and plan_covers passes THROUGH its plan's record (the same test as builder.sh
+  # _handoff_away_yes), unless the lease was taken by self_land for this card — it prints the line and
+  # writes the event itself. Nothing otherwise (a hand-entry card, autonomy: standard, an ungated card).
+  local tf="$1" id="$2" why=""
+  [ "$(fm_get risk "$tf" 2>/dev/null || true)" = high ] || return 0
+  plan_covers "$tf" >/dev/null 2>&1 || return 0
+  _plan_record_covers "$tf" || return 0
+  read -r why < "$LOCKS/.int-lease/why" 2>/dev/null || why=""
+  [ "$why" = "self-land $id" ] && return 0
+  printf 'approved: %s lands on plan %s'"'"'s approval (risk: high) — the close names it\n' "$id" "$_PLAN_REC_SLUG"
+}
+
+_land_refuse() { # _land_refuse <ID> <reasons> — one `⛔ land refused: <ID> — <reason>` line per reason, exit 1
+  local l
+  while IFS= read -r l; do
+    [ -n "$l" ] && printf '⛔ land refused: %s — %s\n' "$1" "$l" >&2
+  done <<EOF
+$2
+EOF
+  exit 1
+}
+
+_land_gate() { # _land_gate <taskfile> <tip> <plain|express> — review-gate.md § 4 + amend-T-445: rc 0 =
+  # may land · rc 1 + ONE reason line on stdout (the caller prints `land refused: <ID> — <reason>`).
+  # A card that is not `risk: high` returns 0 at once, nothing asked (part F: byte-unchanged). A gated
+  # card: the approval first — plan_covers rc 0; for plain land ONLY, when plan_covers refused with
+  # exactly `autonomy: standard`, the owner's hand-recorded `merge` entry also counts — then
+  # _review_gate, then the tree the review read must be the tree of <tip>, the exact commit the caller
+  # merges. Every doubt (no lib, no temp file, an empty record tree) is a refusal.
+  local tf="$1" tip="$2" mode="${3:-plain}" id r tt nl=$'\n'
+  [ "$(fm_get risk "$tf" 2>/dev/null || true)" = high ] || return 0
+  id="${tf##*/}"; id="${id%.md}"
+  if ! r="$(plan_covers "$tf" 2>/dev/null)"; then
+    if [ "$mode" = plain ] && [ "$r" = "autonomy: standard" ]; then
+      # amend-T-445 § 2: the owner's hand entries stand in for plan_covers here — `merge`, and one
+      # `need:<v>` per known value of the card's needs: list (schema, dependency, delete). One reason
+      # line per missing entry, all of them at once.
+      tt=""
+      _land_hand "$tf" merge || tt="autonomy: standard — the owner's yes is needed: bash ops/polaris approve $id merge -m \"<their words>\""
+      while IFS= read -r r; do
+        case "$r" in schema|dependency|delete) ;; *) continue;; esac
+        _land_hand "$tf" "need:$r" && continue
+        tt="${tt:+$tt$nl}autonomy: standard — the owner's yes is needed for need:$r: bash ops/polaris approve $id need:$r -m \"<their words>\""
+      done <<EOF
+$(fm_list needs "$tf" 2>/dev/null || true)
+EOF
+      [ -z "$tt" ] || { printf '%s\n' "$tt"; return 1; }
+    else
+      printf '%s\n' "${r:-plan_covers refused — fail closed}"; return 1
+    fi
+  fi
+  declare -F _review_gate >/dev/null 2>&1 || . "$OPS_DIR/lib/review.sh" 2>/dev/null || true
+  declare -F _review_gate >/dev/null 2>&1 || { printf '%s\n' "review lib missing (ops/lib/review.sh) — re-run the installer"; return 1; }
+  _RV_TREE=""; _RV_N=""
+  r="$(mktemp 2>/dev/null)" || { printf '%s\n' "review record unreadable — fail closed"; return 1; }
+  # a STATEMENT, never $( ): the _RV_* the gate read must survive into this frame
+  if ! _review_gate "$tf" > "$r" 2>/dev/null; then
+    tt="$(sed -n 1p "$r" 2>/dev/null)"; rm -f "$r"
+    printf '%s\n' "${tt:-review record unreadable — fail closed}"; return 1
+  fi
+  rm -f "$r"
+  # the owner's override (§ 4.1) passes before any record is read: there is no reviewed tree to match
+  _land_hand "$tf" review && return 0
+  tt="$(git -C "$PRIMARY" rev-parse -q --verify "$tip^{tree}" 2>/dev/null)" || tt=""
+  if [ -z "$tt" ] || [ -z "${_RV_TREE:-}" ] || [ "$tt" != "$_RV_TREE" ]; then
+    printf 'review is stale — feat/%s changed since round %s was read\n' "$id" "${_RV_N:-?}"
+    return 1
+  fi
+  return 0
+}
+
 cmd_land() { # land <ID> — Integrator, primary checkout, ON the integrate branch: audit, then
   # squash feat/<ID> into exactly ONE commit whose message comes from the task file. Makes NO
   # board write, NO evt, NO board commit — a red task unwinds with a single
@@ -727,6 +879,10 @@ cmd_land() { # land <ID> — Integrator, primary checkout, ON the integrate bran
   fi
   local tf; tf="$(task_file "$id" review)" || { int_off; die "$id is not in review/ — only handed-off work lands"; }
   local tip; tip="$(git rev-parse -q --verify "refs/heads/feat/$id")" || { int_off; die "no local branch feat/$id"; }
+  # review-gate.md § 4: a gated card is refused here, before park/wave_on, so nothing moves. The gate
+  # checks the reviewed tree against $tip — the sha resolved ONCE above — and everything below (audit,
+  # squash) reads $tip, never the name feat/<ID>: a commit made to the branch after this answer cannot land.
+  local lgr; lgr="$(_land_gate "$tf" "$tip" plain)" || { int_off; _land_refuse "$id" "$lgr"; }
   # dirty tree → park + caveat + proceed (BEFORE wave_on — the checkout needs the dirt gone);
   # park refused → the old die verbatim, tree untouched.
   if ! git diff --quiet || ! git diff --cached --quiet; then
@@ -750,8 +906,8 @@ cmd_land() { # land <ID> — Integrator, primary checkout, ON the integrate bran
     return 0
   fi
   # audit BEFORE any merge — ownership + rules on the feat branch, exactly as `polaris audit`
-  check_ownership "$tf" "feat/$id"
-  check_rules "feat/$id" "$id"     # ID threaded: an `ask` rule cleared by <ID>'s approved: list
+  check_ownership "$tf" "$tip"
+  check_rules "$tip" "$id"         # ID threaded: an `ask` rule cleared by <ID>'s approved: list
   # build the message BEFORE the merge, so no failure path can strand staged state
   local msgf; msgf="$(mktemp)"
   cmd_task_commit_msg "$tf" > "$msgf"
@@ -762,7 +918,7 @@ cmd_land() { # land <ID> — Integrator, primary checkout, ON the integrate bran
   # surfaces, then kick back. --express shares this path (one fix, both). (clean-history v2.2)
   local mergeerr
   mergeerr="$(mktemp)"
-  if ! git merge --squash -q "feat/$id" >/dev/null 2>"$mergeerr"; then
+  if ! git merge --squash -q "$tip" >/dev/null 2>"$mergeerr"; then
     cat "$mergeerr" >&2                 # real conflict output stays visible on the failure path
     rm -f "$mergeerr"
     git reset -q --hard                 # restore the integrate HEAD, tree clean
@@ -782,8 +938,20 @@ cmd_land() { # land <ID> — Integrator, primary checkout, ON the integrate bran
   # re-stamp the lease after the land (worktree-liveness.md § steals): a drain of many tasks, or a
   # slow suite around this one, must never let an ALIVE integrator look abandoned to the steal.
   [ -n "${INT_HELD:-}" ] && date +%s > "$LOCKS/.int-lease/epoch" 2>/dev/null || true
+  # amend-T-445 § 9: a covered high-risk card landed by the lane (after its clean review) gets approve-once
+  # § 4's line and ONE away-yes event here, after the land went through. self_land prints both itself on
+  # the handoff path, so under its lease (why `self-land <ID>`) land stays silent — once per landing.
+  local ann; ann="$(_land_announce "$tf" "$id")"
+  if [ -n "$ann" ]; then
+    mutex_on
+    evt away-yes "$id"
+    board_commit "chore(board): away-yes $id"
+    sync_board
+    mutex_off              # the EXIT trap stays: int_on armed on_die for the lease still held
+  fi
   [ -n "$land_had" ] || int_off        # our lane work is done; a nested (express) hold stays held
   say "landed $id on $br — $(git log -1 --format=%s)"
+  [ -z "$ann" ] || printf '%s\n' "$ann"
   note "goes red on the suite? unwind: git reset --hard HEAD~1   ·   bounce: polaris kickback $id -m \"<why>\""
 }
 
@@ -817,6 +985,10 @@ cmd_land_express() { # land --express <ID> — ops/contracts/express-lane.md: th
   in_primary || die "express runs in the primary checkout — cd \"$PRIMARY\" first"
   local br; br="$(git rev-parse --abbrev-ref HEAD)"
   [ "$br" = "$BASE" ] || die "express starts ON $BASE — you are on $br"
+  # review-gate.md § 4: after every express refusal, the review gate — before the lease and the wave, so a refused card moves
+  # nothing. cmd_land asks it again against the one tip it merges (the tree match lives there).
+  ex="$(_land_gate "$tf" "$(git rev-parse -q --verify "refs/heads/feat/$id" 2>/dev/null || true)" express)" \
+    || _land_refuse "$id" "$ex"
   # step 0 (express-lane v2, shared-checkout): the integration lease. The four refusals above
   # stay BEFORE it on purpose — a doomed express must refuse instantly, never queue on a busy
   # lane. Busy past the bounded wait → int_on's `queued: ` line + rc 3, nothing mutated.
@@ -1254,7 +1426,7 @@ _wc_baseline() { # _wc_baseline <date> <command> <output-file> <wave rc> <limit 
   # listed at the end of <output-file> · rc 2 = not compared, the why at the end of <output-file>. Never
   # green by default: no merge base, no scratch worktree, a base run that timed out, another exit code or
   # an output with no failure in it all stay red.
-  local date="$1" c="$2" out="$3" wrc="$4" lim="$5" sha h dir bf wt bo bp t0 tl tm late="" brc=0 why="" iw nw nn
+  local date="$1" c="$2" out="$3" wrc="$4" lim="$5" root="${6:-}" sha h dir bf wt bo bp t0 tl tm late="" brc=0 why="" iw nw nn
   sha="$(git merge-base "$BASE" "integrate/$date" 2>/dev/null)" || sha=""
   if [ -z "$sha" ]; then
     printf 'baseline: not compared — no merge base of %s and the wave\n' "$BASE" >> "$out"; return 2
@@ -1301,7 +1473,7 @@ _wc_baseline() { # _wc_baseline <date> <command> <output-file> <wave rc> <limit 
     if [ -n "$why" ]; then printf 'baseline: not compared — %s\n' "$why" >> "$out"; return 2; fi
   fi
   brc="$(head -1 "$bf" | sed 's/^# rc //')"
-  iw="$(mktemp)"; _wc_ids "$out" "$PRIMARY" > "$iw"
+  iw="$(mktemp)"; _wc_ids "$out" ${root:+"$root"} "$PRIMARY" > "$iw"   # the copy first: it sits under $PRIMARY
   nw="$(grep -c . "$iw" || true)"
   if [ "$nw" -eq 0 ]; then
     why="its output names no failure"
@@ -1331,6 +1503,51 @@ _wc_baseline() { # _wc_baseline <date> <command> <output-file> <wave rc> <limit 
   return 1
 }
 
+_wc_copy_on() { # _wc_copy_on <label> <commit> — review-gate.md § 8.1 for the wave check: a clean copy of
+  # <commit> (workspace.sh _clean_copy_add), its dir in _WC_DIR and exported as POLARIS_CLEAN_COPY. Every
+  # way out drops it: _wc_copy_off on the green and red paths; INT/TERM/HUP through _wc_sig; and any
+  # other exit (a die anywhere while it is up) through _wc_exit, which wraps the EXIT trap already set
+  # (the lease's on_die) and then runs it. rc 1, nothing left behind, when the copy cannot be made.
+  local f
+  _WC_DIR="$(_clean_copy_add "$1" "$2")" || { _WC_DIR=""; return 1; }
+  _WC_COPY="$1"; _WC_TRAP=""; _WC_EXIT_CMD=""
+  export POLARIS_CLEAN_COPY="$_WC_DIR"
+  # the EXIT trap as it stands, read in THIS shell (a redirect, never $( ): a subshell resets traps)
+  f="$_WC_DIR.trap"
+  if trap -p EXIT > "$f" 2>/dev/null; then _WC_TRAP="$(cat "$f" 2>/dev/null)"; fi
+  rm -f "$f"
+  # `trap -- '<cmd>' EXIT` → <cmd>, unquoted by the shell itself (eval of the line trap -p printed)
+  [ -z "$_WC_TRAP" ] || eval "_wc_grab ${_WC_TRAP#trap }"
+  trap '_wc_exit' EXIT
+  trap '_wc_sig 130' INT; trap '_wc_sig 143' TERM; trap '_wc_sig 129' HUP
+  return 0
+}
+
+_wc_grab() { _WC_EXIT_CMD="${2:-}"; } # _wc_grab -- <cmd> EXIT — the command part of a `trap -p` line
+
+_wc_copy_off() { # _wc_copy_off — drop the wave check's clean copy, if one is up, and put the traps back
+  [ -n "${_WC_COPY:-}" ] || return 0
+  trap - INT TERM HUP
+  if [ -n "${_WC_TRAP:-}" ]; then eval "$_WC_TRAP"; else trap - EXIT; fi
+  _clean_copy_drop "$_WC_COPY"
+  _WC_COPY=""; _WC_DIR=""; _WC_TRAP=""; unset POLARIS_CLEAN_COPY
+  return 0
+}
+
+_wc_exit() { # the EXIT trap while the copy is up: drop it, then run the trap it replaced
+  local c="${_WC_EXIT_CMD:-}"
+  _wc_copy_off >&2
+  _WC_EXIT_CMD=""
+  [ -z "$c" ] || eval "$c"
+}
+
+_wc_sig() { # _wc_sig <rc> — a signal while the copy is up: stop the running command, drop the copy, exit
+  [ -z "${_WC_PID:-}" ] || _bgwatch_kill "$_WC_PID" 2>/dev/null || true
+  _WC_PID=""
+  _wc_copy_off >&2
+  exit "$1"
+}
+
 _seal_wave_check() { # _seal_wave_check <date> <subjects> [<no-check why>] — THE WAVE CHECK
   # (ops/contracts/smooth.md § 3). Before a wave merges, the tests covering what it changed run ONCE,
   # from $PRIMARY with integrate/<date> checked out, under the lease cmd_seal holds and the machine's
@@ -1342,13 +1559,20 @@ _seal_wave_check() { # _seal_wave_check <date> <subjects> [<no-check why>] — T
   local date="$1" subjects="$2" why="${3:-}" tcmd tip sf wf s1="" s2="" s3="" w1="" w2="" w3="" junk bad=0
   local ids id tf csf mf rel skip_raw nf p dline depth dwhy unm=0 ecmds="" rows row rest c nl sel="" selok=0 need=0
   local newest=0 now pend="" pids="" it ie run="" line kind out k=0 nr=0 whole="" heavy="" f2 pnew wc m
-  local lss="" lim wp t0 tl off sz late wrc
+  local lss="" lim wp t0 tl off sz late wrc wdir setup label
   nl=$'\n'
-  _WC_LINE=""
-  if [ -n "$why" ]; then note "wave check: skipped by hand — $why"; return 0; fi
+  _WC_LINE=""; _WC_RAN=""
   tcmd="$(cfg test "")"
-  [ -n "$tcmd" ] || return 0
-  [ -z "${POLARIS_SEAL_NOCHECK:-}" ] || return 0       # the re-land child seal: its parent checked
+  if [ -n "$why" ]; then
+    # review-gate.md § 8.3: a seal waived by hand still runs the TARGETED checks — the SURFACES-selected
+    # commands for the wave's changed paths, never the whole test: — and a red one keeps the wave open.
+    if [ -z "$tcmd" ] || [ -n "${POLARIS_SEAL_NOCHECK:-}" ]; then
+      printf 'wave check: skipped by hand — %s; the targeted checks still run (0)\n' "$why"; return 0
+    fi
+  else
+    [ -n "$tcmd" ] || return 0
+    [ -z "${POLARIS_SEAL_NOCHECK:-}" ] || return 0       # the re-land child seal: its parent checked
+  fi
   tip="$(git rev-parse -q --verify "refs/heads/integrate/$date^{commit}" 2>/dev/null || true)"
   sf="$PRIMARY/.polaris/suite-stamp"; wf="$PRIMARY/.polaris/wave-check"
   if [ -s "$sf" ]; then read -r s1 s2 s3 junk < "$sf" || true; fi
@@ -1363,7 +1587,7 @@ EOF
     bad=1
   fi
   [ "$bad" -eq 0 ] || { w1=""; w2=0; w3="-"; }          # malformed = no stamp
-  if [ -n "$tip" ] && { [ "$tip" = "$s1" ] || [ "$tip" = "$w1" ] || [ "$tip" = "${_WC_PROVEN:-}" ]; }; then
+  if [ -z "$why" ] && [ -z "${_WC_FORCE:-}" ] && [ -n "$tip" ] && { [ "$tip" = "$s1" ] || [ "$tip" = "$w1" ] || [ "$tip" = "${_WC_PROVEN:-}" ]; }; then
     say "wave check — already green at $(printf '%.7s' "$tip")"
     return 0
   fi
@@ -1388,7 +1612,9 @@ EOF
   dline="$(depth_for "$@" < "$csf")"
   depth="${dline%%$POLARIS_TAB*}"; dwhy="${dline#*$POLARIS_TAB}"
   case "$depth" in none|look|ui)
-    note "wave check: skipped — $depth: $dwhy"; rm -f "$csf" "$mf"; return 0;;
+    rm -f "$csf" "$mf"
+    if [ -n "$why" ]; then printf 'wave check: skipped by hand — %s; the targeted checks still run (0)\n' "$why"; return 0; fi
+    note "wave check: skipped — $depth: $dwhy"; return 0;;
   esac
   # mapped vs unmapped: a path with ≥ 1 SURFACES row is mapped; the explicit (non-`-`) cmd of every
   # row a mapped path matches is kept, because a whole test: still runs those beside it
@@ -1427,7 +1653,8 @@ EOF
   # test: runs when due — wave_check: 0, no whole-suite green on record, or the newest one at least
   # wave_check: minutes old; `off` leaves it to finish. The rows above run at every seal regardless.
   now="$(date +%s)"
-  if [ "$need" -eq 1 ]; then
+  [ -z "$why" ] || need=0                            # waived: the whole test: never runs, nothing to say about it
+  if [ "$need" -eq 1 ] && [ -z "${_WC_FORCE:-}" ]; then   # a re-check after a move (cmd_seal) is never "not due"
     wc="$(cfg wave_check 60)"
     case "$wc" in off) ;; ''|*[!0-9]*) wc=60;; esac
     if [ "$wc" = off ]; then
@@ -1450,16 +1677,52 @@ EOF
       fi
     fi
   fi
-  if [ "$need" -eq 1 ]; then
-    [ -z "$ecmds" ] || run="$(printf '%s\n' "$ecmds" | sed "s/^/r$POLARIS_TAB/")"
-    run="${run:+$run$nl}w$POLARIS_TAB$tcmd"
+  # each run line: <kind r|w> TAB <label> TAB <command>. The label names the line in the check:/re-run
+  # lines (review-gate.md § 8.4): the whole test: is `test`, a test_select: line `test_select`, a SURFACES
+  # row's own command `surface`.
+  if [ -n "$why" ]; then
+    # the targeted checks: the test_select: lines when the selection worked, else the rows' own commands
+    if [ "$selok" -eq 1 ]; then run="$(printf '%s\n' "$sel" | sed "s/^/r${POLARIS_TAB}test_select$POLARIS_TAB/")"
+    elif [ -n "$ecmds" ]; then run="$(printf '%s\n' "$ecmds" | sed "s/^/r${POLARIS_TAB}surface$POLARIS_TAB/")"; fi
+    m=0; while IFS= read -r line; do [ -z "$line" ] || m=$((m+1)); done <<EOF
+$run
+EOF
+    printf 'wave check: skipped by hand — %s; the targeted checks still run (%s)\n' "$why" "$m"
+  elif [ "$need" -eq 1 ]; then
+    [ -z "$ecmds" ] || run="$(printf '%s\n' "$ecmds" | sed "s/^/r${POLARIS_TAB}surface$POLARIS_TAB/")"
+    run="${run:+$run$nl}w${POLARIS_TAB}test$POLARIS_TAB$tcmd"
   elif [ "$selok" -eq 1 ]; then
-    run="$(printf '%s\n' "$sel" | sed "s/^/r$POLARIS_TAB/")"
+    run="$(printf '%s\n' "$sel" | sed "s/^/r${POLARIS_TAB}test_select$POLARIS_TAB/")"
   fi
   out="$(mktemp)"
+  # review-gate.md § 8.1: the commands run in a clean copy of the tip — tracked files of exactly that
+  # commit — unless proof_copy: inplace (7.3.1: in the primary, nothing printed). The copy is dropped on
+  # every way out: green below, red before _seal_wave_red, a signal through _wc_sig.
+  wdir="$PRIMARY"
+  if [ -n "$run" ] && [ "$(cfg proof_copy clean)" != inplace ]; then
+    _wc_copy_on "seal-$date" "$tip" || {
+      rm -f "$out"
+      printf '⛔ %s\n' "wave check: no clean copy of integrate/$date could be made — the wave stays open" >&2
+      _seal_wave_red "$date" w "clean copy" /dev/null "$pids" "$ids"
+    }
+    wdir="$_WC_DIR"
+    printf 'wave check: in a clean copy of integrate/%s at %.7s (tracked files only)\n' "$date" "$tip"
+    setup="$(cfg proof_setup "")"; wrc=0
+    if [ -n "$setup" ]; then
+      _heavy_on "seal wave check"; heavy=1
+      ( cd "$wdir" && exec bash -c "$setup" ) </dev/null >"$out" 2>&1 || wrc=$?
+      printf 'check: setup — rc %s — %s\n' "${wrc:-0}" "$(_last_line "$out")"
+      if [ "${wrc:-0}" -ne 0 ]; then
+        cat "$out"; _heavy_off; _wc_copy_off
+        _proof_stamp "seal:$date" "$tip" 1 || true
+        _seal_wave_red "$date" w "$setup" "$out" "$pids" "$ids"
+      fi
+    fi
+  fi
   while IFS= read -r line; do
     [ -n "$line" ] || continue
     kind="${line%%$POLARIS_TAB*}"; c="${line#*$POLARIS_TAB}"
+    label="${c%%$POLARIS_TAB*}"; c="${c#*$POLARIS_TAB}"
     [ -n "$c" ] || continue
     [ -n "$heavy" ] || { _heavy_on "seal wave check"; heavy=1; }
     # never-stall § 13.2 — visible and bounded, the check.sh _check_run pattern: the command writes to
@@ -1479,11 +1742,11 @@ EOF
       [ "$lim" -le 3600 ] || lim=3600;;
     esac
     : > "$out"
-    ( cd "$PRIMARY" && exec bash -c "$c" ) </dev/null >"$out" 2>&1 &
-    wp=$!; t0=$SECONDS; tl=$SECONDS; off=0; late=""; wrc=0
+    ( cd "$wdir" && exec bash -c "$c" ) </dev/null >"$out" 2>&1 &
+    wp=$!; _WC_PID="$wp"; t0=$SECONDS; tl=$SECONDS; off=0; late=""; wrc=0
     while kill -0 "$wp" 2>/dev/null; do
       sleep 1
-      sz="$(wc -c < "$out" 2>/dev/null | tr -d ' ')"
+      sz="$(wc -c < "$out" 2>/dev/null | tr -d ' \n')"
       case "$sz" in ''|*[!0-9]*) sz=0;; esac
       if [ "$sz" -gt "$off" ]; then tail -c +"$((off + 1))" "$out" 2>/dev/null | head -c "$((sz - off))"; off="$sz"; fi
       if [ $((SECONDS - t0)) -ge "$lim" ]; then
@@ -1495,20 +1758,26 @@ EOF
       fi
     done
     [ -n "$late" ] || wait "$wp" 2>/dev/null || wrc=$?
-    sz="$(wc -c < "$out" 2>/dev/null | tr -d ' ')"
+    _WC_PID=""
+    sz="$(wc -c < "$out" 2>/dev/null | tr -d ' \n')"
     case "$sz" in ''|*[!0-9]*) sz=0;; esac
     [ "$sz" -le "$off" ] || tail -c +"$((off + 1))" "$out" 2>/dev/null
     [ "$sz" -eq 0 ] || [ -z "$(tail -c 1 "$out" 2>/dev/null)" ] || echo
     if [ -n "$late" ]; then
-      printf 'timed out after %ss (killed)
-' "$lim" >> "$out"
-      printf '   timed out after %ss (killed)
-' "$lim"
+      printf 'timed out after %ss (killed)\n' "$lim" >> "$out"
+      printf '   timed out after %ss (killed)\n' "$lim"
       wrc=1
     fi
+    printf 'check: %s — rc %s — %s\n' "$label" "$wrc" "$(_last_line "$out")"
     # never-stall § 16.4: a red that the base already has is not this wave's — a timed-out run never compared
     if [ "$wrc" -ne 0 ] && [ -z "$late" ] && [ "$(cfg wave_baseline on)" != off ]; then
-      ! _wc_baseline "$date" "$c" "$out" "$wrc" "$lim" || wrc=0
+      ! _wc_baseline "$date" "$c" "$out" "$wrc" "$lim" "$wdir" || wrc=0
+    fi
+    # review-gate.md § 8.3: a NEW failure (not on the base) is re-run ONCE, alone, in the same copy. The
+    # retry takes the heavy slot itself, so this frame lets go of it first (re-taken by the next command).
+    if [ "$wrc" -ne 0 ] && [ -z "$late" ]; then
+      [ -z "$heavy" ] || { _heavy_off; heavy=""; }
+      ! _proof_retry "$label" "$wdir" "$c" || wrc=0
     fi
     if [ "$wrc" -eq 0 ]; then
       k=$((k+1))
@@ -1517,6 +1786,9 @@ EOF
       [ -n "${INT_HELD:-}" ] && date +%s > "$LOCKS/.int-lease/epoch" 2>/dev/null || true
     else
       [ -z "$heavy" ] || _heavy_off
+      _wc_copy_off
+      _proof_stamp "seal:$date" "$tip" 1 || true
+      [ -z "$why" ] || printf '⛔ wave check (waived): targeted check red — %s\n' "$label" >&2
       _seal_wave_red "$date" "$kind" "$c" "$out" "$pids" "$ids"
     fi
   done <<EOF
@@ -1524,6 +1796,16 @@ $run
 EOF
   rm -f "$out"
   [ -z "$heavy" ] || _heavy_off
+  _wc_copy_off
+  # review-gate.md § 8.2: the tree that was tested, for cmd_seal to match against what it merges
+  if [ "$k" -gt 0 ]; then
+    if _proof_stamp "seal:$date" "$tip" 0; then
+      printf 'tested: tree %.7s recorded for seal:%s\n' "$(git rev-parse -q --verify "$tip^{tree}" 2>/dev/null)" "$date"
+    fi
+    _WC_RAN=1
+  fi
+  # waived: no whole-suite bookkeeping — the wave-check stamp stays as it was (a skipped check proves no window)
+  [ -z "$why" ] || return 0
   [ "$k" -eq 0 ] || say "wave check — $k command(s) green (rows: $nr${whole:+, whole test:})"
   now="$(date +%s)"   # the end of the run: the green's own time
   if [ -n "$whole" ]; then
@@ -1652,7 +1934,40 @@ cmd_seal() { # seal [<date>] [--no-check -m "why"] | seal --sync [<date>] — cl
   # smooth.md § 3.1: the wave check, after every gate above and before the report and the merge. A red
   # exits from inside it with the wave open and the primary back on $BASE.
   _seal_wave_check "$date" "$subjects" "$ncwhy"
+  # review-gate.md § 8.2: when a check ran in this seal, the tree that merges must be the tree it tested.
+  # A move → ONE more check on the new tip; a second mismatch refuses, the wave open, nothing merged.
+  # The flag is THIS seal's own (amend-T-445 § 6): once any check ran, the merge needs the tested tree
+  # to equal the tree now, whatever a re-check does; a re-check runs its commands regardless of the
+  # whole-test window or an earlier green stamp (_WC_FORCE), and one that runs nothing proves nothing.
+  local wtree wnow wtries=0 wpre wsha wran=""
+  [ -z "${_WC_RAN:-}" ] || wran=1
+  while [ -n "$wran" ]; do
+    wtree="$(_proof_tested "seal:$date" 2>/dev/null)" || wtree=""
+    wnow="$(git rev-parse -q --verify "refs/heads/integrate/$date^{tree}" 2>/dev/null)" || wnow=""
+    [ -n "$wtree" ] && [ "$wtree" = "$wnow" ] && break
+    wtries=$((wtries+1))
+    if [ "$wtries" -ge 2 ]; then
+      git checkout -q "$BASE" 2>/dev/null || true
+      int_off
+      die "seal refused: the tree it would merge is not the tree that was tested ($(printf '%.7s' "${wtree:--}") ≠ $(printf '%.7s' "${wnow:--}")) — bash ops/polaris seal $date"
+    fi
+    printf '⛔ seal: integrate/%s moved after its check (tested tree %.7s, now %.7s) — checking again\n' "$date" "${wtree:--}" "${wnow:--}"
+    subjects="$(git log --reverse --format=%s "$BASE..integrate/$date" | grep -v '^chore(board):' || true)"
+    _WC_FORCE=1; _seal_wave_check "$date" "$subjects" "$ncwhy"; _WC_FORCE=""
+  done
+  # the seal's own report commit is the one thing allowed on top of the tested tip: it may add only the
+  # sprint report (the same exemption suite_stamp_carry makes). The merge then names that exact commit.
+  wpre="$(git rev-parse HEAD)"
   seal_report_commit "$n" "$date"
+  wsha="$(git rev-parse HEAD)"
+  if [ -n "$wran" ] && [ "$wsha" != "$wpre" ]; then
+    wnow="$(git diff --name-only "$wpre" "$wsha" 2>/dev/null | grep -vxF "$(report_rel "$n")" || true)"
+    if [ "$(git rev-parse -q --verify "$wsha^" 2>/dev/null)" != "$wpre" ] || [ -n "$wnow" ]; then
+      git checkout -q "$BASE" 2>/dev/null || true
+      int_off
+      die "seal refused: the tree it would merge is not the tree that was tested ($(printf '%.7s' "$(git rev-parse "$wpre^{tree}")") ≠ $(printf '%.7s' "$(git rev-parse "$wsha^{tree}")")) — bash ops/polaris seal $date"
+    fi
+  fi
   # § 3.2: the stamp names the tip that merges (the report commit included), so a re-seal of that same
   # tip — a merge conflict resolved on $BASE, say — skips the check. Best-effort.
   if [ -n "${_WC_LINE:-}" ]; then
@@ -1664,7 +1979,7 @@ cmd_seal() { # seal [<date>] [--no-check -m "why"] | seal --sync [<date>] — cl
 
 $(printf '%s\n' "$subjects" | sed 's/^/- /')"
   git checkout -q "$BASE"
-  if ! git merge --no-ff -q "integrate/$date" -m "$msg"; then
+  if ! git merge --no-ff -q "$wsha" -m "$msg"; then     # the exact commit checked above, never the name
     git merge --abort 2>/dev/null || true
     int_off
     die "merge conflict sealing integrate/$date into $BASE — resolve by hand; seal never auto-resolves"
@@ -1744,11 +2059,11 @@ $(printf '%s\n' "$subjects" | sed 's/^/- /')"
   if [ -z "${POLARIS_SEAL_NOCHECK:-}" ]; then
     local sid stf sbad src
     for sid in $(printf '%s\n' "$subjects" | sed -n 's/.*\[\([^][]*\)\]$/\1/p'); do
-      src=0; sbad="$(landed_content_ok "$sid")" || src=$?
+      _landed_net "$sid"; sbad="$_LN_BAD"; src="$_LN_RC"
       [ "$src" -eq 1 ] || continue
       stf="$(task_file "$sid")" || continue
       printf '⚠ %s did not fully arrive — re-landing\n' "$sid"
-      ( cd "$PRIMARY" && _done_reland "$sid" "$stf" "$sbad" ) || true
+      ( cd "$PRIMARY" && _done_reland "$sid" "$stf" "$sbad" "$_LN_FROM" ) || true
     done
   fi
   [ -n "$seal_had" ] || int_off   # last mutation of the sealing pass is behind us — free the lane

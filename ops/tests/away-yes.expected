@@ -24,21 +24,25 @@ record b:
 presence: away
 == away, plan a recorded: the plan's yes is the yes
 handoff rc=0
+review T-002: rc=0
 approved line: 1
   approved: T-002 lands on plan a's approval (risk: high) — the close names it
 refusal: 0
-self-land: 1
+self-land: 0
 landed: 1
 sealed: 0
 entries:
   []
+at its handoff, before the review: review: T-002 waits in review/ — no review yet (round 1 of 3); the rest goes on
+after the review, next: integrate
 events: 1
 == here (default mode), plan a recorded: the same line, it lands (presence is not read)
 handoff rc=0
+review T-004: rc=0
 approved line: 1
   approved: T-004 lands on plan a's approval (risk: high) — the close names it
 refusal: 0
-self-land: 1
+self-land: 0
 landed: 1
 sealed: 0
 entries:
@@ -55,10 +59,11 @@ entries:
   []
 == away, d carries a hand entry: it covers, d self-lands (never-stall 17.1)
 handoff rc=0
+review T-005: rc=0
 approved line: 1
   approved: T-005 lands on plan a's approval (risk: high) — the close names it
 refusal: 0
-self-land: 1
+self-land: 0
 landed: 1
 sealed: 0
 entries:
@@ -86,10 +91,11 @@ bound slugs:
 presence: away
 == away, g bound by new: the plan's yes is the yes
 handoff rc=0
+review T-008: rc=0
 approved line: 1
   approved: T-008 lands on plan g's approval (risk: high) — the close names it
 refusal: 0
-self-land: 1
+self-land: 0
 landed: 1
 sealed: 1
 entries:
@@ -109,10 +115,11 @@ entries:
   T-009 ready — nothing to wait for
 approved line before: 0
 handoff rc=0
+review T-009: rc=0
 approved line: 1
   approved: T-009 lands on plan g's approval (risk: high) — the close names it
 refusal: 0
-self-land: 1
+self-land: 0
 landed: 1
 sealed: 1
 entries:
@@ -126,10 +133,11 @@ bound slugs:
 presence: away
 == away by auto mode, j created during the run: lands on the run's approval
 handoff rc=0
+review T-011: rc=0
 approved line: 1
   approved: T-011 lands on plan run's approval (risk: high) — the close names it
 refusal: 0
-self-land: 1
+self-land: 0
 landed: 1
 sealed: 0
 entries:
@@ -137,10 +145,11 @@ entries:
 events: 6
 == k needs: delete: the run's record covers it too (auto mode no longer limits to merge)
 handoff rc=0
+review T-012: rc=0
 approved line: 1
   approved: T-012 lands on plan run's approval (risk: high) — the close names it
 refusal: 0
-self-land: 1
+self-land: 0
 landed: 1
 sealed: 1
 entries:

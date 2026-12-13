@@ -88,3 +88,8 @@ ops/CONVENTIONS.md	content	^model_runner:.*([Ff]able|[Oo]pus|FABLE|OPUS)	the job
 # hook made) and `approve --plan` (a human's verb) write it, through shell redirects this write-time guard never sees,
 # so the rule costs the two legitimate writers nothing.
 ops/board/approvals/	path	-	the plan record is the owner's yes — only polaris new (on a session mark) and approve --plan write it, never a hand edit
+# ops/board/reviews/ added 2026-12-13 (the Planner for plan review-gate, task T-445 — ops/contracts/review-gate.md § 1).
+# The review record is what a risk: high card lands on in place of the owner's click; a hand-written row would let an
+# agent pass its own card's review. Only audit --review, handoff and finish write it, through shell redirects this
+# write-time guard never sees, so the rule costs the legitimate writers nothing.
+ops/board/reviews/	path	-	the review record decides whether a risk: high card lands — only audit --review, handoff and finish write it, never a hand edit

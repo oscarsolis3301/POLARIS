@@ -3,6 +3,11 @@ finish
    risk: high awaiting approval: T-1
 express refused: risk: high and the plan did not approve merge
 == the plan record of p lists T-1
+== approved but not yet reviewed: it waits for its reviewer, and express (on) refuses it
+review T-1
+   REVIEWER: a separate context reads T-1 from the primary checkout — bash ops/polaris role REVIEWER, then bash ops/polaris audit T-1 --review --show
+land refused: T-1
+review T-1: rc=0
 == approved: landable, express passes the gate (the knob speaks next)
 integrate
    review/: T-1
@@ -12,6 +17,7 @@ finish
    risk: high awaiting approval: T-1
 express refused: autonomy: standard
 == a hand approved: merge on a risk: high card is landable too (never-stall 17.1)
+review T-2: rc=0
 integrate
    review/: T-2
 express: off

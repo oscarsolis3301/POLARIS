@@ -10,6 +10,11 @@
 # plan w waits; k takes it away and the whole `test:` is left to finish.
 # HERMETIC: one throwaway repo under mktemp -d, no remote, no session id, HOME, USERPROFILE and
 # POLARIS_AWAKE_HOME faked together (the heavy slot lives under the fake HOME). No sha, date or path.
+# 7.4.0 review-gate: the check runs in a clean copy of the wave's tip and prints one line per command,
+# a red re-runs once alone (so a red row counts one more run) and a green stamps the tested tree
+# (review-gate.md § 8.1-8.4) — `show` now pins those lines too.
+# 7.4.0 review-gate: `seal --no-check -m` still runs the targeted checks (§ 8.3): case j's bad card now
+# keeps the wave open, and j2 lands the fix and seals with the why recorded.
 unset CLAUDE_CODE_SESSION_ID POLARIS_INT_TOKEN POLARIS_SEAL_NOCHECK POLARIS_HEAVY_TOKEN POLARIS_HEAVY_DIR
 KIT="$(pwd)/kit/ops/polaris"
 FIX="$(mktemp -d)"
@@ -36,7 +41,8 @@ R="$FIX/repo"
 ) >/dev/null 2>&1
 cd "$R"
 D="$(date +%F)"
-mask() { tr -d '\r' | sed -e "s,integrate/$D,integrate/<date>,g" -e 's/at [0-9a-f]\{7\}$/at <sha>/'; }
+mask() { tr -d '\r' | sed -e "s,integrate/$D,integrate/<date>,g" -e "s,seal:$D,seal:<date>,g" -e 's/at [0-9a-f]\{7\}$/at <sha>/' \
+  -e 's/ at [0-9a-f]\{7\} (tracked/ at <sha> (tracked/' -e 's/tree [0-9a-f]\{7\} /tree <t7> /'; }
 runs() { grep -c "^$1\$" "$WCLOG" || true; }
 open() { if git merge-base --is-ancestor "integrate/$D" main 2>/dev/null; then echo merged; else echo open; fi; }
 wave() { # wave <ID> <file> <text> — one card's commit on today's wave, cut fresh from main when sealed
@@ -57,7 +63,7 @@ waiting() { # waiting on|off — one backlog card of the run's plan, still to bu
 # run counts stay what this golden pins: how often the wave's own commands ran
 conv() { printf "base: main\nlanding: integrator\n${1}wave_baseline: off\n" > ops/CONVENTIONS.md; git commit -qam "conventions" >/dev/null; }
 seal() { OUT="$(bash "$KIT" seal "$@" 2>&1)"; echo "seal rc=$?"; OUT="$(printf '%s\n' "$OUT" | mask)"; }
-show() { printf '%s\n' "$OUT" | grep -E 'wave check|sealed —|^     |^   (cards|fix):' | sed 's/ — integrate\/<date> merged.*//'; }
+show() { printf '%s\n' "$OUT" | grep -E 'wave check|sealed —|^     |^   (cards|fix):|^check: |^re-run alone: |^tested: ' | sed 's/ — integrate\/<date> merged.*//'; }
 stamp() { if [ -f .polaris/wave-check ]; then
     awk -F'\t' -v h="$(git rev-parse 'main^2' 2>/dev/null)" '{ p=$3; gsub(/:[0-9]+/, "", p)
       printf "stamp: %s fields · tip %s · last whole green %s · pending %s\n", NF, ($1==h ? "is the wave that merged" : "OTHER"), ($2==0 ? "none" : "recorded"), p }' .polaris/wave-check
@@ -128,13 +134,17 @@ wave T-10 src/u.sh ten; wave T-10 src/m.sh ten
 seal; show
 echo "rows ran: $(runs rows) · whole ran: $(runs whole)"
 
-echo '== j. seal --no-check — refused on a feat branch and without a why; with both it records the why'
+echo '== j. seal --no-check — refused on a feat branch and without a why; with both the targeted checks still run and a red keeps the wave open'
 git worktree add -q -b feat/T-99 "$FIX/wt" main >/dev/null 2>&1
 ( cd "$FIX/wt" && bash "$KIT" seal --no-check -m "why" ) 2>&1 | tr -d '\r'; echo "rc=${PIPESTATUS[0]}"
 bash "$KIT" seal --no-check 2>&1 | tr -d '\r' | sed 's/ (usage.*//'; echo "rc=${PIPESTATUS[0]}"
 wave T-11 src/m.sh bad
 seal --no-check -m "the runner is broken"; show
-echo "rows ran: $(runs rows) · skipped events: $(events wave-check-skipped) · its why: $(grep '"ev":"wave-check-skipped"' ops/board/EVENTS.ndjson | sed 's/.*"note":"\([^"]*\)".*/\1/')"
+echo "on: $(git rev-parse --abbrev-ref HEAD) · wave: $(open) · rows ran: $(runs rows) · whole ran: $(runs whole) · skipped events: $(events wave-check-skipped)"
+echo '== j2. the targeted check green again — the waived seal merges and records its why'
+wave T-11 src/m.sh good
+seal --no-check -m "the runner is broken"; show
+echo "wave: $(open) · rows ran: $(runs rows) · whole ran: $(runs whole) · skipped events: $(events wave-check-skipped) · its why: $(grep '"ev":"wave-check-skipped"' ops/board/EVENTS.ndjson | sed 's/.*"note":"\([^"]*\)".*/\1/')"
 
 echo '== k. nothing of the run left to build — the rows run, the whole test: is left to finish'
 waiting off

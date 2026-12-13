@@ -1,0 +1,152 @@
+== A. audit --review dispatches; plain audit unchanged
+review: T-1 round 1 of 3
+tree-id: TREE
+✅ ownership clean: diff ⊆ files_owned
+== B. plain land of a risk: high card
+no-review: rc=1 ⛔ land refused: T-1 — no review yet (round 1 of 3)
+  wave branch: no
+  review T-1: rc=0
+finding-open: rc=1 ⛔ land refused: T-1 — review round 1: 1 finding(s) open (R1-1 medium)
+  review T-1: rc=0
+stale: rc=1 ⛔ land refused: T-1 — review is stale — feat/T-1 changed since round 2 was read
+clean: rc=0 ✅ landed T-1 on integrate/DATE — feat(src): change T-1 [T-1]
+  landed file: src/T-1.dat
+  landed content: T-1 v2
+normal: rc=0 ✅ landed T-3 on integrate/DATE — feat(src): change T-3 [T-3]
+== C. the branch moves after the gate's answer, before the squash
+  review T-2: rc=0
+race: rc=0 ✅ landed T-2 on integrate/DATE — feat(src): change T-2 [T-2]
+  branch moved during land: yes
+  unread file landed: no
+  Landed-from is the reviewed tip: yes
+== D. the yes-lands and away-yes stories, with a review
+held-no-review: rc=1 ⛔ land refused: T-5 — no review yet (round 1 of 3)
+  review T-5: rc=0
+held-owner-yes: rc=0 ✅ landed T-5 on integrate/DATE — feat(src): change T-5 [T-5]
+  review T-6: rc=0
+plan-approved-away: rc=0 ✅ landed T-6 on integrate/DATE — feat(src): change T-6 [T-6]
+== E. autonomy: standard
+std-no-hand-entry: rc=1 ⛔ land refused: T-7 — autonomy: standard — the owner's yes is needed: bash ops/polaris approve T-7 merge -m "<their words>"
+std-plan-stamped-only: rc=1 ⛔ land refused: T-8 — autonomy: standard — the owner's yes is needed: bash ops/polaris approve T-8 merge -m "<their words>"
+std-hand-no-review: rc=1 ⛔ land refused: T-9 — no review yet (round 1 of 3)
+  review T-9: rc=0
+std-hand-clean: rc=0 ✅ landed T-9 on integrate/DATE — feat(src): change T-9 [T-9]
+  review T-10: rc=0
+std-needs-missing:
+  ⛔ land refused: T-10 — autonomy: standard — the owner's yes is needed for need:schema: bash ops/polaris approve T-10 need:schema -m "<their words>"
+  ⛔ land refused: T-10 — autonomy: standard — the owner's yes is needed for need:delete: bash ops/polaris approve T-10 need:delete -m "<their words>"
+std-one-need-missing:
+  ⛔ land refused: T-10 — autonomy: standard — the owner's yes is needed for need:delete: bash ops/polaris approve T-10 need:delete -m "<their words>"
+== F. land --express
+express-no-review: rc=1 ⛔ land refused: T-11 — no review yet (round 1 of 3)
+  review T-11: rc=0
+express-finding-open: rc=1 ⛔ land refused: T-11 — review round 1: 1 finding(s) open (R1-1 high)
+  review T-11: rc=0
+express-clean: rc=0 ✅ landed T-11 on integrate/DATE — feat(src): change T-11 [T-11]
+  main moved
+== H. the seal tests a clean copy and merges only the tree it tested
+green: rc=0 · wave merged · on main · runs 1
+wave check: in a clean copy of integrate/<date> at SHA (tracked files only)
+untracked file absent
+check: test — rc 0 — all good
+tested: tree SHA recorded for seal:DATE
+  clean copies left: 0 · worktrees: 1
+  main moved
+  stamp: seal:<date> rc 0 · tree is the tested tip: yes
+  merged the tested tree: yes
+moved-once: rc=0 · wave merged · on main · runs 2
+wave check: in a clean copy of integrate/<date> at SHA (tracked files only)
+untracked file absent
+check: test — rc 0 — all good
+tested: tree SHA recorded for seal:DATE
+⛔ seal: integrate/<date> moved after its check (tested tree SHA, now SHA) — checking again
+wave check: in a clean copy of integrate/<date> at SHA (tracked files only)
+untracked file absent
+check: test — rc 0 — all good
+tested: tree SHA recorded for seal:DATE
+  clean copies left: 0 · worktrees: 1
+  main moved
+  the untested commit merged only after its own check: 1
+moved-twice: rc=1 · wave open · on main · runs 2
+wave check: in a clean copy of integrate/<date> at SHA (tracked files only)
+untracked file absent
+check: test — rc 0 — all good
+tested: tree SHA recorded for seal:DATE
+⛔ seal: integrate/<date> moved after its check (tested tree SHA, now SHA) — checking again
+wave check: in a clean copy of integrate/<date> at SHA (tracked files only)
+untracked file absent
+check: test — rc 0 — all good
+tested: tree SHA recorded for seal:DATE
+⛔ seal refused: the tree it would merge is not the tree that was tested (SHA ≠ SHA) — bash ops/polaris seal DATE
+  clean copies left: 0 · worktrees: 1
+flaky: rc=0 · wave merged · on main · runs 2
+wave check: in a clean copy of integrate/<date> at SHA (tracked files only)
+untracked file absent
+check: test — rc 1 — it is red
+re-run alone: test — passed alone, counted green (it failed beside others)
+tested: tree SHA recorded for seal:DATE
+  clean copies left: 0 · worktrees: 1
+  main moved
+red-again: rc=1 · wave open · on main · runs 2
+wave check: in a clean copy of integrate/<date> at SHA (tracked files only)
+untracked file absent
+check: test — rc 1 — it is red
+re-run alone: test — failed again — red
+⛔ wave check red — integrate/<date> stays open: bash t/w.sh
+  clean copies left: 0 · worktrees: 1
+== H2. a kill while the check runs drops the clean copy
+  copy up while it runs: 1
+  seal rc=143
+  clean copies left: 0 · worktrees: 1
+== I. a waived seal still runs the targeted checks, in the clean copy
+waived-red: rc=1 · wave open · on main · runs 2
+wave check: skipped by hand — the runner is broken; the targeted checks still run (1)
+wave check: in a clean copy of integrate/<date> at SHA (tracked files only)
+check: test_select — rc 1 — the m part is bad
+re-run alone: test_select — failed again — red
+⛔ wave check (waived): targeted check red — test_select
+⛔ wave check red — integrate/<date> stays open: bash t/rows.sh tests/m.*
+  clean copies left: 0 · worktrees: 1
+waived-green: rc=0 · wave merged · on main · runs 1
+wave check: skipped by hand — the runner is broken; the targeted checks still run (1)
+wave check: in a clean copy of integrate/<date> at SHA (tracked files only)
+check: test_select — rc 0 — the m part is fine
+tested: tree SHA recorded for seal:DATE
+  clean copies left: 0 · worktrees: 1
+  main moved
+  skipped events: 1
+== K. after a move the re-check runs its commands even when the whole test: is no longer due
+moved-window: rc=0 · wave merged · on main · runs 2
+wave check: in a clean copy of integrate/<date> at SHA (tracked files only)
+untracked file absent
+check: test — rc 0 — all good
+tested: tree SHA recorded for seal:DATE
+⛔ seal: integrate/<date> moved after its check (tested tree SHA, now SHA) — checking again
+wave check: in a clean copy of integrate/<date> at SHA (tracked files only)
+untracked file absent
+check: test — rc 0 — all good
+tested: tree SHA recorded for seal:DATE
+  clean copies left: 0 · worktrees: 1
+  main moved
+  the moved tip merged: 1 · tested tree is main's wave tip: yes
+== J. a commit made to the branch after it landed never rides the seal or done onto main
+  review T-41: rc=0
+landed: rc=0 ✅ landed T-41 on integrate/DATE — feat(src): change T-41 [T-41]
+seal rc=0
+⚠ feat/T-41 moved after it landed (landed SHA, now SHA) — only what landed counts; the later commit lands only through its own review
+  on main: T-41 v1
+done rc=0
+⚠ feat/T-41 moved after it landed (landed SHA, now SHA) — only what landed counts; the later commit lands only through its own review
+⚠ T-41 did not fully arrive — re-landing
+  on main: T-41 v1
+== J2. a Why line that reads like the trailer never counts as what landed
+  review T-42: rc=0
+landed: rc=0 ✅ landed T-42 on integrate/DATE — feat(src): change T-42 [T-42]
+  the landed message carries the Why line: 1
+seal rc=0
+⚠ feat/T-42 moved after it landed (landed SHA, now SHA) — only what landed counts; the later commit lands only through its own review
+  on main: T-42 v1
+== G. the review lib missing
+nolib-gated: rc=1 ⛔ land refused: T-12 — review lib missing (ops/lib/review.sh) — re-run the installer
+⛔ review lib missing (ops/lib/review.sh) — re-run the installer
+nolib-normal: rc=0 ✅ landed T-13 on integrate/DATE — feat(src): change T-13 [T-13]

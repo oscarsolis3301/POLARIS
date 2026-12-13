@@ -902,7 +902,7 @@ mutex_on() {
   trap on_die EXIT
 }
 has_remote() { git -C "$PRIMARY" remote get-url origin >/dev/null 2>&1; }
-landed_content_ok() { # landed_content_ok <ID> [<ref>] — did the task's files really arrive on <ref>
+landed_content_ok() { # landed_content_ok <ID> [<ref>] [<feat-sha>] — did the task's files really arrive on <ref>
   # (default $BASE)? ops/contracts/safe-landing.md § 4. PURE READ: no write, no lease (callers hold
   # it). The task's paths are `git diff --name-only --no-renames <merge-base> feat/<ID>` (a rename is
   # a delete + an add); each must be byte- and mode-equal between <ref> and the feat tip, and a path
@@ -911,10 +911,17 @@ landed_content_ok() { # landed_content_ok <ID> [<ref>] — did the task's files 
   # stdout: the mismatching paths, one per line. rc 0 every path arrived (an empty diff is rc 0) ·
   # rc 1 at least one mismatch · rc 2 cannot check (no feat/<ID> locally or on origin, no merge-base
   # — no base is recorded on the task) — callers proceed silently, exactly as before this existed.
-  local id="${1:?usage: landed_content_ok <ID> [<ref>]}" ref="${2:-$BASE}" feat mb own diff bad
-  feat="$(git -C "$PRIMARY" rev-parse -q --verify "refs/heads/feat/$id^{commit}" 2>/dev/null)" \
-    || feat="$(git -C "$PRIMARY" rev-parse -q --verify "refs/remotes/origin/feat/$id^{commit}" 2>/dev/null)" \
-    || return 2
+  local id="${1:?usage: landed_content_ok <ID> [<ref>] [<feat-sha>]}" ref="${2:-$BASE}" feat mb own diff bad
+  # <feat-sha> (review-gate-amend-T-445 § 8): the commit the card LANDED from (its Landed-from: trailer),
+  # so a commit made to feat/<ID> after it landed is never read as the card's content. Omitted → the
+  # branch tip as before. Given but unresolvable → rc 2, never a fall back to the branch.
+  if [ -n "${3:-}" ]; then
+    feat="$(git -C "$PRIMARY" rev-parse -q --verify "$3^{commit}" 2>/dev/null)" || return 2
+  else
+    feat="$(git -C "$PRIMARY" rev-parse -q --verify "refs/heads/feat/$id^{commit}" 2>/dev/null)" \
+      || feat="$(git -C "$PRIMARY" rev-parse -q --verify "refs/remotes/origin/feat/$id^{commit}" 2>/dev/null)" \
+      || return 2
+  fi
   git -C "$PRIMARY" rev-parse -q --verify "$ref^{commit}" >/dev/null 2>&1 || return 2
   mb="$(git -C "$PRIMARY" merge-base "$ref" "$feat" 2>/dev/null)" || return 2
   own="$(git -C "$PRIMARY" -c core.quotepath=off diff --name-only --no-renames "$mb" "$feat" -- 2>/dev/null)" || return 2
