@@ -530,7 +530,7 @@ _fin_cardrows() { # _fin_cardrows [--held] <card>... — the ONE awk that reads 
   END { out(cur) }' "$@" 2>/dev/null
 }
 
-_fin_needs_you() { # never-stall § 17.3 — UNARMED finish: one line `<ID>\t<reason>\t<command>` per review/
+_fin_needs_you() { # never-stall § 17.3 — UNARMED finish: one line `<ID>\t<reason>\t<command>\t<plan or ->\t<held>` per review/
   # card that waits on the owner: plan_covers refuses it, or it is `held: yes` with no approved: entry.
   # Only a card that can wait on a yes (risk: high, held: yes, or a needs: list) is asked — plan_covers
   # and approved_entries never run for any other card. Read-only; none → silent.
@@ -550,10 +550,40 @@ _fin_needs_you() { # never-stall § 17.3 — UNARMED finish: one line `<ID>\t<re
     why="${why%%$'\n'*}"; [ -n "$why" ] || why="it waits for your yes"
     sc=merge
     case "$why" in "needs: "*) sc="${why#needs: }"; sc="need:${sc%% *}";; esac
-    printf '%s\t%s\tbash ops/polaris approve %s %s -m "<the owner'"'"'s words>"\n' "$id" "$why" "$id" "$sc"
+    printf '%s\t%s\tbash ops/polaris approve %s %s -m "<the owner'"'"'s words>"\t%s\t%s\n' "$id" "$why" "$id" "$sc" "$pl" "$hd"
   done <<EOF
 $(_fin_cardrows --held "$@")
 EOF
+  return 0
+}
+
+_fin_ny_lines() { # _fin_ny_lines <_fin_needs_you rows> — approve-once § 6: the cards of one plan share ONE
+  # line and ONE `approve --plan` command, printed where the plan's first card stands; a held: yes card
+  # and a card with no plan: keep today's per-card `needs you:` line.
+  printf '%s\n' "$1" | awk -F'\t' -v q="'" '
+    NF < 3 { next }
+    { n++; id[n] = $1; why[n] = $2; cmd[n] = $3; p = $4; if (p == "-" || $5 == "yes") p = ""; pl[n] = p
+      if (p != "") { c[p]++; l[p] = l[p] (c[p] > 1 ? ", " : "") $1 " (" $2 ")" } }
+    END { for (i = 1; i <= n; i++) {
+        p = pl[i]
+        if (p == "") { print "needs you: " id[i] " — " why[i] " — " cmd[i]; continue }
+        if (done[p]++) continue
+        print "⛔ needs you: plan " p " — " c[p] " card(s) set aside: " l[p] " — bash ops/polaris approve --plan " p " -m \"<the owner" q "s words>\"" } }'
+}
+
+_fin_covered() { # _fin_covered — approve-once § 6: `this run's yes covered:`, then _covers_list (pulse.sh)
+  # for every plan with a valid record (§ 1: line 1 a well-formed `approved` row). None → silent, no fork.
+  local f s hd=""
+  for f in "$BOARD"/approvals/*.tsv; do
+    [ -f "$f" ] || continue
+    s="${f##*/}"; s="${s%.tsv}"
+    case "$s" in ''|*[!A-Za-z0-9._-]*) continue;; esac
+    awk -F'\t' '{ sub(/\r$/, "") } NR == 1 { exit !($1 == "approved" && NF == 7 && $2 ~ /^[0-9]+$/ \
+      && ($3 == "plan" || $3 == "auto" || $3 == "hand") && $4 ~ /^[A-Za-z0-9_-]+$/ \
+      && $6 ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/) } END { if (NR == 0) exit 1 }' "$f" 2>/dev/null || continue
+    [ -n "$hd" ] || { printf "this run's yes covered:\n"; hd=1; }
+    _covers_list "$s"
+  done
   return 0
 }
 
@@ -734,9 +764,10 @@ cmd_finish() { # finish [--force] — is the RUN over? (ops/contracts/run-finish
     if [ -n "$fin_ny" ]; then
       fin_grev="$(printf '%s\n' "$fin_ny" | grep -c .)" || fin_grev=0
       fin_nyids="$(printf '%s\n' "$fin_ny" | awk -F'\t' 'NF { o = o (o == "" ? "" : ",") $1 } END { printf "%s", o }')"
-      printf '%s\n' "$fin_ny" | awk -F'\t' 'NF >= 3 { print "needs you: " $1 " — " $2 " — " $3 }'
+      _fin_ny_lines "$fin_ny"
     fi
   fi
+  _fin_covered
 
   # PHASE A — board + git. Free, and every finding is accumulated: one pass paints the whole picture,
   # the same reason cmd_qa and cmd_drift never short-circuit on the first red.

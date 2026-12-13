@@ -141,8 +141,8 @@ Do not read `ops/board/**` in bulk; `board-fm` exists for that.
    write is decided by step 7's **exit code**, never by how the work
    feels: **exit 0** → the `# 🎉 Complete!` H1 opens your reply, then the paragraph, carrying every
    `caveat:` line `finish` printed. **Non-zero** → no H1: what landed, the one pending thing, the
-   next command — and when `finish` names only human-gated work (`next` listed it as `risk: high
-   awaiting approval:`), close with `⛔ waiting on you: approve <ID>`: no 🎉, no looping.
+   next command — and when `finish` names only work the plan's yes did not cover (its `⛔ needs you:`
+   line names the one command per plan), close with that line: no 🎉, no looping.
    **`finish: parked - <n> waiting on you`** (exit 1, an away run) is the other legitimate ending:
    everything left needs a person — close with its `⛔ waiting on you:` lines, no 🎉, no looping. Away,
    both endings end with `run: <total> - …`; quote it as where the time went. What needs a person is
@@ -150,7 +150,8 @@ Do not read `ops/board/**` in bulk; `board-fm` exists for that.
    **Run it yourself:** a command goes to the owner only after the kit or Claude Code refused it for
    you, and you quote that refusal (`bash ops/polaris doc PROTOCOL "SAVE HOPS"`).
    Every close also says how long the run took and where the time went (`bash ops/polaris speed`),
-   and names each task an `away:` line reported. Full shape in `.claude/output-styles/polaris.md` § How a session ends.
+   names each task an `approved:` line reported (landed on the plan's yes), and repeats the
+   `this run's yes covered:` list `finish` printed. Full shape in `.claude/output-styles/polaris.md` § How a session ends.
 
 **Signs of work** (`bash ops/polaris doc PROTOCOL "SIGNS OF WORK"`) — nothing runs for 10 minutes without showing it:
 - `bash ops/polaris beat <ID> -m "<what you are doing>"` at least every 10 minutes of work, and before any wait.
@@ -174,8 +175,9 @@ for item in items:
   lane: `bash ops/polaris release <ID> --to ready -m "bigger than solo — needs the full loop"` and
   say so. That is the correct outcome, not a failure.
 - **STOP AND ASK the human** on anything in CLAUDE.md's stop list — deleting a file, adding a
-  dependency, DB schema or migrations, auth/payments/prod config, force-push, `risk: high` (unless the approved plan named it, or the card was created during an armed run — the run's approval covers it; one that predates the run still waits). Those
-  are why `triage` refuses them; if one surfaces mid-run, park that piece —
+  dependency, DB schema or migrations, auth/payments/prod config, force-push, `risk: high` — each unless the plan's yes covers it (the plan record `new` writes covers
+  every card of that plan, filed before or after the yes, here or away). Those
+  are why `triage` refuses them; if an uncovered one surfaces mid-run, park that piece —
   `bash ops/polaris release <ID> --to blocked -m "<what it needs from the human>"` — and finish the
   rest; the close names it.
 - **Here or away — `bash ops/polaris presence` says which.** Here (plan mode, or any mode that is
@@ -187,7 +189,7 @@ for item in items:
   for a busy lane, a taken task or another chat's work; finish through publishing. Production changes,
   store upload and tag, user-facing content and sending messages are release steps, settled before the
   run: `bash ops/polaris step add <slug> --kind prod|publish|content -m "<what>" [-- <cmd…>]`, approved
-  with the plan (`approve --plan`), run by `finish` after the suite and push (`--no-steps` skips). On a
+  with the plan (the plan's yes, recorded by `new`), run by `finish` after the suite and push (`--no-steps` skips). On a
   real wait: record it (`step add`, or `defer --ask -m "<question>"`), the owner is told once, delete
   the check-in (CronDelete) — never a private notes file, never re-ask.
 - **Scope = the task.** No drive-by refactors. Something else needs doing → one line in
@@ -202,9 +204,10 @@ for item in items:
   edit `ops/RULES.tsv` to get unstuck (Invariant 11). Converting a rule between `path` and `ask` is
   a HUMAN decision, never an agent's.
 - **An `ask` scope is decided at step 1, never at step 3.** `ask` = the same denial as `path`, lifted
-  only by a human's recorded approval on the task. You hold the conversation, so you may ask for that
-  yes while authoring the task — and on a literal yes, record it from the primary checkout before you
-  claim: `bash ops/polaris approve <ID> <scope> -m "why"`. Once you are in the worktree you are a
+  by the plan's yes (a card its plan record lists is covered for every `ask` path it meets) or, outside
+  a plan, by a human's recorded approval on the task. Outside a plan you hold the conversation, so you
+  may ask for that yes while authoring the task — and on a literal yes, record it from the primary
+  checkout before you claim: `bash ops/polaris approve <ID> <scope> -m "why"`. Once you are in the worktree you are a
   builder like any other: A Builder never approves. Hand back — the approval is granted at the plan
   gate, not mid-build. (`approve` refuses inside `feat/*`, so this is mechanical, not willpower.)
   Being one context doing the whole path is exactly why this is written down: the temptation to

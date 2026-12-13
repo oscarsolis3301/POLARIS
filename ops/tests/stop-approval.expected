@@ -1,0 +1,69 @@
+--- an approval question with build left: blocked, and blocked again on the second stop
+block:approval
+block:approval
+block:approval
+hop consumed: no
+block:approval
+block:approval
+--- the pattern (§ 6 amendment, review round 1): leave to merge, land, approve, ship or push — nothing else
+May I merge T-1? → block:approval
+Can I merge T-1? → block:approval
+Should I merge it? → block:approval
+Okay to merge? → block:approval
+Shall I merge, e.g. now? → block:approval
+Do you want me to merge T-1? → block:approval
+Do I have your permission to merge? → block:approval
+All green. Shall I land it? → block:approval
+Tests pass.\nOK TO PUSH? → block:approval
+Could we ship it?\n → block:approval
+Should I go ahead with option A or B? → block:question
+Should T-5 also fix the file permission bits? → block:question
+Do you approve of this name? → block:question
+Which colour do you prefer? → block:question
+OK to proceed? → block:question
+Can I go ahead? → block:question
+May I merge T-1? Which colour do you prefer? → block:question
+I merged T-1. Which colour do you prefer? → block:question
+--- only the text is read, never the line's metadata (review round 1, finding 1)
+block:question
+block:question
+block:question
+block:question
+block:approval
+--- a long last message stays fast (review round 1, finding 2)
+98304 chars, Which colour do you prefer? → allow:harness-cap · under 3 s: yes
+98304 chars, May I merge T-1? → block:approval · under 3 s: yes
+--- a repeated stop reads the transcript once (review round 1, finding 3)
+block:approval
+transcript reads: 1
+--- another closing question keeps today's once-bounce
+block:question
+allow:harness-cap
+--- still lets the session end: the run's end, no work left, a stop mark, no question
+allow:question
+allow:question
+allow:question
+allow:question
+allow:question
+allow:question
+allow:question
+allow:harness-cap
+allow:harness-cap
+--- an unlicensed stop and a consumed hop still let go
+allow:no-event
+allow:consumed
+--- away too: the approval reason, not AWAY_SAY
+block:approval
+--- an armed away run: the approval reason, never take the recommended option (finding 4)
+block:approval
+{"decision":"block","reason":"The plan's approval covers this run: merges, needs and protected paths of its cards. Do not ask. Not covered? Set that card aside: bash ops/polaris defer --ask -m \"<the question>\" - the close lists it. Work left - next says build T-1; do it. Arm the pulse: CronCreate every 10 min, prompt \"bash ops/polaris pulse, then follow line 1\"."}
+block:run
+block:approval
+block:approval
+allow:stalled
+--- the real output
+{"decision":"block","reason":"The plan's approval covers this run: merges, needs and protected paths of its cards. Do not ask. Not covered? Set that card aside: bash ops/polaris defer --ask -m \"<the question>\" - the close lists it. Work left - next says build T-1; do it."}
+let through: 0
+{"decision":"block","reason":"Work left - next says build T-1. The plan approval covers it; do it. A real product/approval question? ask again and you will be let through."}
+--- the integrate hop's risk: high tail
+{"decision":"block","reason":"You are the INTEGRATOR (hop 1). From the primary checkout land what waits in ops/board/review/ — T-1 T-2: bash ops/polaris land <ID> per task, then seal, run-verify + done each. Not covered by the plan's approval (risk: high): T-2 — leave them in review/, the close lists them. Run bash ops/polaris role INTEGRATOR if this context no longer has it; then bash ops/polaris next."}

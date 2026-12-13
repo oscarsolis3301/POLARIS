@@ -26,7 +26,7 @@ check-times names: a-red b-rc c-slow d-slow e-plain f-plain g-shy
 ✅ e-plain
 ✅ f-plain
 ✅ g-shy
-   note: g-shy passed alone but not beside others — it shares state with another golden
+re-run alone: g-shy — passed alone, counted green (it failed beside others)
 ⛔ check: 7 golden(s) run, at least one red
 rc=1
 == the same seven, one at a time: no note ==

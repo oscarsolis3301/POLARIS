@@ -261,14 +261,86 @@ _pf_timed() { # _pf_timed <seconds> <cmd…> — a hard budget (no macOS `timeou
   return "$r"
 }
 
-cmd_preflight() { # preflight <slug> — read-only: one line per mechanical check, `✅ <what>` or
+_pf_in_record() { # _pf_in_record <slug> <ID> — rc 0 iff ops/board/approvals/<slug>.tsv is a valid plan
+  # record (approve-once § 1: line 1 a well-formed `approved` row, else NO record) with a `card` row
+  # for <ID>. Its own awk, no presence.sh helper; no file → no fork.
+  local r="$BOARD/approvals/$1.tsv"
+  case "$1" in ''|*[!A-Za-z0-9._-]*) return 1;; esac
+  [ -f "$r" ] || return 1
+  awk -F'\t' -v id="$2" '{ sub(/\r$/, "") }
+    NR == 1 { if ($1 == "approved" && NF == 7 && $2 ~ /^[0-9]+$/ && ($3 == "plan" || $3 == "auto" || $3 == "hand") \
+                  && $4 ~ /^[A-Za-z0-9_-]+$/ && $6 ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/) ok = 1
+              else exit 1
+              next }
+    $1 == "card" && $2 == id { hit = 1 }
+    END { exit !(ok && hit) }' "$r" 2>/dev/null
+}
+
+_covers_list() { # _covers_list <slug> [<draft.md>…] — approve-once § 5: what the owner's yes covers.
+  # `## What your yes covers`, then `- ` lines grouped in the contract's order: high risk · schema
+  # change · new dependency · deletion · protected path (an ask scope a card's files_owned meet) · step
+  # outside the repo (each release step of <slug>) · accounts and systems (`affects:`); nothing → the
+  # one `- nothing beyond ordinary code changes` line. Cards: the board's cards of <slug> in every
+  # column (done/ too — the close lists what the yes covered), by ID, then each draft named, whatever
+  # its plan, labelled by its file name. Read-only, rc 0; a missing draft adds nothing.
+  local slug="${1:-}" f id t v rs kind pat rmsg hi="" sc="" dp="" dl="" pp="" st="" af="" files nl='
+'
+  printf '## What your yes covers\n'
+  case "$slug" in ''|*[!A-Za-z0-9._-]*) printf -- '- nothing beyond ordinary code changes\n'; return 0;; esac
+  shift
+  files="$(grep -lE "^plan:[[:space:]]*$slug[[:space:]]*(#.*)?$" "$BOARD"/backlog/*.md "$BOARD"/ready/*.md "$BOARD"/active/*.md \
+           "$BOARD"/review/*.md "$BOARD"/blocked/*.md "$BOARD"/done/*.md 2>/dev/null \
+           | awk '{ n = $0; sub(/^.*\//, "", n); print n "\t" $0 }' | LC_ALL=C sort | cut -f2-)" || true
+  for f in "$@"; do [ -f "$f" ] && files="$files${files:+$nl}$f"; done
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    id="${f##*/}"
+    case "$f" in "$BOARD"/*) id="${id%.md}";; esac
+    t="$(fm_get title "$f" 2>/dev/null || true)"
+    [ "$(fm_get risk "$f" 2>/dev/null || true)" = high ] && hi="$hi- high risk: $id — $t$nl"
+    while IFS= read -r v; do
+      case "$v" in
+        schema) sc="$sc- schema change: $id — $t$nl";;
+        dependency) dp="$dp- new dependency: $id — $t$nl";;
+        delete) dl="$dl- deletion: $id — $t$nl";;
+      esac
+    done <<EOF
+$(fm_list needs "$f" 2>/dev/null || true)
+EOF
+    while IFS="$POLARIS_TAB" read -r rs kind pat rmsg; do
+      [ "$kind" = ask ] || continue
+      while IFS= read -r pat; do
+        [ -n "$pat" ] || continue
+        if owned_match "$pat" "$rs"; then pp="$pp- protected path: $rs — $id$nl"; break; fi
+      done <<EOF
+$(fm_list files_owned "$f" 2>/dev/null || true)
+EOF
+    done <<EOF
+$(rules_lines)
+EOF
+    v="$(fm_list affects "$f" 2>/dev/null | awk 'NF { printf "%s%s", (n++ ? ", " : ""), $0 }')" || v=""
+    [ -n "$v" ] && af="$af- accounts and systems: $id — $v$nl"
+  done <<EOF
+$files
+EOF
+  [ -f "$BOARD/steps/$slug.tsv" ] && st="$(awk -F'\t' '{ sub(/\r$/, "") } $1 ~ /^[0-9]+$/ && NF >= 3 { printf "- step outside the repo: %s — %s\n", $2, $3 }' \
+    "$BOARD/steps/$slug.tsv" 2>/dev/null)"
+  [ -n "$st" ] && st="$st$nl"
+  v="$hi$sc$dp$dl$pp$st$af"
+  if [ -n "$v" ]; then printf '%s' "$v"; else printf -- '- nothing beyond ordinary code changes\n'; fi
+  return 0
+}
+
+cmd_preflight() { # preflight <slug> [--covers [<draft.md>…]] — read-only: one line per mechanical check, `✅ <what>` or
   # `⛔ needs you: <what> — <the command or click>`; last line `preflight: clear` (rc 0) or
   # `preflight: <n> need you` (rc 1). Checks: origin answers (20 s) · gh signed in (only under
   # publish: pr or when the plan names gh) · every risk: high card and ask scope of the plan with no
-  # yes from approve --plan · the measured suite time.
+  # yes from approve --plan (a card its plan's record lists counts as covered, approve-once § 3) · the
+  # measured suite time. `--covers` prints _covers_list instead (approve-once § 5), rc 0.
   local slug="${1:-}" need=0 r=0 pf="" files f id rk v sc want have miss n=0 pat rs kind rmsg nl='
 '
   case "$slug" in ''|*[!A-Za-z0-9._-]*) die "usage: polaris preflight <slug> — the plan's slug, as its cards' plan: names it";; esac
+  [ "${2:-}" = --covers ] && { shift 2; _covers_list "$slug" "$@"; return 0; }
   if git -C "$PRIMARY" remote get-url origin >/dev/null 2>&1; then
     GIT_TERMINAL_PROMPT=0 _pf_timed 20 git -C "$PRIMARY" ls-remote --heads origin || r=$?
     if [ "$r" -eq 0 ]; then printf '✅ origin answers\n'
@@ -315,6 +387,7 @@ EOF
     done <<EOF
 $(rules_lines)
 EOF
+    _pf_in_record "$slug" "$id" && continue
     have="$nl$(approved_entries "$f")$nl"; miss=""
     while IFS= read -r sc; do
       [ -n "$sc" ] || continue

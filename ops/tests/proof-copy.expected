@@ -1,0 +1,61 @@
+== a clean copy has tracked files only ==
+add rc=0
+dir: .polaris/clean/t1
+tracked: tracked
+untracked: absent
+ignored: absent
+detached: yes
+worktree entries: 1
+== a leftover of the same label is replaced ==
+add rc=0 same dir: yes
+leftover: gone
+worktree entries: 1
+== drop removes the folder and the worktree entry ==
+drop rc=0
+folder: gone
+worktree entries: 0
+drop again rc=0
+== labels are folded; . and .. are refused ==
+folded: .polaris/clean/seal-2026-12-x
+⛔ clean copy: '..' is not a usable label
+rc=1
+⛔ clean copy: '' is not a usable label
+rc=1
+bad commit rc=1 left: no entries: 0
+== a killed holder still drops its copy in its trap ==
+made: yes
+after kill: gone
+worktree entries: 0
+== the tested tree ==
+unknown scope rc=1
+stamp rc=0
+red row only rc=1
+green row rc=0 tree matches: yes
+prefix of a scope rc=1
+longer scope rc=1
+last green row wins: yes
+bad commit rc=1
+bad rc rc=1
+empty scope rc=1
+rows: 4 fields: 5 
+== re-run alone ==
+re-run alone: flaky — passed alone, counted green (it failed beside others)
+rc=0
+re-run alone: broken — failed again — red
+rc=1
+re-run alone: gone — failed again — red
+rc=1
+heavy slot released: 0 left
+== last line ==
+[last one]
+[no newline at end]
+[] rc=0
+missing rc=1
+cut: 160
+[line 199999] fast: yes
+== check started inside a copy tests the copy ==
+✅ t
+✅ check: 1 golden(s), all green
+in the copy rc=0
+⛔ t — red
+copies left: 0 entries: 0

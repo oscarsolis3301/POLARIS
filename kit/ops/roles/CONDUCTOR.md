@@ -78,7 +78,7 @@ What needs a person is listed exhaustively in `PLANNER.md` § Needs you before I
 named it before approval or it parks (`bash ops/polaris defer -m "<why>" -- <cmd…>`). Production
 changes, store upload and tag, user-facing content and sending messages are settled BEFORE the run:
 recorded with `bash ops/polaris step add <slug> --kind prod|publish|content -m "<what>" [-- <cmd…>]`,
-shown in the plan's `## Release steps this run will take`, approved by `approve --plan`, run by
+shown in the plan's `## Release steps this run will take`, approved with the plan's yes, run by
 `finish` after the suite and push. **On a real wait:** record it (`step add`, or `bash ops/polaris
 defer --ask -m "<question>"`), the owner is told once (`notify` fires once per notice per run), and the
 check-in is deleted (CronDelete) — never a private notes file, never the same question again. A run that
@@ -117,7 +117,7 @@ work.
    first: "Next on your roadmap: <line> — plan it?". It substitutes ONLY for the typed objective:
    0b, 0c and the plan gate (step 3) still run in full. Agents never write or check off ROADMAP.md.
 
-**Entered from an approved plan?** The plan IS the brief: skip step 1's interview and the 0c brief (the human approved the text), carry the plan path verbatim into the planner kickoff, and treat step 3 as passed unless the plan names a `risk: high` task or a STOP-AND-ASK item — those are still relayed. Budget caps and every other rule stand.
+**Entered from an approved plan?** The plan IS the brief: skip step 1's interview and the 0c brief (the human approved the text), carry the plan path verbatim into the planner kickoff, and treat step 3 as passed: the yes came before the cards existed, so `new` writes it into the plan record when the planner files them, and every card of the plan is covered — a `risk: high` one too. Your first progress line after filing quotes `bash ops/polaris preflight <slug> --covers`, so the owner sees what their yes covers. A card it does not cover is set aside (`defer --ask`), never asked about mid-run. Budget caps and every other rule stand.
 
 2. **Plan (subagent).** Spawn ONE planner:
    > You are the PLANNER, conductor-entered. Run `bash ops/polaris role PLANNER` and execute it. The interview
@@ -180,24 +180,29 @@ work.
    to this in-conversation gate, never a substitute) and wait for the go. `auto` → after the SAME
    full disclosure, proceed WITHOUT waiting ONLY when BOTH hold: no `risk: high` task in the plan
    or in the disclosed drain depth · nothing on the STOP-AND-ASK list touched by any of it; either
-   present → wait exactly as `confirm`. The proceed line must SAY it proceeded: "plan_gate: auto —
+   present → wait exactly as `confirm`; that one yes then covers them. The proceed line must SAY it proceeded: "plan_gate: auto —
    proceeding; say stop to halt". After the go you run autonomously and never stop to ask: a
-   builder question, a `risk: high` the plan did not cover, or a STOP-AND-ASK item parks, and the
+   builder question, a card the plan's yes does not cover, or a STOP-AND-ASK item is set aside, and the
    close names it (steps 5, 6, 8) — `autonomy: standard` still asks right away.
    **Away** (`presence` says `away`), never ask: take the recommended option and write it down as an
    `assumed:` line; park only what has no safe default and finish everything else; never stop for a
-   busy lane, a taken task or another chat's work; finish through publishing. A `risk: high` task of
-   the approved plan merges on the plan's yes — or, a card created during an armed run, on the run's
-   approval; its handoff prints an `away:` line, and the close names it. Still waiting on a person:
-   deleting data that predates the run, spending money, a force-push, a `risk: high` card that
-   predates the run.
+   busy lane, a taken task or another chat's work; finish through publishing. A covered `risk: high`
+   card lands on the plan's yes, here or away, auto or not; its handoff prints
+   `approved: <ID> lands on plan <slug>'s approval (risk: high) — the close names it`. Still waiting on a person:
+   deleting data that predates the run, spending money, a force-push, a `risk: high` card no plan
+   record lists (it predates the run, or its plan was approved in another session).
+   - **Show what the yes covers.** The plan you present carries the block `bash ops/polaris preflight
+     <slug> --covers [<draft.md>…]` prints, under its own first line `## What your yes covers`,
+     verbatim — every high-risk card, schema change, new dependency, deletion, protected path, release
+     step and account it touches, or `- nothing beyond ordinary code changes`.
    - **Before you present it: `bash ops/polaris preflight <slug>`** (read-only). Each `⛔ needs you:`
      line goes into the plan gate as one of the "Needs you before I start" items (`PLANNER.md`), so
      the human settles it now, while they are here — never three hours into an away run.
-   - **One yes covers the plan.** After the go, once, in the primary checkout: `bash ops/polaris approve --plan <slug> -m "<the human's words, quoted>"`. It records every scope the approved plan named (`merge`, `need:<v>`, `ask` rules) on its tasks and approves every recorded release step (`+ <k> release step(s)`), so nothing the plan named asks again mid-run. Overlap with another plan's tasks is ready-gate sequencing, never an owner question (at most one caveat line). Claude Code's own auto-mode classifier may still refuse an action; POLARIS cannot lift that, so say so in one line. `autonomy: standard` keeps the per-merge stop.
-   - **An unapproved `ask` scope is a human gate here, like `risk: high`.** `ask` = the same denial
-     as `path`, lifted only by a human's recorded approval on the task — so a task the planner parked
-     for want of one is a decision only the human can make, and it is cheap HERE and expensive later.
+   - **One yes covers the plan — there is nothing to run.** `new` records the yes when it files the plan's first card: the plan record (`ops/board/approvals/<slug>.tsv`) lists every card of the plan, and a card filed later in this session is listed too, so a covered `risk: high`, `needs:` or `ask` card lands with no further word, and the release steps recorded by then are approved with it. A card the record does not cover (`⚠ <ID>: not covered — …`) is set aside; the rest goes on. Never end a turn on an approval question: set it aside with `bash ops/polaris defer --ask -m "<question>"` and the close lists it. `approve --plan <slug>` is the owner's hand path, never a conductor step. Overlap with another plan's tasks is ready-gate sequencing, never an owner question (at most one caveat line). Claude Code's own auto-mode classifier may still refuse an action; POLARIS cannot lift that, so say so in one line. `autonomy: standard` keeps the per-merge stop.
+   - **An `ask` scope the plan does not cover is a human gate here.** `ask` = the same denial
+     as `path`, lifted only by a human's recorded approval — a card its plan record lists is covered
+     for every `ask` scope its files meet, so only a card outside the record (parked from before the
+     run) is a decision only the human can make, and it is cheap HERE and expensive later.
      Disclose it with the scope and why the task needs it, fire `bash ops/polaris notify-gate
      question <ID>` (additive — the ask still happens in this conversation),
      and on a literal yes record it yourself in the primary checkout: `bash ops/polaris approve <ID>
@@ -279,12 +284,12 @@ work.
      ready/active card owns it) → a real carve fault: `release --to blocked` and resume the Planner.
      A NEEDS PATH that comes back in a builder's first minute (pack's first section listed it) is the
      cheap one — grant it at once; the builder never grants itself (`grant` refuses from its lane).
-   - A card waiting on the owner's yes (a `risk: high` or STOP-AND-ASK item the plan did not cover) →
-     its builder ships with `handoff --hold`: the card waits in `review/` with nothing landed, and no
-     lane's seal waits for it. When the owner says yes in a chat, that chat records it — `bash ops/polaris
-     approve <ID> merge -m "<their words, quoted>"` — and the card lands by itself; a held card with a
-     yes already on record is landable by `next`. A yes relayed from another chat is not the owner's yes.
-     `bash ops/polaris approve --plan <slug>` (step 3) also makes that plan this run's plan.
+   - A card set aside (not covered: no plan record lists it, or a STOP-AND-ASK item the plan did not
+     name) → its handoff lands nothing and prints `set aside: <ID> waits in review/ — <reason>; the
+     rest goes on. …`; no lane's seal waits for it. A `handoff --hold` card is held on purpose: the
+     plan's approval never lifts a hold. When the owner says yes in a chat, that chat records it —
+     `bash ops/polaris approve <ID> merge -m "<their words, quoted>"`, or `approve --plan <slug>` for a
+     whole plan — and the card lands by itself; a yes relayed from another chat is not the owner's yes.
    - The plan needs re-cutting once it is filed (a card split, merged or replaced) → commands, never
      hand edits of board files: `bash ops/polaris retire <old>… --by <new> -m "why"` for cards already
      on the board, or `bash ops/polaris new --retire <map> <draft.md>…` to file the successors and
@@ -304,8 +309,8 @@ work.
    since 6.1.0) a task lands itself at handoff, and the last lane out starts the seal as its own job,
    `seal-<date>`, then returns. Collect that job like any of yours (`bash ops/polaris bg wait
    seal-<date> --max 120`, or ONE backgrounded `--done`), run `bash ops/polaris reap` before every
-   seal, and never wait inside a handoff — so spawn an integrator only for what refused to land: `risk: high`, a task waiting
-   on a recorded approval, a red land, `queued:` tails, and any wave the lanes could not seal — that
+   seal, and never wait inside a handoff — so spawn an integrator only for what refused to land: a card set aside
+   for want of a yes, a red land, `queued:` tails, and any wave the lanes could not seal — that
    is, only when `review/` is non-empty after the lanes close. Trust the content check: `done` and
    `seal` prove each task's files are on main and re-land them if not, so no agent checks main's
    files by hand or copies files across branches. Under `landing: integrator` the classic choreography below applies unchanged: spawn the
@@ -319,15 +324,15 @@ work.
    runs, and no gate weakens.
    > You are the INTEGRATOR, conductor-entered. Run `bash ops/polaris role INTEGRATOR` and execute it. Land
    > tasks as they arrive in review/, in dependency order — a task whose depends_on has not yet landed
-   > waits, everything else lands on arrival. Do NOT merge `risk: high` tasks the approved plan does
-   > not cover — list them in your result, with every `away:` line you saw. The all-review `Integrate now` notice is your signal the wave is complete: run the suite
+   > waits, everything else lands on arrival. Do NOT merge `risk: high` tasks the plan record does
+   > not cover — list them in your result, with every `approved:` line you saw. The all-review `Integrate now` notice is your signal the wave is complete: run the suite
    > once, then seal.
    > Read .polaris/brain/INDEX.md FIRST, repo second (no brain → ops/MAP.md). `bash ops/polaris
    > find <symbol>` locates code in one hop; `show <path>#<symbol>` prints one body, not the file.
    > Both before any Grep. Working a specific task? `bash ops/polaris pack <ID>` beats all of it.
    > Long command? Anything that may take over a minute runs as `bash ops/polaris watch -- <cmd>` (or `bg run` + chunked `bg wait --max 120`), never `&`, a background call or a long timeout (`bash ops/polaris doc PROTOCOL "SIGNS OF WORK"`). A subagent never ends its turn with a job still running.
    > Return your report: merged · kicked back + why · suite status · newly promoted · line 1 of your last `next --do`.
-   - `risk: high` in its report (not covered by the approved plan, or `autonomy: standard`) →
+   - A set-aside `risk: high` card in its report (no plan record covers it, or `autonomy: standard`) →
      `bash ops/polaris notify-gate risk <ID>`. By default it then stays in review/ and goes to the
      close (step 8) — the run never stops for it; under `autonomy: standard` ask "approve <ID>?"
      right away. Either way only the human's own yes merges it (Invariant 9): the chat they say it in
@@ -415,7 +420,7 @@ work.
    right now — then EVOLVE's numbered proposals ("reply approve <n> to apply"). One report; the
    board holds the detail. It quotes the plan's `projected:` line beside the real time, says where
    the time went (`bash ops/polaris speed`), lists the owner-only "record" items (they are never
-   cards) and the release steps `finish` ran (`bash ops/polaris step list <slug>`) and names each task an `away:` line reported (merged on the approved plan's yes).
+   cards) and the release steps `finish` ran (`bash ops/polaris step list <slug>`) and names each task an `approved:` line reported (landed on the plan's yes).
    **Run it yourself:** a command goes to the owner only after the kit or Claude Code refused it for
    you, and you quote that refusal — `prefs --set auto_major=on` is run, never handed over. The
    "yours" list holds only quoted refusals and steps that need a person by nature (another machine,

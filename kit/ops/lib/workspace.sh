@@ -661,3 +661,78 @@ cmd_unpark() { # polaris unpark [--any] — CLI wrapper: restore OUR newest pola
   # (--any: the newest of anyone).
   unpark "$@"
 }
+
+# ---- proof (ops/contracts/review-gate.md § 8.1-8.2): a clean copy of a commit, the tested tree ------
+# _clean_copy_dir <label> — prints $PRIMARY/.polaris/clean/<label>, the label folded to [A-Za-z0-9._-]
+# (every other char → -). rc 1 + ONE ⛔ line on stderr for a label that folds to nothing, `.` or `..`:
+# a copy is always ONE folder of its own under .polaris/clean/, never the folder itself or above it.
+_clean_copy_dir() {
+  local l="${1:-}"
+  l="${l//[!A-Za-z0-9._-]/-}"
+  case "$l" in ''|.|..) printf '⛔ %s\n' "clean copy: '${1:-}' is not a usable label" >&2; return 1;; esac
+  printf '%s\n' "$PRIMARY/.polaris/clean/$l"
+}
+
+# _clean_copy_add <label> <commit> — § 8.1: a detached worktree of exactly <commit> (tracked files only:
+# no untracked and no ignored file can reach it) at $PRIMARY/.polaris/clean/<label>; prints that dir.
+# A leftover of the same label is dropped first. Same git commands on Git Bash, macOS and Linux; paths
+# from $PRIMARY only. Failure → git's error on stderr, nothing left behind, rc 1. The CALLER drops it
+# in a trap (EXIT, and INT/TERM/HUP → exit), green or red; a kill -9 leaves it for the next add of the
+# same label or `git worktree prune`.
+_clean_copy_add() {
+  local d errf rc=0
+  d="$(_clean_copy_dir "${1:-}")" || return 1
+  [ -n "${2:-}" ] || { printf '⛔ %s\n' "clean copy: no commit given" >&2; return 1; }
+  _clean_copy_drop "$1" >/dev/null 2>&1
+  mkdir -p "$PRIMARY/.polaris/clean" 2>/dev/null || return 1
+  errf="$(mktemp 2>/dev/null)" || errf="$PRIMARY/.polaris/clean/.err.$$"
+  git -C "$PRIMARY" worktree add --detach --force -q "$d" "$2" >/dev/null 2>"$errf" || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    cat "$errf" >&2; rm -f "$errf"
+    _clean_copy_drop "$1" >/dev/null 2>&1
+    return 1
+  fi
+  rm -f "$errf"
+  printf '%s\n' "$d"
+}
+
+# _clean_copy_drop <label> — § 8.1: `git worktree remove --force`; on failure rm -rf then
+# `git worktree prune`; still there (Windows: a file held open) → the one ⚠ line. rc 0 always: a copy
+# that will not go never changes a verdict.
+_clean_copy_drop() {
+  local d
+  d="$(_clean_copy_dir "${1:-}")" || return 0
+  if ! git -C "$PRIMARY" worktree remove --force "$d" >/dev/null 2>&1; then
+    rm -rf "$d" 2>/dev/null
+    git -C "$PRIMARY" worktree prune >/dev/null 2>&1
+  fi
+  [ -e "$d" ] && printf '⚠ clean copy .polaris/clean/%s could not be removed — git worktree prune clears it next time\n' "${d##*/}"
+  return 0
+}
+
+# _proof_stamp <scope> <commit> <rc> — § 8.2: appends "<scope> TAB <tree> TAB <commit> TAB <epoch> TAB
+# <rc>" to $PRIMARY/.polaris/proof/tested.tsv (local, untracked), the tree and commit resolved from
+# <commit>. Silent — the caller prints the `tested:` line. rc 1, nothing written: an empty scope or one
+# holding a TAB or newline, a non-numeric rc, a commit that does not resolve.
+_proof_stamp() {
+  local s="${1:-}" c t r="${3:-}" f="$PRIMARY/.polaris/proof/tested.tsv" nl='
+'
+  case "$s" in ''|*"	"*|*"$nl"*) return 1;; esac
+  case "$r" in ''|*[!0-9]*) return 1;; esac
+  c="$(git -C "$PRIMARY" rev-parse -q --verify "${2:-}^{commit}" 2>/dev/null)" || return 1
+  t="$(git -C "$PRIMARY" rev-parse -q --verify "$c^{tree}" 2>/dev/null)" || return 1
+  mkdir -p "${f%/*}" 2>/dev/null || return 1
+  printf '%s\t%s\t%s\t%s\t%s\n' "$s" "$t" "$c" "${EPOCHSECONDS:-$(date +%s)}" "$r" >> "$f"
+}
+
+# _proof_tested <scope> — § 8.2: prints the tree of the LAST row of exactly that scope (whole-field
+# match, never a prefix) whose rc is 0; rc 1 when there is none. One awk pass, the scope via ENVIRON
+# (no -v escape processing).
+_proof_tested() {
+  local f="$PRIMARY/.polaris/proof/tested.tsv" t
+  [ -n "${1:-}" ] && [ -f "$f" ] || return 1
+  t="$(_PS="$1" awk -F '\t' 'BEGIN { s = ENVIRON["_PS"] }
+    { sub(/\r$/, "") } $1 == s && $5 == "0" && $2 != "" { t = $2 } END { print t }' "$f" 2>/dev/null)"
+  [ -n "$t" ] || return 1
+  printf '%s\n' "$t"
+}

@@ -183,3 +183,20 @@ helpers are `_`-prefixed (api-kit and lib-census list only public names). No new
 - `approve-once` (builder card): end to end — plan approved once, a `risk: high` card with
   `needs: [schema]` filed AFTER the approval lands with no further command, here and away; a held card
   stays held when `approve --plan` runs again.
+
+## § 6 amendment (review round 1, T-438) — replaces § 6's pattern and integrate tail; the rest of § 6 stands
+- **Approval question** = the closing question asks leave to merge, land, approve, ship or push work —
+  not any question that happens to contain those letters. The closing question is the TEXT of the
+  transcript line's last `{"type":"text","text":"…"}` block (never the line's metadata: cwd, gitBranch,
+  usage …), its final sentence ending in `?`, cut at the last line break, `? ` or `! ` (never `. `, so
+  "e.g." cannot cut it). Matched case-insensitive, ERE:
+  `(^|[^a-z])((may|can|could|shall|should) (i|we)( go ahead and| [a-z]+)?|ok(ay)? to|(do|would) you (want|like) me to|(permission|approval|go-ahead|green light) to) (merge|land|approve|ship|push)([^a-z]|$)`
+  Approval: "May I merge T-1?" · "Can I merge T-1?" · "Should I merge it?" · "Okay to merge?" ·
+  "Shall I merge, e.g. now?" · "Do you want me to merge T-1?" · "Do I have your permission to merge?".
+  Not approval (today's once-bounce): "Should I go ahead with option A or B?" · "Should T-5 also fix
+  the file permission bits?" · "Do you approve of this name?" · "Which colour do you prefer?".
+- Armed away runs are NOT exempt: the armed rung (`_hh_run`) checks the same pattern first and answers
+  an approval question with the § 6 block reason (plus its pulse hint), never "take the recommended
+  option" — an away agent must not be told to decide a merge itself. Its 3-block stall release stands.
+- The integrate hop's risk: high sentence (only when any) becomes:
+  ` Not covered by the plan's approval (risk: high): <IDs> — leave them in review/, the close lists them.`
