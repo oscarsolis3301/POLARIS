@@ -2342,3 +2342,4 @@
 {"ts":1797149852,"ev":"grant","id":"T-453","who":"oscar@Dino","note":"ops/tests/approve-once-close.expected"}
 {"ts":1797149856,"ev":"grant","id":"T-453","who":"oscar@Dino","note":"ops/contracts/review-gate-amend-T-453.md"}
 {"ts":1797149859,"ev":"grant","id":"T-448","who":"oscar@Dino","note":"ops/tests/stop-approval.cmd"}
+{"ts":1797149863,"ev":"grant","id":"T-448","who":"oscar@Dino","note":"ops/tests/stop-approval.expected"}
