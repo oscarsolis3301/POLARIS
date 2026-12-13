@@ -1,4 +1,4 @@
 1	publish	wait for CI on Linux, Windows and macOS for the pushed main	bash tools/proof.sh --await macos-latest	done
-2	publish	tag v7.4.1, push the tag, wait for the published zip	bash tools/release.sh tag	approved: oscar@Dino, 2026-12-13
+2	publish	tag v7.4.1, push the tag, wait for the published zip	bash tools/release.sh tag	failed: 1
 3	publish	install the published zip back into this repo, re-pin cli-help, commit and push (this tells installed kits to update)	bash tools/release.sh dogfood	approved: oscar@Dino, 2026-12-13
 4	publish	cache 7.4.1 on this machine after the SHA-256 check (updates the kit store)	bash tools/release.sh cache	approved: oscar@Dino, 2026-12-13
