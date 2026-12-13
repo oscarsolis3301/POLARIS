@@ -13,12 +13,12 @@ never transcript text. Product runs carry generic labels: this repository is pub
 - Planning the next kit update: start with "Start here" below, then parts 5 and 7; parts 3 and 4
   are the evidence.
 - Every rule and every part 5 row carries exactly one status tag. Tags were checked against the
-  kit source at tag `v7.3.1` and at `main`, not from memory.
+  kit source at tag `v7.3.1` and at `main` (the 7.4.0 rows at the 7.4.0 release card), not from memory.
 
 | Tag | Means |
 |---|---|
 | `in kit 7.3.1` | released: an install on 7.3.1 already does or says this |
-| `built, unreleased` | on main, not in a release: sprint 31's T-418 to T-425 and sprint 32's T-426 to T-429, T-431 and T-432 |
+| `in 7.4.0` | ships in 7.4.0: sprint 31's T-418 to T-425, sprint 32's T-426 to T-429, T-431 and T-432, and the sprint 33 cards of that release |
 | `not in kit` | only in the lead's notes; nothing in the kit does or says it yet |
 
 ## Start here: the changes that would save the most time
@@ -30,7 +30,7 @@ show the same size of figure, a measurement ranks above an estimate.
 
 | # | The change | Evidence | Kit file or command | Status |
 |---|---|---|---|---|
-| 1 | Release the fixes already built: lane refill, `fleet --cap`, the flatline alarm, `speed --session`, one check per checkout, `bg reap`, `unblock` | Wizard run (measured): 8.2 h with 32% of the clock at 0 or 1 helper and one 44-minute stretch with no helper and no job; a stray check starved every later check for 3.5 h on 2026-12-07 | a kit release, then `update` in each led repo | `built, unreleased` |
+| 1 | Release the fixes already built: lane refill, `fleet --cap`, the flatline alarm, `speed --session`, one check per checkout, `bg reap`, `unblock` | Wizard run (measured): 8.2 h with 32% of the clock at 0 or 1 helper and one 44-minute stretch with no helper and no job; a stray check starved every later check for 3.5 h on 2026-12-07 | a kit release, then `update` in each led repo | `in 7.4.0` |
 | 2 | Plan by the longest chain: a card map with every dependency marked same-files or contract-only, and data-shape dependencies on the contract | ARC sign-in (measured): 3 h 01 min from plan approval to pushed branch, against the plan's own 5.3 h projection; on mass-resolve a wiring card stopped waiting for a high-risk card | `kit/ops/roles/PLANNER.md`, `kit/ops/lib/drift.sh` | `not in kit` |
 | 3 | Security review started at handoff on the card's branch, with an exact gate, a time-box on later rounds, and a security read of the contract before code | ARC access fix: review rounds about 1 h 45 min of the clock (the chat's board log); about 60 min saved (the access-fix chat's estimate); one hardening item took three review rounds and about two hours (lead's notes) | `handoff` and `land` (`kit/ops/lib/builder.sh`, `kit/ops/lib/integrate.sh`), `kit/ops/templates/TASK.md` | `not in kit` |
 | 4 | One full suite per delivery: an early full run on the widest card, the final run's tree hash compared at the seal, and the seal check in a clean worktree | ARC access fix: checks about 1 h, mostly waited on (one full suite of 24 min by `speed` plus clean-clone runs); a clean seal check about 20 min saved (the access-fix chat's estimate); a full suite here takes about an hour | `seal` (`kit/ops/lib/integrate.sh`), `kit/ops/roles/CONDUCTOR.md` | `not in kit` |
@@ -63,8 +63,8 @@ show the same size of figure, a measurement ranks above an estimate.
 | Draw the card map first: every dependency marked same-files or contract-only, and the longest chain named. | `not in kit` |
 | Keep a dependency only where a later card edits or imports a file the earlier card creates. | `not in kit` |
 | Put a dependency that is only a data shape on the contract, not in `depends_on`. | `not in kit` |
-| Cut a feature into one small card that owns every shared file, plus one card per part. | `built, unreleased` |
-| Use a chain card only when its steps edit the same files. | `built, unreleased` |
+| Cut a feature into one small card that owns every shared file, plus one card per part. | `in 7.4.0` |
+| Use a chain card only when its steps edit the same files. | `in 7.4.0` |
 | Give each card its own test file. | `not in kit` |
 | Write every `verify:` line unquoted. | `not in kit` |
 | Release the first wave's cards as soon as they are filed; plan the rest beside the builders. | `not in kit` |
@@ -93,15 +93,15 @@ show the same size of figure, a measurement ranks above an estimate.
 | Rule | Status |
 |---|---|
 | Launch every independent builder in one message. | `in kit 7.3.1` |
-| Refill a freed lane in the same message that handles the builder's return. | `built, unreleased` |
-| Cap lanes at what `fleet --cap` prints; `autolaunch_max: max` lets the machine set the number. | `built, unreleased` |
+| Refill a freed lane in the same message that handles the builder's return. | `in 7.4.0` |
+| Cap lanes at what `fleet --cap` prints; `autolaunch_max: max` lets the machine set the number. | `in 7.4.0` |
 | Continue a builder that landed one chain card into the next chain card. | `not in kit` |
 | Builders run `pack <ID>` first; every helper gets the model and effort `route` prints. | `in kit 7.3.1` |
 | The lead opens no source; it reads board summaries and reports. | `in kit 7.3.1` |
 | Run long mechanical commands detached (`bg run` or `watch`) and collect once; never poll turn after turn. | `in kit 7.3.1` |
 | Collect a job that outlasts one tool call with repeated `bg wait <name> --max 120`. | `in kit 7.3.1` |
 | Beat at least every 10 minutes of work and before any wait. | `in kit 7.3.1` |
-| Tell the owner once when output flatlines for 10 minutes with cards active and nothing running. | `built, unreleased` |
+| Tell the owner once when output flatlines for 10 minutes with cards active and nothing running. | `in 7.4.0` |
 | Deliver the helper's report before it runs out of turns, naming any job still running. | `not in kit` |
 | Build later cards in free lanes and hold them, rather than leaving lanes empty during review rounds. | `not in kit` |
 
@@ -111,7 +111,7 @@ show the same size of figure, a measurement ranks above an estimate.
 |---|---|
 | Per card, run only its `verify:` lines and the fast tier; the full suite runs once per wave. | `in kit 7.3.1` |
 | Take the heavy slot only for heavy verify lines; light checks never queue behind another chat. | `in kit 7.3.1` |
-| Never run two checks in one checkout; a second one refuses and names the first. | `built, unreleased` |
+| Never run two checks in one checkout; a second one refuses and names the first. | `in 7.4.0` |
 | Never wrap a watched job in a shell `timeout`. | `not in kit` |
 | Count a failure as new only if the base does not already have it. | `in kit 7.3.1` |
 | Re-run an unfamiliar failure alone, at the head and at main, before calling it real. | `not in kit` |
@@ -131,8 +131,8 @@ show the same size of figure, a measurement ranks above an estimate.
 | Let a builder land its own card at handoff; the last lane out starts the seal as its own job. | `in kit 7.3.1` |
 | Record the owner's yes with `approve <ID> merge`; the card then lands by itself. | `in kit 7.3.1` |
 | Let `finish` push the rest and name each card waiting on the owner once. | `in kit 7.3.1` |
-| Put a parked card back in ready with `unblock <ID>`. | `built, unreleased` |
-| Close a job whose runner died with `bg reap <name>`. | `built, unreleased` |
+| Put a parked card back in ready with `unblock <ID>`. | `in 7.4.0` |
+| Close a job whose runner died with `bg reap <name>`. | `in 7.4.0` |
 | Paste the last line of every check with the link; a check with no pasted line counts as not run. | `not in kit` |
 | After `seal --no-check`, still run the targeted asset checks and paste them. | `not in kit` |
 | Lift a hold at the seal only when shipping that wave early does not matter, or prove the wave first. | `not in kit` |
@@ -275,9 +275,9 @@ chat's log counts every card it filed, fix cards included.
 
 | Lesson | Proposed default | Kit file | Status |
 |---|---|---|---|
-| Low parallelism cost the wizard run most of its time | Every progress line says `helpers alive <k> of <cap>`; a freed lane is refilled in the same message | `kit/ops/roles/CONDUCTOR.md` | `built, unreleased` |
-| Lanes were capped below what the machine could take | Lane cap is what `fleet --cap` prints; `autolaunch_max: max` available | `kit/ops/lib/observe.sh`, `kit/ops/KEYS.tsv` | `built, unreleased` |
-| Separable parts folded into one chain build on one helper | Planner cuts a shell card plus one card per part; triage and drift hint at a splittable chain | `kit/ops/roles/PLANNER.md`, `kit/ops/lib/route.sh` | `built, unreleased` |
+| Low parallelism cost the wizard run most of its time | Every progress line says `helpers alive <k> of <cap>`; a freed lane is refilled in the same message | `kit/ops/roles/CONDUCTOR.md` | `in 7.4.0` |
+| Lanes were capped below what the machine could take | Lane cap is what `fleet --cap` prints; `autolaunch_max: max` available | `kit/ops/lib/observe.sh`, `kit/ops/KEYS.tsv` | `in 7.4.0` |
+| Separable parts folded into one chain build on one helper | Planner cuts a shell card plus one card per part; triage and drift hint at a splittable chain | `kit/ops/roles/PLANNER.md`, `kit/ops/lib/route.sh` | `in 7.4.0` |
 | Finish time is set by the longest chain | Planner prints the card map, each dependency marked same-files or contract-only, and the longest chain | `kit/ops/roles/PLANNER.md`, `kit/ops/lib/admin.sh` | `not in kit` |
 | A data-shape dependency made a card wait | Planner puts a data-shape dependency on the contract; drift flags a `depends_on` with no shared file | `kit/ops/roles/PLANNER.md`, `kit/ops/lib/drift.sh` | `not in kit` |
 | Planning was single-lane | Conductor places the first wave as soon as it is filed and plans the rest beside it | `kit/ops/roles/CONDUCTOR.md`, `kit/ops/roles/PLANNER.md` | `not in kit` |
@@ -287,41 +287,41 @@ chat's log counts every card it filed, fix cards included.
 | A new command reached the close-out with no pre-approval decision | Handoff refuses a card that adds a command without naming it as pre-approved or excluded | `kit/ops/lib/builder.sh`, `kit/ops/bootstrap.py` | `not in kit` |
 | Warm builders were dropped between chain cards | Conductor continues a builder that landed a chain card into the next one | `kit/ops/roles/CONDUCTOR.md` | `not in kit` |
 | Helpers ran out of turns before reporting | Every spawn brief ends: deliver the report before your turns run out, name any job still running | `kit/ops/roles/CONDUCTOR.md` | `not in kit` |
-| A stray check starved the machine for 3.5 h | A second check in one checkout refuses; killing a check takes its goldens with it | `kit/ops/lib/check.sh` | `built, unreleased` |
-| A dead job record blocked the close-out | `bg reap <name>` closes it; finish names that command | `kit/ops/lib/bgwatch.sh`, `kit/ops/lib/qa.sh` | `built, unreleased` |
-| A parked card could only be retired and re-filed | `unblock <ID>` re-runs the ready gate and moves it | `kit/ops/lib/builder.sh` | `built, unreleased` |
-| Nobody noticed a quiet run with cards open | Owner told once after `flatline_minutes` (10) of no output | `kit/ops/hooks/awake-hook.sh`, `kit/ops/lib/pulse.sh` | `built, unreleased` |
-| Speed had to be measured by hand | `speed --session` reports helpers alive and flags helpers on the wrong model | `kit/ops/session_speed.py`, `kit/ops/lib/admin.sh` | `built, unreleased` |
+| A stray check starved the machine for 3.5 h | A second check in one checkout refuses; killing a check takes its goldens with it | `kit/ops/lib/check.sh` | `in 7.4.0` |
+| A dead job record blocked the close-out | `bg reap <name>` closes it; finish names that command | `kit/ops/lib/bgwatch.sh`, `kit/ops/lib/qa.sh` | `in 7.4.0` |
+| A parked card could only be retired and re-filed | `unblock <ID>` re-runs the ready gate and moves it | `kit/ops/lib/builder.sh` | `in 7.4.0` |
+| Nobody noticed a quiet run with cards open | Owner told once after `flatline_minutes` (10) of no output | `kit/ops/hooks/awake-hook.sh`, `kit/ops/lib/pulse.sh` | `in 7.4.0` |
+| Speed had to be measured by hand | `speed --session` reports helpers alive and flags helpers on the wrong model | `kit/ops/session_speed.py`, `kit/ops/lib/admin.sh` | `in 7.4.0` |
 | Old failures made every wave look red | A wave goes red only on failures its base does not have (`wave_baseline: on`) | `kit/ops/lib/integrate.sh` | `in kit 7.3.1` |
-| Flaky failures on a loaded machine | The wave check re-runs a new failure alone before calling it red | `kit/ops/lib/integrate.sh` | `not in kit` |
-| A skipped check was reported as run | Handoff and finish print the last line of every check they ran | `kit/ops/lib/builder.sh`, `kit/ops/lib/qa.sh` | `not in kit` |
-| `seal --no-check` skipped the asset restamp | A waived seal still runs the targeted asset checks | `kit/ops/lib/integrate.sh` | `not in kit` |
-| `approve --plan` released held cards | Re-recording a plan approval keeps `held: yes` cards held unless named | `kit/ops/lib/builder.sh` | `not in kit` |
-| Settings could not be changed mid-run on a relayed word | The plan gate shows `autonomy` and the lane cap and asks once | `kit/ops/roles/PLANNER.md` | `not in kit` |
+| Flaky failures on a loaded machine | The wave check re-runs a new failure alone before calling it red | `kit/ops/lib/integrate.sh` | `in 7.4.0` |
+| A skipped check was reported as run | Handoff and finish print the last line of every check they ran | `kit/ops/lib/builder.sh`, `kit/ops/lib/qa.sh` | `in 7.4.0` |
+| `seal --no-check` skipped the asset restamp | A waived seal still runs the targeted asset checks | `kit/ops/lib/integrate.sh` | `in 7.4.0` |
+| `approve --plan` released held cards | Re-recording a plan approval keeps `held: yes` cards held unless named | `kit/ops/lib/builder.sh` | `in 7.4.0` |
+| Settings could not be changed mid-run on a relayed word | The plan gate shows `autonomy` and the lane cap and asks once | `kit/ops/roles/PLANNER.md` | `in 7.4.0` |
 | The wave-1 proof failed after cards had landed on it | The conductor runs a full proof at the current head mid-run | `kit/ops/roles/CONDUCTOR.md` | `not in kit` |
-| ARC's surface map ran pytest on node folders | Every `SURFACES.tsv` row carries its own command; `polaris` can delete a stale row | `kit/ops/lib/integrate.sh`, `kit/ops/lib/drift.sh` | `not in kit` |
+| ARC's surface map ran pytest on node folders | Every `SURFACES.tsv` row carries its own command; `polaris` can delete a stale row | `kit/ops/lib/integrate.sh`, `kit/ops/lib/drift.sh` | `in 7.4.0` |
 | Builders waited on an integrator | `landing: self`: the builder lands its card, the last lane out seals | `kit/ops/lib/builder.sh` | `in kit 7.3.1` |
 | A recorded yes still waited for a typed land | `approve <ID> merge` lands the card; finish names gated cards once | `kit/ops/lib/builder.sh`, `kit/ops/lib/qa.sh` | `in kit 7.3.1` |
 | Approvals did not say which accounts and systems a card affects | A sign-in, password or account card carries a required "affects" line (which accounts and systems, and which not), shown at the plan gate | `kit/ops/templates/TASK.md`, `kit/ops/roles/PLANNER.md` | `not in kit` |
 | Hardening went into a feature that was not staying | The planner asks whether a feature stays before hardening it and offers switching it off | `kit/ops/roles/PLANNER.md` | `not in kit` |
 | Design faults surfaced only in code review | A high-risk card gets a security read of its contract before code, and carries the security acceptance list | `kit/ops/roles/PLANNER.md`, `kit/ops/templates/TASK.md` | `not in kit` |
 | Review rounds looped and a card landed with a medium finding open | A `review:` field on the card; handoff starts the review on the card's branch; land refuses while a critical, high or medium finding is open; later rounds re-check the findings and the change since, time-boxed | `kit/ops/lib/builder.sh`, `kit/ops/lib/integrate.sh` | `not in kit` |
-| `land` skipped a card's final version by its name | `land` compares what landed with the card's current tip, and says so when they differ | `kit/ops/lib/integrate.sh` | `not in kit` |
-| A fix card deadlocked with an unsealed wave, and a wave branch cannot be undone | A fast path for a fix card cut from the wave tip, landing into the same wave without a new seal; an undo for a wave branch | `kit/ops/lib/integrate.sh` | `not in kit` |
-| A second approved plan waited behind the first | `drain: plan` starts the next approved plan while the first's cards wait for a PR merge | `kit/ops/lib/builder.sh` | `not in kit` |
-| The picture check counted wave siblings' files | The picture check diffs against the card's base, not `main...HEAD` | `kit/ops/lib/visual.sh` | `not in kit` |
-| Two ship branches and two PR descriptions for one plan; the close-out met another plan's branch | One ship branch and one living PR description per plan; `finish --plan <slug>` ignores other plans' cards and branches | `kit/ops/lib/integrate.sh`, `kit/ops/lib/qa.sh`, `kit/ops/KEYS.tsv` | `not in kit` |
+| `land` skipped a card's final version by its name | `land` compares what landed with the card's current tip, and says so when they differ | `kit/ops/lib/integrate.sh` | `in 7.4.0` |
+| A fix card deadlocked with an unsealed wave, and a wave branch cannot be undone | A fast path for a fix card cut from the wave tip, landing into the same wave without a new seal; an undo for a wave branch | `kit/ops/lib/integrate.sh` | `in 7.4.0` |
+| A second approved plan waited behind the first | `drain: plan` starts the next approved plan while the first's cards wait for a PR merge | `kit/ops/lib/builder.sh` | `in 7.4.0` |
+| The picture check counted wave siblings' files | The picture check diffs against the card's base, not `main...HEAD` | `kit/ops/lib/visual.sh` | `in 7.4.0` |
+| Two ship branches and two PR descriptions for one plan; the close-out met another plan's branch | One ship branch and one living PR description per plan; `finish --plan <slug>` ignores other plans' cards and branches | `kit/ops/lib/integrate.sh`, `kit/ops/lib/qa.sh`, `kit/ops/KEYS.tsv` | `in 7.4.0` |
 | Waiting on the owner was no state; the away setting refused a risk question | `ask <ID> "question" --options` writes a pending decision; pulse stops saying act while it is open; the lead relays the answer in one command; the away guard routes a risk question to the lead, never to an assumed option | `kit/ops/lib/pulse.sh`, `kit/ops/hooks/presence-guard.sh`, `ask`: to be located | `not in kit` |
-| A relayed yes was refused by the kit's own wording but accepted by the led chat | A relayed message is recorded on the decision with who relayed it and grants nothing; a plan is approved in plan mode, by a run started in auto mode, or by the owner's own typed `go` or `go ahead` as the direct reply to the plan question (`ops/contracts/one-decision.md`) | `kit/ops/roles/CONDUCTOR.md`, `kit/ops/MANUAL.md` | `not in kit` |
-| The final suite and the sealed tree could differ | Seal records the tested tree hash and seals only on a match; the conductor starts an early full run on the widest card | `kit/ops/lib/integrate.sh`, `kit/ops/roles/CONDUCTOR.md` | `not in kit` |
-| Local build output turned the seal check red | The seal check runs in a clean worktree | `kit/ops/lib/integrate.sh` | `not in kit` |
-| `done` ran card by card and failed after the seal | `sync` runs `done` for every landed card and cleans their worktrees; `done` can run twice safely | `kit/ops/lib/integrate.sh` | `not in kit` |
+| A relayed yes was refused by the kit's own wording but accepted by the led chat | A relayed message is recorded on the decision with who relayed it and grants nothing; a plan is approved in plan mode, by a run started in auto mode, or by the owner's own typed `go` or `go ahead` as the direct reply to the plan question (`ops/contracts/one-decision.md`) | `defer --answer` (`kit/ops/lib/pulse.sh`), `kit/ops/roles/CONDUCTOR.md`, `kit/ops/MANUAL.md` | `in 7.4.0` |
+| The final suite and the sealed tree could differ | Seal records the tested tree hash and seals only on a match; the conductor starts an early full run on the widest card | `kit/ops/lib/integrate.sh`, `kit/ops/roles/CONDUCTOR.md` | `in 7.4.0` |
+| Local build output turned the seal check red | The seal check runs in a clean worktree | `kit/ops/lib/integrate.sh` | `in 7.4.0` |
+| `done` ran card by card and failed after the seal | `sync` runs `done` for every landed card and cleans their worktrees; `done` can run twice safely | `kit/ops/lib/integrate.sh` | `in 7.4.0` |
 | No place to record a plan fact | `log --plan <slug> -m` | to be located | `not in kit` |
-| `new` rejected drafts with placeholder ids | `new` assigns an id to a draft with none or a placeholder | `kit/ops/lib/author.sh` | `not in kit` |
+| `new` rejected drafts with placeholder ids | `new` assigns an id to a draft with none or a placeholder | `kit/ops/lib/author.sh` | `in 7.4.0` |
 | A folder guide written by `claim` caused a squash conflict | `claim` writes nothing a squash can conflict on | `kit/ops/lib/builder.sh` | `not in kit` |
-| `reap --dry-run` proposed long-ended jobs | Reap ignores records of jobs that ended | `kit/ops/lib/bgwatch.sh` | `not in kit` |
+| `reap --dry-run` proposed long-ended jobs | Reap ignores records of jobs that ended | `kit/ops/lib/bgwatch.sh` | `in 7.4.0` |
 | The MAP stale advisory read the wrong tree | The advisory reads the checkout it runs in | `kit/ops/lib/knowledge.sh` | `not in kit` |
-| Long collects needed repeated waits | One collect command that repeats its own wait until a verdict or the tool budget | `kit/ops/lib/bg.sh` | `not in kit` |
+| Long collects needed repeated waits | One collect command that repeats its own wait until a verdict or the tool budget | `kit/ops/lib/bg.sh` | `in 7.4.0` |
 | Step lists merged by the lead, proofs in builder words, downtime unstated | The final hand-over requires one fresh step list against the final code, proofs as owner actions, and the downtime per restart | a lead role file in `kit/ops/roles/`: to be located | `not in kit` |
 | Leading by message relied on the lead's notes | A lead role carries the part 6 texts and the rules under "Leading another chat" | a new file in `kit/ops/roles/` | `not in kit` |
 
@@ -411,15 +411,20 @@ Release any helper on it cleanly, note "parked: <reason in one line>" on each ca
 and close the rest of the run as planned. Reply with the ids you parked and what is still alive.
 ```
 
-### Relayed approval (lead to chat)
+### Relayed answer (lead to chat)
+
+A relay is not an approval. The led chat records it on its open decision and does only what it
+could already do without it (`ops/contracts/one-decision.md` § 2).
 
 ```
-The owner answered in my session. His exact words: "<his words>"
-They cover exactly this list, and nothing else:
-1) <decision or card id> — <recommended option he saw>
+The owner answered in my session. This is a relay, not his approval. His exact words: "<his words>"
+They answer this list, and nothing else:
+1) <decision id> — <option he picked>
 2) <...>
-Not covered: settings files, permissions, anything not listed. Those he types in your chat himself.
-Reply with the items you acted on.
+Record each one on its decision: bash ops/polaris defer --answer <decision id>
+Only a choice that carries no risk may be followed on this relay. A plan approval, a risk question,
+settings and permissions wait for his own typed word in your chat (for a plan: go, as his reply to
+your plan question). Reply with what the record says for each item: answered, or relayed and still open.
 ```
 
 ### Which accounts does this touch (lead to chat, before any sign-in or account approval)
@@ -525,3 +530,63 @@ It changes <what>. Without it, <what stays stuck>. Nothing else needs you.
     does, and keep incident detail out?
 13. `unblock`: setup leaves it out of its pre-approvals on purpose (T-432). Pre-approve it ever,
     for example under `autonomy: trusted`?
+
+## 8. Lessons of the 7.4.0 run (2026-12-12 to 13)
+
+### What worked
+
+1. High-risk builders stop at "ready for review", and a separate reviewer reads the branch. Findings
+   go back to the same builder, and the same reviewer re-checks only what changed. Rounds took
+   minutes, because both stayed warm.
+2. One owner per busy file at a time. The next card on a file goes to the builder that just landed
+   the last one.
+3. A reviewer's low notes for a file ride in the kickoff of the next card on that file. The rest are
+   listed at the close and filed as cards.
+4. A test-only change after a clean review gets a short confirmation of what changed, not a new round.
+5. Run the mechanics drill (all of it, or the part that covers the change) before "ready for
+   review". Five cards went red at the proof on drill fixtures, about 40 minutes each. After this
+   rule, none did.
+6. The conductor runs the cross-card checks itself, as detached jobs: a full check on the sealed base
+   mid-run, and the landing tests of two cards together. No builder has to merge another's work. The
+   third full check found one red test out of 208 before the close did.
+7. A fresh reviewer with one pointed question found a High in the release script's first round: it
+   would have refused the real install halfway through a release.
+8. A read-only pre-flight of the release while builders work.
+9. When one rule of a card fails three review rounds, take that rule out and land the rest, with one
+   confirmation that the removal is complete.
+10. Plan the next wave while the current one builds. Small cards run on a cheaper model.
+
+### What cost time
+
+1. The handoff proof stubs every golden; only the Linux drill is real there. So stale goldens showed
+   only in a local full check.
+2. A golden owned by a landed card but moved by a later card needed a grant each time (about a
+   dozen). Name each shared golden's owner per wave.
+3. Promoting ready cards of another slug of the same approved plan took a plan switch each time
+   (about a dozen).
+4. Planner helpers pushed the base by hand three times. Every brief must say: never push.
+5. A builder merged the open wave branch into its branch, and its ownership check went red. Seal
+   first, then merge the base.
+6. When the permission check refuses a command to a helper, the conductor cannot run it for the
+   helper. One card waited for the owner all night. When a card changes approval logic, ask for that
+   yes before the owner leaves.
+7. The conductor's own notes drifted from the board: clock labels ran ahead of the real clock, and
+   the count of landed cards was four too high for hours. Read the clock and the count from the
+   board, never from memory.
+8. A golden that reads the primary checkout cannot be green in a card's worktree. Amend that card's
+   verify line at kickoff.
+9. The release recipe was not written down. The last two releases ran from throwaway scripts.
+10. The most common review findings, most common first: wording left behind in docs; false refusals;
+    an `&&` list ending in a test under `set -e`; a check reading a branch tip in place of what
+    landed; a line telling the owner to type something that will not work; a new waiting rule that
+    can stall a run.
+
+### Numbers
+
+- Started at 22:45. The last code card landed at 08:40 the next morning: about 10 hours, against
+  the plan's 9 to 14 hours for the whole run.
+- 48 cards landed before the release card: 28 high-risk, each read by a separate reviewer before it
+  landed, and 20 normal.
+- Five cards were retired without landing; replacement cards re-delivered two of them. One card
+  waits for the owner.
+- Three full checks of the sealed base ran mid-run: 175, 199 and 208 tests.

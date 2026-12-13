@@ -4,6 +4,196 @@ Versions here are the **kit version** (`kit/ops/VERSION`), not the board protoco
 A bump in `version:` is what notifies every installed kit on its next daily check — routine
 commits to `main` deliberately do not.
 
+## 7.4.0 — 2026-12-13
+
+**One yes runs the whole plan.**
+
+**MINOR.** Every 7.x project takes it automatically at its next session start. Update every project
+on one machine together (see "Known limits"). Contracts `ops/contracts/approve-once.md`,
+`review-gate.md`, `faster-lanes.md`, `no-dead-ends.md`, `one-decision.md`, `arc-speed.md` and
+`kit-gaps.md`, with their amendments.
+
+**What drove it:** the measured fast runs in `docs/spikes/fast-runs.md`. Most of a run's clock was
+spent waiting on the owner: a second yes for a plan already approved, a click on each high-risk card,
+questions asked mid-run, and board dead ends that needed a hand fix.
+
+**Your steps:** none.
+
+**What changes for you:**
+
+- **Approving a plan approves the whole plan.** You approve in plan mode, by starting the run in auto
+  mode, or by typing `go` (or `go ahead`) as your direct reply to the plan question; a typed `go`
+  approves less for now (see "Known limits"). Cards filed later in the same session are covered too. Before you say yes, the plan gate lists what it covers and the
+  two settings a run cannot change later (`autonomy` and the lane cap). You no longer type
+  `approve --plan` for a plan you approved.
+- **A separate reviewer reads each high-risk card in place of your click.** The card waits at handoff.
+  A reviewer that did not build it records a clean review, then the run lands it. An open critical,
+  high or medium finding blocks the landing. After three rounds (`review_rounds`) the card is set
+  aside with its findings, and the run goes on.
+- **A run does not stop mid-way to ask.** A turn that would end on an approval question while the
+  plan has work left is refused. What truly needs you is set aside as a decision and listed once, at
+  the close. While you are away, the run never picks an option for a risk question by itself.
+- **The close proves what it ships.** It runs the suite in a clean copy and pushes only the tree it
+  tested. It lists low review findings and files them as cards, names every card its review set
+  aside, and lists every open decision with the exact line to type.
+- **A relayed message never approves a plan or answers a risk question.** It is recorded with who
+  relayed it.
+- **New guards.** A builder cannot record its own card's review. A hand write is refused to a
+  session's transcript, to the review guard's builder record, to the approval mark, and to the board's
+  approval, review and decision records, in every project.
+- **Faster lanes.** The planner shows the card map and the longest chain (`speed --plan`). A long job
+  is collected with one command, `bg wait <name>` (up to 540 seconds). The job-watcher helper is gone.
+  Handoff looks for old wording a card left behind: a warning in a product project, a refusal in the
+  kit's own repo. In the kit's repo it also refuses a new command that does not say whether setup
+  pre-approves it.
+- **Fewer board dead ends.** Landing takes a card's newer version as an update. A wave can be undone
+  (`seal --undo`), `sync` closes every landed card, and `done` is safe to run twice. A fix card for an
+  open wave is cut from the wave's tip. One approved plan can span several slugs, each approved on its
+  own, and the next approved plan starts while the first waits for its PR. `finish --plan <slug>`
+  closes one plan on its own ship branch. `grant` and `amend` take a ready card. `note --plan` records a
+  plan fact. Test-map rows carry their own command and can be removed. The picture check compares a
+  card with its own base. `bg reap` ignores jobs that already ended.
+- **Lanes refill at once, up to the lane cap, and the cap can say `max`.** You are told once when a
+  run goes quiet for ten minutes with cards still open. A parked card goes back with `unblock <ID>`.
+- **Releasing the kit is a tested script with a written recipe** (`tools/release.sh`,
+  `docs/RELEASE.md`).
+
+**Known limits:**
+
+- A typed `go` is recorded and approves the plan's ordinary cards. High-risk cards, cards that change
+  the schema, add a dependency or delete files, and cards that touch a protected path still wait for an
+  approval until the next release.
+- A typed `go` counts only as your direct reply to the plan question: the first thing you type after
+  it, in the chat that asked, when the message that asked had no other question in it, and your reply
+  is only `go` or `go ahead`. Anything else is not a go, and
+  the plan question stays open. A session type the kit has not seen does not count either; then type
+  the full line the question shows.
+- A lead chat cannot approve for you in another chat. That part was not built.
+- `autonomy: standard` still brings the stops back.
+- Your own review override, `approve <ID> review`, also releases a card that was held on purpose.
+- A project still on 7.3.x, on a machine whose model guard has updated, is refused when it starts the
+  old job-watcher helper, until it updates.
+- The write guards stop the plain routes only. They do not see a script an agent wrote, an
+  interpreter's own writes (`python -c`, node, a test helper), a path built at run time, a command
+  piped into a shell, an encoded PowerShell command, `git mv` into a board folder, or links.
+- The seal does not wait for an open fix card. It names each one and goes on; the fix lands on a later
+  wave. The rule "a fix card must land before the seal" was set aside for a later release.
+- A fix card takes its own `risk:`. A fix for a high-risk card that is filed as normal risk is not read
+  by a reviewer.
+- `seal --undo` can be run by any session that may run `seal`. It only renames a local wave branch that
+  is not in the base yet, and refuses a wave that is.
+
+**One yes for the plan (approve-once):**
+
+- The plan's approval is written down once, by the first card filed for it, and covers every card of
+  that plan filed later in the session (T-434).
+- A card counts as approved when its plan's approval is on record, whenever it was filed, here or away
+  (T-435).
+- `approve --plan` writes the plan record instead of stamping cards; a held card stays held; a covered
+  high-risk card goes on at handoff with no typed command (T-436).
+- A turn cannot end on an approval question while the plan has work left; the Stop hook says to set
+  that card aside and carry on (T-438).
+- The plan gate lists exactly what the yes covers: high-risk cards, schema, new dependencies,
+  deletions, protected paths, outside steps and affected accounts (T-439), and ends with the autonomy
+  and lane cap lines (T-463).
+- The role pages, `kit/CLAUDE.md`, the protocol and the manual say the same thing about one yes
+  (T-441, T-442).
+
+**A separate reviewer (review-gate):**
+
+- The review record: a high-risk card's review is kept round by round; a medium or worse open
+  finding, a stale review or no review fails the gate (T-443).
+- Proof helpers: checks run in a clean copy of the exact commit, the tested tree is recorded, a new
+  failure is re-run alone once, and a check's last line can be printed (T-444).
+- Landing asks the review gate; the reviewer records through `audit --review`; the seal checks a clean
+  copy and goes through only when the tree it merges is the tree that was tested. A seal waived with
+  `--no-check` still runs the targeted checks (T-445).
+- Handing off a high-risk card asks for a separate reviewer, and the card waits in review until its
+  review is clean; handoff prints the last line of every check it ran (T-446).
+- `next` names the reviewer, and the Stop hook keeps a session on it, never the session that built the
+  card (T-448).
+- The REVIEWER role page, and the role pages say how the review gate runs (T-449, T-450).
+- The close runs its suite in a clean copy and releases only the tested tree; it lists and files low
+  findings and names every set-aside card (T-453).
+- The write guard refuses a Write or Edit into the review guard's builder record or the approval mark
+  folder (T-454); the review guard refuses a builder recording its own verdict (T-492).
+- `audit --review --show` marks the card as being reviewed, and the review reads a card's last Notes
+  section (T-477).
+
+**Decisions on the board (one-decision):**
+
+- A question the run cannot settle becomes a decision with its options (`defer --ask … --option …`);
+  you answer by typing in the chat, for a plan just `go`; a relayed answer is written down with who
+  relayed it, and never approves a plan or answers a risk question (T-491).
+- `next` shows each open decision and the line that answers it (T-484); the close lists every open
+  decision with that line, and relayed words with who relayed them (T-483).
+- The away guard and the Stop hook never pick an option for a risk question; they say to park it as a
+  decision (T-485, T-486).
+- The hooks refuse the plain routes to writing a session transcript, and a hand write into the
+  board's review, approval and decision folders, in every project (T-487).
+- A LEAD role page: how a lead chat passes on your words, and what a relay does and does not do
+  (T-488); the kit's text says a relay grants nothing by itself (T-489).
+- In the kit's own repo, its rules file also refuses a hand edit of a decision file (T-490).
+
+**Faster lanes (faster-lanes):**
+
+- `speed --plan` prints the card map: each card, each dependency marked same-files or contract-only,
+  and the longest chain (T-461).
+- `drift` flags a dependency between cards that share no file and two open cards that own one test
+  file; a quoted `verify:` line is refused when a card is filed (T-460).
+- Handoff refuses while old words a card changed remain in files it does not own (a warning outside
+  the kit's repo), and refuses a new CLI command that setup neither pre-approves nor excludes (T-462).
+  The old-words check reads its lines without starting a process on every pass (T-496).
+- `bg wait <name>` with no flag waits up to 540 seconds (T-464).
+- The job-watcher helper is dropped; the model guard loses its Haiku exception (T-465).
+- The planner, conductor, builder, solo and integrator pages plan by the longest chain and collect a
+  long job with one call (T-466, T-467).
+
+**Fewer dead ends (no-dead-ends):**
+
+- A fix card for an open wave is cut from the wave tip, and one helper names every slug that shares an
+  approval (T-470).
+- `drain` takes every slug of the approved plan, the next approved plan starts while the first waits
+  for its PR, and the anchor names the conductor when its helpers hold the locks (T-473).
+- `new` fixes two low findings of the approval record, assigns ids to placeholder drafts, and files a
+  note-only card for a plan fact (T-474).
+- Test-map rows carry their own command and can be removed; the leftover-branch finding says when
+  nothing is lost; rules health in a worktree reads the worktree's own file (T-476).
+- The picture check compares a card with its own base (T-478); `reap` ignores ended jobs (T-479).
+- The kit's PowerShell files are plain ASCII (T-480).
+- Landing takes a card's newer version as an update when an older one landed; a wave can be undone
+  (`seal --undo`); `sync` closes every landed card; `done` is safe to run twice; `amend` takes a ready
+  card; after your review override, a later commit still needs its own review. The seal names every
+  open fix card of the wave and goes on; it never waits for one (T-471).
+- `approve --plan` acts only on its own slug and joins a slug that shares the approval, `grant` takes a
+  ready card, `note --plan` files a plan fact, and the help text is current (T-472).
+- `finish --plan <slug>` closes one plan: its own ship branch `ship/<slug>`, other plans' cards ignored,
+  and one PR text kept up to date. The plan's ship branch and PR text are used only with `--plan`; an
+  unknown plan name is refused; only that plan's release steps run; the PR text says when the branch
+  also carries other plans' landed work (T-475).
+
+**Built on 2026-12-07, first released here:**
+
+- `speed --session`: a session speed report that names helpers off their routed model (T-418).
+- The lane cap `autolaunch_max` can say `max`, and `fleet --cap` prints the number (T-420).
+- The conductor refills a free lane at once up to the lane cap; the planner cuts separable parts into
+  their own cards (T-421); triage and drift point out a chain card whose steps could be split (T-425).
+- The flatline alarm: you are told once when output stops for ten minutes with cards active and
+  nothing running (T-423).
+- Help and settings list the new commands (T-424).
+- `unblock <ID>` sends a parked card back to ready, or says which check failed (T-426); setup leaves
+  it out of its pre-approvals on purpose (T-432).
+- One check per checkout: a second one says so, and stopping the first stops its goldens (T-427).
+- `bg reap <name>` closes a job whose runner died, so `finish` stops waiting on it (T-428).
+- The checkout guard judges the folder a git command really runs in (T-429); the self-test expects the
+  `bg reap` hint (T-431).
+
+**Docs and release:**
+
+- `docs/spikes/fast-runs.md`, the lessons from the measured fast runs (T-430, T-433), brought up to
+  date with what landed (T-493).
+- The release steps are tracked, tested scripts: `tools/release.sh` and `docs/RELEASE.md` (T-495).
+
 ## 7.3.1 — 2026-12-02
 
 **Releases finish themselves, even when a step goes wrong.**
