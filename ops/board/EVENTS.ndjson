@@ -2651,3 +2651,4 @@
 {"ts":1797180462,"ev":"new","id":"T-510","who":"oscar@Dino","note":"backlog","pts":2}
 {"ts":1797180462,"ev":"new","id":"T-511","who":"oscar@Dino","note":"backlog","pts":3}
 {"ts":1797180463,"ev":"new","id":"T-512","who":"oscar@Dino","note":"backlog","pts":2}
+{"ts":1797180910,"ev":"handoff","id":"T-494","who":"oscar@Dino","note":""}
