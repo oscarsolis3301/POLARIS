@@ -2653,3 +2653,4 @@
 {"ts":1797180463,"ev":"new","id":"T-512","who":"oscar@Dino","note":"backlog","pts":2}
 {"ts":1797180910,"ev":"handoff","id":"T-494","who":"oscar@Dino","note":""}
 {"ts":1797180958,"ev":"done","id":"T-494","who":"oscar@Dino","note":"","pts":3}
+{"ts":1797181157,"ev":"blocked","id":"T-482","who":"oscar@Dino","note":"→ blocked: set aside at the close of the 7.4.0 run: built and reviewed clean at c50ec876 with a green Linux proof, but its handoff was refused to its builder by the session's permission check; the conductor does not run a refused action for a helper, so it waits for the owner's own word; branch feat/T-482 is kept"}
