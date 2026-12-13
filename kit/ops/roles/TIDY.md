@@ -84,7 +84,8 @@ else. Long command? `bash ops/polaris doc PROTOCOL "LONG COMMANDS"`; never end a
      `<old path><TAB>moved<TAB>→ <new path> · hops-<version>` per move (`merged` for a merge) and
      `<path><TAB>keep<TAB><why>` per noted keep row — in-flight paths get none. Commit.
    - The full suite once, when `test:` is set: `bash ops/polaris bg run test` FROM the task worktree,
-     then `bash ops/polaris bg wait test` until the rc is not 2. Red → `git revert --no-edit` the
+     then one `bash ops/polaris bg wait test` call with the tool's longest timeout; rc 2 → call it
+     again. Red → `git revert --no-edit` the
      move commits, their rows become keep rows `broke test: <first line>` (guides citing them
      follow); run it again.
    - The after-score: line 1 of `POLARIS_ROOT=<task worktree> bash ops/polaris hops`.

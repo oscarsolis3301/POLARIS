@@ -1,13 +1,13 @@
-# POLARIS v6 — the presser. ONE word on stdout: pressed | skipped-active | skipped-locked | state-only.
+# POLARIS v6 - the presser. ONE word on stdout: pressed | skipped-active | skipped-locked | state-only.
 #
 # WHY IT IS NOT JUST A KEYPRESS
 #   SetThreadExecutionState(ES_SYSTEM_REQUIRED) ALWAYS runs, first, unconditionally. It is a one-shot
-#   nudge — no ES_CONTINUOUS, so it holds nothing and needs no release — it resets the idle timer
+#   nudge - no ES_CONTINUOUS, so it holds nothing and needs no release - it resets the idle timer
 #   under Windows' one-minute floor, and it is the ONLY half that still works on the lock screen.
 #   Synthetic keys never reach the secure desktop, which is exactly when the box is about to sleep.
 #   The F-key is the visible half: it keeps the DISPLAY awake and shows a human the box is busy.
 #   F15 by default because nothing binds it; `none` disables the key and leaves the state call.
-#   It cannot cover lid-close, the power button or critical battery — no user-mode API can.
+#   It cannot cover lid-close, the power button or critical battery - no user-mode API can.
 #
 # NEVER PRESS OVER A HUMAN  A key delivered while someone is typing lands in their editor. So the
 #   press waits for GetLastInputInfo to say the station has been idle longer than -InputIdle.
@@ -47,7 +47,7 @@ public static class PolarisAwake {
   exit 1
 }
 
-[void][PolarisAwake]::SetThreadExecutionState(0x00000001)     # ES_SYSTEM_REQUIRED — works locked
+[void][PolarisAwake]::SetThreadExecutionState(0x00000001)     # ES_SYSTEM_REQUIRED - works locked
 if ([PolarisAwake]::Locked() -or (Get-Process -Name LogonUI -ErrorAction SilentlyContinue)) {
   'skipped-locked'; exit 0
 }
