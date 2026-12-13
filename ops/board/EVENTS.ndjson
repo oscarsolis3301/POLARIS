@@ -2392,3 +2392,4 @@
 {"ts":1797152476,"ev":"release","id":"T-479","who":"oscar@Dino","note":"→ backlog: plan no-dead-ends: the conductor promotes (planner, per brief)"}
 {"ts":1797152480,"ev":"release","id":"T-480","who":"oscar@Dino","note":"→ backlog: plan no-dead-ends: the conductor promotes (planner, per brief)"}
 {"ts":1797152639,"ev":"grant","id":"T-453","who":"oscar@Dino","note":"kit/ops/KEYS.tsv"}
+{"ts":1797152643,"ev":"grant","id":"T-453","who":"oscar@Dino","note":"kit/ops/lib/review.sh"}
