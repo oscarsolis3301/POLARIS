@@ -1,3 +1,4 @@
+# 7.4.0 faster-lanes: the footprint mirror names .claude/agents/polaris-reviewer.md in place of polaris-runner.md
 # update-pending — T-316 (ops/contracts/smooth.md § 6): the kit's own pending update never holds the next.
 # A `publish: pr` project never commits an update itself, so the files the update wrote used to read as
 # "uncommitted edits inside the kit" and froze every later update. Now an update whose self-commit did
@@ -50,7 +51,7 @@ V() { sed -n 's/^version: *//p' ops/VERSION | tr -d ' \r'; }
 FOOT() { grep -v -e '^ops/board/' -e '^ops/contracts/' -e '^ops/tests/' -e '^ops/CONVENTIONS\.md$' -e '^ops/MAP\.md$' -e '^ops/SPRINT\.md$' \
            -e '^ops/RULES\.tsv$' -e '^ops/LAYOUT\.tsv$' -e '^ops/ROADMAP\.md$' \
          | grep -e '^ops/' -e '^\.claude/settings\.json$' -e '^\.claude/skills/polaris/' -e '^\.claude/skills/i-have-adhd/' \
-           -e '^\.claude/output-styles/polaris\.md$' -e '^\.claude/agents/polaris-runner\.md$' -e '^CLAUDE\.md$' -e '^\.gitignore$' -e '^\.gitattributes$'; }
+           -e '^\.claude/output-styles/polaris\.md$' -e '^\.claude/agents/polaris-reviewer\.md$' -e '^CLAUDE\.md$' -e '^\.gitignore$' -e '^\.gitattributes$'; }
 REC() { # REC — what the record holds against the tree, as verdicts
   f=.polaris/kit-pending
   [ -s "$f" ] || { echo "   record: none"; return; }

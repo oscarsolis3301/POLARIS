@@ -5,17 +5,38 @@ plan:
 plan hour: 6 cards · 3 waves on the critical path · 2 lanes
 each card: about 15 min to build + 5 min to land (this project's medians at 2 lanes)
 projected: about 60 min (target 60 min)
+card map:
+  T-1 · 2 pts · after T-10 (contract-only, done)
+  T-2 · 2 pts · after T-1 (contract-only)
+  T-3 · ? pts · after T-2 (contract-only), T-10 (contract-only, done)
+  T-4 · 2 pts · starts at once
+  T-5 · 2 pts · after T-10 (contract-only, done), T-9 (contract-only, plan other)
+  T-6 · 2 pts · starts at once
+longest chain: T-1 → T-2 → T-3 (3 cards)
   rc=0
 capped-at-cards:
 plan solo: 1 cards · 1 waves on the critical path · 1 lanes
 each card: about 10 min to build + 5 min to land (this project's medians at 1 lanes)
 projected: about 15 min (target 60 min)
+card map:
+  T-11 · 2 pts · starts at once
+longest chain: T-11 (1 card)
   rc=0
 drafts:
 plan hour: 8 cards · 5 waves on the critical path · 2 lanes
 each card: about 15 min to build + 5 min to land (this project's medians at 2 lanes)
 projected: about 1.7 h (target 60 min)
 over the target — re-cut once: merge each chain into one card with steps:, fold riders into the card that causes them; still over, it runs as one release and this projection is shown before approval
+card map:
+  T-1 · 2 pts · after T-10 (contract-only, done)
+  T-2 · 2 pts · after T-1 (contract-only)
+  T-3 · ? pts · after T-2 (contract-only), T-10 (contract-only, done)
+  T-4 · 2 pts · starts at once
+  T-5 · 2 pts · after T-10 (contract-only, done), T-9 (contract-only, plan other)
+  T-6 · 2 pts · starts at once
+  T-12 · ? pts · after T-3 (contract-only)
+  T-13 · ? pts · after T-12 (contract-only)
+longest chain: T-1 → T-2 → T-3 → T-12 → T-13 (5 cards)
   rc=0
 unknown-slug:
 speed --plan nope: no cards carry plan: nope
@@ -26,6 +47,14 @@ plan hour: 6 cards · 3 waves on the critical path · 2 lanes
 each card: about 15 min to build + 5 min to land (this project's medians at 2 lanes)
 projected: about 60 min (target 10 min)
 over the target — re-cut once: merge each chain into one card with steps:, fold riders into the card that causes them; still over, it runs as one release and this projection is shown before approval
+card map:
+  T-1 · 2 pts · after T-10 (contract-only, done)
+  T-2 · 2 pts · after T-1 (contract-only)
+  T-3 · ? pts · after T-2 (contract-only), T-10 (contract-only, done)
+  T-4 · 2 pts · starts at once
+  T-5 · 2 pts · after T-10 (contract-only, done), T-9 (contract-only, plan other)
+  T-6 · 2 pts · starts at once
+longest chain: T-1 → T-2 → T-3 (3 cards)
   rc=0
 non-numeric-target:
 projected: about 60 min (target 60 min)
@@ -34,6 +63,14 @@ plan hour: 6 cards · 3 waves on the critical path · 5 lanes
 each card: about 30 min to build + 15 min to land (no history here yet — kit defaults)
 projected: about 2.3 h (target 60 min)
 over the target — re-cut once: merge each chain into one card with steps:, fold riders into the card that causes them; still over, it runs as one release and this projection is shown before approval
+card map:
+  T-1 · 2 pts · after T-10 (contract-only, done)
+  T-2 · 2 pts · after T-1 (contract-only)
+  T-3 · ? pts · after T-2 (contract-only), T-10 (contract-only, done)
+  T-4 · 2 pts · starts at once
+  T-5 · 2 pts · after T-10 (contract-only, done), T-9 (contract-only, plan other)
+  T-6 · 2 pts · starts at once
+longest chain: T-1 → T-2 → T-3 (3 cards)
   rc=0
 chain-card:
 plan hour: 7 cards · 4 waves on the critical path · 2 lanes
@@ -41,6 +78,15 @@ each card: about 15 min to build + 5 min to land (this project's medians at 2 la
 chain cards: 1 priced from their points (largest: 13 points, about 30 min to build)
 projected: about 1.6 h (target 60 min)
 over the target — re-cut once: merge each chain into one card with steps:, fold riders into the card that causes them; still over, it runs as one release and this projection is shown before approval
+card map:
+  T-1 · 2 pts · after T-10 (contract-only, done)
+  T-2 · 2 pts · after T-1 (contract-only)
+  T-3 · ? pts · after T-2 (contract-only), T-10 (contract-only, done)
+  T-4 · 2 pts · starts at once
+  T-5 · 2 pts · after T-10 (contract-only, done), T-9 (contract-only, plan other)
+  T-6 · 2 pts · starts at once
+  T-14 · 13 pts · after T-3 (contract-only)
+longest chain: T-1 → T-2 → T-3 → T-14 (4 cards)
   rc=0
 suite-not-a-number: release-checks lines 0
 release-checks:
@@ -49,6 +95,14 @@ each card: about 15 min to build + 5 min to land (this project's medians at 2 la
 projected: about 60 min (target 60 min)
 release checks: about 15 min more — 2 wave check(s) and the finish check at about 5 min each (the last whole suite)
 with the release checks: about 75 min
+card map:
+  T-1 · 2 pts · after T-10 (contract-only, done)
+  T-2 · 2 pts · after T-1 (contract-only)
+  T-3 · ? pts · after T-2 (contract-only), T-10 (contract-only, done)
+  T-4 · 2 pts · starts at once
+  T-5 · 2 pts · after T-10 (contract-only, done), T-9 (contract-only, plan other)
+  T-6 · 2 pts · starts at once
+longest chain: T-1 → T-2 → T-3 (3 cards)
   rc=0
 release-checks-and-a-chain-card:
 chain cards: 1 priced from their points (largest: 13 points, about 30 min to build)
@@ -56,3 +110,12 @@ projected: about 1.6 h (target 60 min)
 release checks: about 20 min more — 3 wave check(s) and the finish check at about 5 min each (the last whole suite)
 with the release checks: about 1.9 h
 over the target — re-cut once: merge each chain into one card with steps:, fold riders into the card that causes them; still over, it runs as one release and this projection is shown before approval
+card map:
+  T-1 · 2 pts · after T-10 (contract-only, done)
+  T-2 · 2 pts · after T-1 (contract-only)
+  T-3 · ? pts · after T-2 (contract-only), T-10 (contract-only, done)
+  T-4 · 2 pts · starts at once
+  T-5 · 2 pts · after T-10 (contract-only, done), T-9 (contract-only, plan other)
+  T-6 · 2 pts · starts at once
+  T-14 · 13 pts · after T-3 (contract-only)
+longest chain: T-1 → T-2 → T-3 → T-14 (4 cards)

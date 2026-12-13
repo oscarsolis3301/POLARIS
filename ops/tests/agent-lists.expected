@@ -1,0 +1,7 @@
+== 1. the footprint names the reviewer file, not the runner ==
+   kit path: .claude/agents/polaris-reviewer.md
+   kit path: ops/polaris
+== 2. uninstall removes the reviewer file and leaves another agent file in place ==
+   line: rm -f  "$PRIMARY/.claude/agents/polaris-reviewer.md"   # ONLY ours (install.sh, review-gate T-452) — other agents are theirs
+   line: rmdir "$PRIMARY/.claude/agents" 2>/dev/null || true
+   left: .claude/agents/mine.md

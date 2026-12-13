@@ -247,6 +247,30 @@ and pins the reach block.
 - [ ] The reach block's test lines carry ` — line <l>: <text>` and the resolve line follows the block.
 - [ ] drift-lanes pins every line above; drift-deps, new-task and pack-named-tests re-pinned with the 7.4.0 header.
 
+## T-461 — speed --plan prints the card map - each card, each dependency marked same-files or contract-only, and the longest chain; heal's model line says Haiku never runs; the kit's agent lists name the reviewer file
+points 5 · risk normal · landed a08b4cdc (2026-12-13) · claimed 2026-12-13
+files touched: kit/ops/lib/admin.sh, ops/tests/agent-lists.cmd, ops/tests/agent-lists.expected, ops/tests/card-map.cmd, ops/tests/card-map.expected, ops/tests/heal-design.cmd, ops/tests/heal-design.expected, ops/tests/heal-model-line.cmd, ops/tests/heal-model-line.expected, ops/tests/speed-plan.cmd, ops/tests/speed-plan.expected, ops/tests/update-pending.cmd
+
+### Why
+ARC sign-in took 3 h 01 min against its own 5.3 h projection because the plan was read by lane
+count, not by its longest chain. `speed --plan <slug>` now prints the card map (contract § 1): each
+card, each dependency marked same-files or contract-only, and the longest chain, so the planner's
+report shows what really sets the finish time. Two smaller admin.sh changes ride here because this
+card is the one owner of admin.sh in the wave: heal's model line stops promising a job runner that
+no longer ships (§ 7, Heal), and the kit's agent lists - the kit-pending footprint and uninstall -
+name wave 2's new polaris-reviewer.md in place of the dropped polaris-runner.md (§ 7, agent lists;
+the coordinator's addition).
+
+Dependencies: T-452 is contract-only - it creates kit/.claude/agents/polaris-reviewer.md, which the
+lists and agent-lists name; kept in depends_on at the coordinator's request so the lists never name
+a file the kit does not ship. drift § 2.1 will advise on it; that is expected.
+
+### Acceptance
+- [ ] speed --plan prints the § 1 block on every rc 0 path, after today's lines; ties and cycles follow § 1.
+- [ ] heal rewrites today's exact model line to the new one and appends the new one to a repo without the section.
+- [ ] _kit_footprint_paths and uninstall name polaris-reviewer.md, not polaris-runner.md; agent-lists has one case per list.
+- [ ] card-map and agent-lists pin the above; speed-plan, heal-model-line, heal-design and update-pending re-pinned with the 7.4.0 header.
+
 ## T-463 — the plan gate shows the two settings a run cannot change later - preflight --covers ends with the autonomy line and the lane cap line
 points 2 · risk normal · landed e2d212b1 (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/lib/pulse.sh, ops/tests/approve-once-list.cmd, ops/tests/approve-once-list.expected, ops/tests/covers-settings.cmd, ops/tests/covers-settings.expected, ops/tests/pulse-run.cmd, ops/tests/pulse-run.expected
@@ -464,7 +488,7 @@ MANUAL.md is on T-436 now; the claim gate keeps the two apart.
 - [ ] relay-wording: the old sentence appears nowhere under kit/; the replacement appears in the four places; the CLAUDE.md line is present.
 
 ## T-491 — a question the run cannot settle becomes a decision on the board, the owner answers it by typing in this chat - for a plan just go - and a relayed answer is written down but grants nothing
-points 13 · risk high · landed 72a091f5 (2026-12-13) · claimed 2026-12-13
+points 13 · risk high · landed 72a091f5 (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/lib/presence.sh, kit/ops/lib/pulse.sh, ops/tests/decision-answer.cmd, ops/tests/decision-answer.expected, ops/tests/decision-open.cmd, ops/tests/decision-open.expected, ops/tests/decision-pulse.cmd, ops/tests/decision-pulse.expected, ops/tests/pulse-run.cmd, ops/tests/pulse-run.expected, ops/tests/typed-go-record.cmd, ops/tests/typed-go-record.expected
 
 ### Why
