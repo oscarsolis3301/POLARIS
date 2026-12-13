@@ -110,7 +110,23 @@ drill_grant() {
     printf -- '---\nid: T-H\npoints: 1\nwsjf: 1\nstatus: ready\nfiles_owned:\n  - src/h/\n---\n' > ops/board/ready/T-H.md
     "$SELF" claim T-G > "$T/tg.out" 2>&1
     grep -q 'overlap' "$T/tg.out" && { echo "CLAIM CLEAN NOISE FAIL (the disjointness gate must be silent on a clean claim)"; exit 1; }
-    "$SELF" grant T-H src/free.txt -m why >/dev/null 2>&1 && { echo "GRANT COLUMN FAIL (ready task must refuse — grant is for active/ only)"; exit 1; }
+    # no-dead-ends § 5 (T-472): a READY (unclaimed) card takes a grant too — it stays in ready/
+    "$SELF" grant T-H src/h2.txt -m "ready card widened" >/dev/null 2>&1 || { echo "GRANT READY FAIL (a ready task must take a grant — no-dead-ends § 5)"; exit 1; }
+    [ -f ops/board/ready/T-H.md ] || { echo "GRANT READY COLUMN FAIL (a granted ready task stays in ready/)"; exit 1; }
+    fm_list files_owned ops/board/ready/T-H.md | grep -qx 'src/h2.txt' || { echo "GRANT READY APPEND FAIL (path missing from the ready task's files_owned)"; exit 1; }
+    grep -q '^- grant: src/h2.txt — ready card widened$' ops/board/ready/T-H.md || { echo "GRANT READY NOTE FAIL (the why must be recorded on the ready task)"; exit 1; }
+    # the columns grant still refuses (backlog, review, done) and an overlap with a review/ card — each writes nothing
+    printf -- '---\nid: T-GB\npoints: 1\nstatus: backlog\nfiles_owned:\n  - src/gb.txt\n---\n' > ops/board/backlog/T-GB.md
+    printf -- '---\nid: T-GR\npoints: 1\nstatus: review\nfiles_owned:\n  - src/gr.txt\n---\n' > ops/board/review/T-GR.md
+    printf -- '---\nid: T-GD\npoints: 1\nstatus: done\nfiles_owned:\n  - src/gd.txt\n---\n' > ops/board/done/T-GD.md
+    gcpre="$(git rev-parse refs/heads/polaris/board)"
+    for gc in T-GB T-GR T-GD; do
+      "$SELF" grant "$gc" src/free2.txt -m why >/dev/null 2>"$T/gcol.err" && { echo "GRANT COLUMN FAIL ($gc is not ready or active — grant must refuse)"; exit 1; }
+      grep -q "is not in ready/ or active/" "$T/gcol.err" || { echo "GRANT COLUMN MSG FAIL ($gc: the refusal must say ready or active)"; exit 1; }
+    done
+    "$SELF" grant T-G src/gr.txt -m why >/dev/null 2>&1 && { echo "GRANT OVERLAP FAIL (a path a review/ task owns must refuse)"; exit 1; }
+    [ "$(git rev-parse refs/heads/polaris/board)" = "$gcpre" ] || { echo "GRANT COLUMN MUTATE FAIL (a refusal must not commit)"; exit 1; }
+    rm -f ops/board/backlog/T-GB.md ops/board/review/T-GR.md ops/board/done/T-GD.md
     "$SELF" grant T-G src/free.txt >/dev/null 2>&1 && { echo "GRANT -M FAIL (missing -m must refuse)"; exit 1; }
     gpre="$(git rev-parse refs/heads/polaris/board)"
     "$SELF" grant T-G src/h/inner.txt -m why >/dev/null 2>&1 && { echo "GRANT OVERLAP FAIL (path under another task's dir/ must refuse)"; exit 1; }

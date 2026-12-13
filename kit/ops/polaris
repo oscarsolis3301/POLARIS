@@ -79,10 +79,12 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  polaris/park-<epoch> — a dirty shared checkout is parked, never
                                  asked about; reversible in ONE command
   unpark                         restore the newest polaris/park-* stash (says what came back)
-  grant <ID> <path> -m "why"     append one path to a CLAIMED task's files_owned (sanctioned
-                                 amendment; REFUSES any overlap with another ready/active task's
-                                 ownership — refusal mutates nothing; RULES.tsv still binds)
+  grant <ID> <path> -m "why"     append one path to a ready or CLAIMED task's files_owned (sanctioned
+                                 amendment; REFUSES any overlap with another ready/active/review
+                                 task's ownership — refusal mutates nothing; RULES.tsv still binds)
   note <ID> -m "<line>"          append ONE Notes line (an assumed: default) to a CLAIMED task, own board commit
+  note --plan <slug> -m "<fact>" file a plan fact as a note card straight to done/, through new
+                                 (title = the fact cut to 100 characters); never claimable
   amend <ID> --verify <n> -m "why" -- <cmd…>
         | --verify <n> --drop -m "why" | --verify --add -m "why" -- <cmd…>
         | --deps +<ID>|-<ID> -m "why"
@@ -104,7 +106,9 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  (ops/board/approvals/<slug>.tsv) listing every card of the plan;
                                  a card filed later in a session bound to it is covered too. Stamps
                                  no card and never lifts a held card's hold. Same refusals as
-                                 approve (feat/*, no -m); re-running adds nothing
+                                 approve (feat/*, no -m); re-running adds nothing. Lands only
+                                 cards of <slug>. A slug filed from the same approved plan as the
+                                 run's plan joins it (the run's plan stays); another becomes the run's plan
   approve --denied <n|all> -m "<the owner's words>"  the owner's answer to a refused tool call, n as
                                  finish numbers it: appended to .polaris/run/denied-acked.tsv
                                  (denied.tsv untouched) and finish stops naming it. Same refusals
@@ -137,6 +141,8 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  open for a fix card. --no-check -m "why" skips it, the why on record.
                                  publish: pr (CONVENTIONS key, default direct): staged LOCALLY — same merge + tag as
                                  direct, nothing pushed; finish ships the run as ONE link
+  seal --undo <date> -m "why"    undo a wave not yet in base: integrate/<date> is renamed and kept
+                                 (undone/<date>-<epoch>), its cards stay in review/ for a fresh wave
   sync                           publish: pr only — after the human merges the ship PR, catch base up; silent unless it acts
   seal --sync [<date>]           publish: pr only — finish the wave after the human merges the PR
                                  (MERGE COMMIT strategy, never squash): verify every [<ID>] subject
@@ -319,6 +325,8 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  listed as skipped; writes nothing. --apply writes those rows
                                  (tagged [scaffold]) and sets test_select: when it is unset — on
                                  <base> only; nothing is committed for you
+  surfaces --remove <glob> -m "why"
+                                 remove every row whose surface is exactly <glob>, committed; primary only
   shots                          rebuild .polaris/shots/INDEX.md — every screenshot this repo has
                                  taken, grouped by screen, newest first, before beside after with
                                  the caption underneath. Open it in VS Code's Markdown preview.
@@ -361,7 +369,7 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  collect it in bounded chunks: status is rc-file-FIRST (0 green ·
                                  1 red · 2 running · 3 unknown: dead pid + no rc — crashed, or
                                  Windows reused the pid); tail = last N (default 20) log lines;
-                                 wait polls ~2s up to --max (default 300 — half the cap), prints
+                                 wait polls ~2s up to --max (default 540 — the tool cap less a margin), prints
                                  the tail + verdict and exits 0/1, or ONE resumable `still
                                  running` line + rc 2 — chunk-resumable, NEVER a question.
                                  Exit 4 = timed out: killed past its budget, one ⛔ line naming the
@@ -382,13 +390,16 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  --max, default 150 s; name w-<epoch>), exits with bg wait's code
                                  (0 green · 1 red · 2 running · 3 unknown · 4 hung/timed out); still
                                  running → ONE line: still running — bash ops/polaris bg wait <n>
-  finish [--force]               is the RUN over? The LAST command of every lane. Nothing building,
+  finish [--plan <slug>] [--force]
+                                 is the RUN over? The LAST command of every lane. Nothing building,
                                  nothing waiting to land, ready/ drained per drain:, no unmerged
                                  integrate/<date>, no orphan lock, clean tree on base, qa green.
                                  rc 0 = complete (the notify: done hook fires, exactly once per
                                  finished state) and the agent may open its reply with the
                                  `# 🎉 Complete!` H1; rc 1 names every pending thing, and there is
                                  no H1. `caveat:` lines are not gates — the close must mention them.
+                                 --plan <slug> closes that plan only: its cards are counted, other
+                                 plans' open cards are named, never waited on
   dash [--port N]                live read-only board at http://127.0.0.1:7373 (needs python3)
   fleet <N> [--loop] [--launch] [--dry-run] | fleet --cap
                                  print N Builder kickoffs; --launch opens a session per task in
