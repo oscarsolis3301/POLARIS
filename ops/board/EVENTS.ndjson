@@ -2320,3 +2320,4 @@
 {"ts":1797149267,"ev":"hold","id":"T-443","who":"oscar@Dino","note":""}
 {"ts":1797149368,"ev":"approve","id":"T-443","who":"oscar@Dino","note":"merge"}
 {"ts":1797149390,"ev":"done","id":"T-435","who":"oscar@Dino","note":"","pts":3}
+{"ts":1797149401,"ev":"done","id":"T-443","who":"oscar@Dino","note":"","pts":8}
