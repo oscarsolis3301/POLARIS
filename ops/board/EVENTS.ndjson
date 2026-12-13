@@ -2401,3 +2401,9 @@
 {"ts":1797152772,"ev":"done","id":"T-466","who":"oscar@Dino","note":"","pts":5}
 {"ts":1797152781,"ev":"done","id":"T-467","who":"oscar@Dino","note":"","pts":3}
 {"ts":1797152971,"ev":"approve-plan","id":"no-dead-ends","who":"oscar@Dino","note":""}
+{"ts":1797152975,"ev":"promote","id":"T-480","who":"oscar@Dino","note":"deps done: none","pts":1}
+{"ts":1797152977,"ev":"promote","id":"T-470","who":"oscar@Dino","note":"deps done: none","pts":3}
+{"ts":1797152979,"ev":"promote","id":"T-478","who":"oscar@Dino","note":"deps done: none","pts":2}
+{"ts":1797152982,"ev":"promote","id":"T-479","who":"oscar@Dino","note":"deps done: none","pts":2}
+{"ts":1797152984,"ev":"promote","id":"T-474","who":"oscar@Dino","note":"deps done: T-460","pts":5}
+{"ts":1797152988,"ev":"promote","id":"T-476","who":"oscar@Dino","note":"deps done: T-460","pts":5}
