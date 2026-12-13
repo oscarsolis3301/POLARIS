@@ -2,7 +2,7 @@
 finish
    risk: high awaiting approval: T-1
 express refused: risk: high and the plan did not approve merge
-== approve --plan p
+== the plan record of p lists T-1
 == approved: landable, express passes the gate (the knob speaks next)
 integrate
    review/: T-1

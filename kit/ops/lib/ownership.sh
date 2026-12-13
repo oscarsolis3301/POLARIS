@@ -273,24 +273,74 @@ EOF
 # rules — the normal case — must pay nothing at all for this feature.
 _ASK_ID=""
 _ASK_LIST=""
+_ASK_TF=""                 # the cached task's file, for the lazy record read
+_ASK_REC=""                # the plan slug whose record lists the cached task, else empty
+_ASK_REC_READ=""           # 1 once the record was read for _ASK_ID
+_ASK_OWNED=""              # that task's files_owned, read only when _ASK_REC is set
 POLARIS_ASK_APPROVAL=""    # the approved: entry that cleared the last covered path
 POLARIS_ASK_CLEARED=""     # accumulated "<path> …" lines, one per cleared rule, for check_rules
 ask_approvals_load() { # ask_approvals_load <ID|-> — cache <ID>'s approved: entries in _ASK_LIST
   [ "$_ASK_ID" = "$1" ] && return 0
-  _ASK_ID="$1"; _ASK_LIST=""
+  _ASK_ID="$1"; _ASK_LIST=""; _ASK_TF=""; _ASK_REC=""; _ASK_REC_READ=""; _ASK_OWNED=""
   case "$1" in ""|-) return 0;; esac
   local tf
   tf="$(task_file "$1" active)" || tf="$(task_file "$1")" || return 0
+  _ASK_TF="$tf"
   _ASK_LIST="$(fm_list approved "$tf" 2>/dev/null || true)"
   return 0
 }
-ask_approval_covers() { # ask_approval_covers <repo-relative-path> <ID|-> — 0 when one of <ID>'s
-  # approved: entries covers <path>; sets POLARIS_ASK_APPROVAL to that entry.
-  # The scope is the entry's LEADING whitespace-delimited token; everything after it (conventionally
-  # " — <who>, <date>: <why>") is provenance for humans and is never parsed. Coverage runs through
-  # the ordinary files_owned matcher, so `src/db/` covers `src/db/models.py` — scope-for-scope
-  # equality is NOT required. No ID, no such task, no entries → 1. Fail closed: a session with
-  # nothing to carry an approval has no approval.
+_PLAN_REC_SLUG=""          # set by _plan_record_covers on rc 0
+_plan_record_covers() { # _plan_record_covers <taskfile> — rc 0 iff the card's plan: names a valid plan
+  # record (ops/contracts/approve-once.md § 1) whose `card` rows list the card's id:. Its own awk, by
+  # contract: presence.sh's writer helpers are not called. Fail closed: a `held: yes` card (amendment
+  # T-435: a plan's yes never lifts a deliberate hold), a bad slug or id:, no file, a line 1 that is
+  # not a well-formed `approved` row (words non-empty, a real-looking date), a second `approved` row
+  # = no record. A `card` row counts only with 4+ fields; ids compare as strings. Only this board file
+  # is read — never presence, a session mark or anything a message can carry.
+  _PLAN_REC_SLUG=""
+  local tf="$1" slug id f
+  [ "$(fm_get held "$tf" 2>/dev/null || true)" = "yes" ] && return 1
+  slug="$(fm_get plan "$tf" 2>/dev/null || true)"
+  case "$slug" in ""|*[!A-Za-z0-9._-]*) return 1;; esac
+  id="$(fm_get id "$tf" 2>/dev/null || true)"
+  case "$id" in ""|*[!A-Za-z0-9._-]*) return 1;; esac
+  f="$BOARD/approvals/$slug.tsv"
+  [ -f "$f" ] || return 1
+  awk -F '\t' -v id="$id" '
+    { sub(/\r$/, "") }
+    NR == 1 {
+      m = substr($6, 6, 2) + 0; d = substr($6, 9, 2) + 0
+      ok = (NF == 7 && $1 == "approved" && $2 ~ /^[0-9]+$/ && ($3 == "plan" || $3 == "auto" || $3 == "hand") \
+        && ($4 == "-" || $4 ~ /^[A-Za-z0-9_-]+$/) && $5 != "" && $7 != "" \
+        && $6 ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/ && m >= 1 && m <= 12 && d >= 1 && d <= 31)
+      if (!ok) exit
+      next
+    }
+    $0 == "" || /^#/ { next }
+    $1 == "approved" { bad = 1; exit }
+    NF >= 4 && $1 == "card" && $2 "" == id "" { hit = 1 }
+    END { exit !(ok && !bad && hit) }
+  ' "$f" 2>/dev/null || return 1
+  _PLAN_REC_SLUG="$slug"
+  return 0
+}
+_ask_rule_meets() { # _ask_rule_meets <path-or-pattern> — 0 when an `ask` rule's scope meets it, either
+  # way round (a path under the scope, or — drift's files_owned patterns — the scope under the pattern).
+  # Reads the rules memo in THIS shell (no fork), as drift does.
+  local rel="$1" scope kind pat msg
+  rules_lines >/dev/null
+  while IFS="$POLARIS_TAB" read -r scope kind pat msg; do
+    [ "$kind" = "ask" ] && [ -n "$scope" ] || continue
+    match_one "$rel" "$scope" && return 0
+    match_one "$scope" "$rel" && return 0
+  done <<EOF
+$_RULES_CACHE
+EOF
+  return 1
+}
+_ask_entry_covers() { # _ask_entry_covers <repo-relative-path> <ID|-> — 0 when one of <ID>'s STAMPED
+  # approved: entries covers <path>; sets POLARIS_ASK_APPROVAL. Never the plan record: this is the
+  # stale-tests gate's only exemption (amendment T-435), and ask_approval_covers' first step.
   POLARIS_ASK_APPROVAL=""
   local rel="$1" id="${2:--}" entry scope
   case "$id" in ""|-) return 1;; esac
@@ -304,6 +354,34 @@ ask_approval_covers() { # ask_approval_covers <repo-relative-path> <ID|-> — 0 
 $_ASK_LIST
 EOF
   return 1
+}
+ask_approval_covers() { # ask_approval_covers <repo-relative-path> <ID|-> — 0 when one of <ID>'s
+  # approved: entries covers <path>; sets POLARIS_ASK_APPROVAL to that entry.
+  # The scope is the entry's LEADING whitespace-delimited token; everything after it (conventionally
+  # " — <who>, <date>: <why>") is provenance for humans and is never parsed. Coverage runs through
+  # the ordinary files_owned matcher, so `src/db/` covers `src/db/models.py` — scope-for-scope
+  # equality is NOT required. No ID, no such task, no entries → 1. Fail closed: a session with
+  # nothing to carry an approval has no approval.
+  # approve-once § 3 + amendment T-435: failing a stamped entry, a card its plan's record lists is
+  # approved for <path> when an `ask` rule meets <path> AND <path> sits in its files_owned. The record
+  # is read lazily — once per task, only here, never when an entry already covered.
+  _ask_entry_covers "$1" "$2" && return 0
+  local rel="$1" id="${2:--}"
+  case "$id" in ""|-) return 1;; esac
+  [ -n "$_ASK_TF" ] || return 1
+  if [ -z "$_ASK_REC_READ" ]; then
+    _ASK_REC_READ=1
+    if _plan_record_covers "$_ASK_TF"; then
+      _ASK_REC="$_PLAN_REC_SLUG"; _ASK_OWNED="$(fm_list files_owned "$_ASK_TF" 2>/dev/null || true)"
+    fi
+  fi
+  [ -n "$_ASK_REC" ] && [ -n "$_ASK_OWNED" ] || return 1
+  _ask_rule_meets "$rel" || return 1
+  owned_match "$rel" <<EOF || return 1
+$_ASK_OWNED
+EOF
+  POLARIS_ASK_APPROVAL="plan $_ASK_REC — the plan record lists $id"
+  return 0
 }
 ask_rule_matches() { # ask_rule_matches <scope-or-path> — 0 when it matches at least one `ask` rule.
   # `polaris approve` calls this for its no-op precondition: approving something no `ask` rule gates
@@ -363,13 +441,19 @@ plan_covers() { # plan_covers <taskfile> — rc 0: may land without a human's mi
   done <<EOF
 $ap
 EOF
+  # approve-once § 3 (b): the plan record listing the card covers every needed scope. Asked only when an
+  # entry is missing, so a card whose entries cover it pays nothing. Presence is not read. A `held: yes`
+  # card never reaches the record (amendment T-435): only stamped entries count for it, so a stamped
+  # `merge` from `approve <ID> merge` still lifts the hold and a plan's yes never does.
   if [ "$rk" = "high" ]; then
-    case "$plans" in *" merge "*) ;; *) echo "risk: high and the plan did not approve merge"; return 1;; esac
+    case "$plans" in *" merge "*) ;; *) _plan_record_covers "$tf" && return 0
+      echo "risk: high and the plan did not approve merge"; return 1;; esac
   fi
   needs="$(fm_list needs "$tf" 2>/dev/null || true)"
   while IFS= read -r v; do
     [ -n "$v" ] || continue
-    case "$plans" in *" need:$v "*) ;; *) echo "needs: $v and the plan did not approve need:$v"; return 1;; esac
+    case "$plans" in *" need:$v "*) ;; *) _plan_record_covers "$tf" && return 0
+      echo "needs: $v and the plan did not approve need:$v"; return 1;; esac
   done <<EOF
 $needs
 EOF
@@ -522,10 +606,11 @@ $list
 EOF
     [ -n "$s" ] && [ -z "$t" ] || continue
     # the exemption: a recorded approval covers EVERY path in S — announced per path, as check_rules does
+    # Stamped approved: entries only — never the plan record (approve-once amendment T-435).
     ok=1; exc=""
     while IFS= read -r f; do
       [ -z "$f" ] && continue
-      if ask_approval_covers "$f" "$id"; then exc="$exc$f — stale-tests gate on '$surface' cleared by approved: $POLARIS_ASK_APPROVAL$nl"
+      if _ask_entry_covers "$f" "$id"; then exc="$exc$f — stale-tests gate on '$surface' cleared by approved: $POLARIS_ASK_APPROVAL$nl"
       else ok=""; fi
     done <<EOF
 $s
