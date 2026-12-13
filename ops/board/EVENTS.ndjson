@@ -2411,3 +2411,4 @@
 {"ts":1797153074,"ev":"claim","id":"T-470","who":"oscar@Dino","note":"","pts":3}
 {"ts":1797153080,"ev":"claim","id":"T-474","who":"oscar@Dino","note":"","pts":5}
 {"ts":1797153299,"ev":"blocked","id":"T-437","who":"oscar@Dino","note":"→ blocked: conductor: set aside after three review rounds (one medium open: a scheduled go could slip past the queue check). Not continued: the record shapes found tonight (a typed prompt carries origin.kind human in the transcript) give a positive test, and wave 5's contract (one-decision) reads accepted records in the CLI; the typed go is re-delivered there as the owner's own answer to a plan decision. Until then a typed go falls back to the hand path (one click)."}
+{"ts":1797153490,"ev":"grant","id":"T-436","who":"oscar@Dino","note":"kit/ops/lib/ownership.sh"}
