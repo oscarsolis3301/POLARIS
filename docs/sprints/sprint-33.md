@@ -43,7 +43,7 @@ points 8 · risk high · landed 796fff51 (2026-12-13) · claimed 2026-12-13 → 
 files touched: kit/ops/MANUAL.md, kit/ops/lib/builder.sh, kit/ops/lib/ownership.sh, kit/ops/lib/selftest/history.sh, kit/ops/polaris, ops/tests/approve-once.cmd, ops/tests/approve-once.expected, ops/tests/away-yes.cmd, ops/tests/away-yes.expected, ops/tests/builder-cmds.cmd, ops/tests/builder-cmds.expected, ops/tests/plan-approval.cmd, ops/tests/plan-approval.expected, ops/tests/step-run.cmd, ops/tests/step-run.expected, ops/tests/yes-lands.cmd, ops/tests/yes-lands.expected
 
 ### Why
-This is the fix the plan was written for: a finished risk: high card with a migration sat unmerged although the
+This is the Sonoba fix itself: a finished risk: high card with a migration sat unmerged although the
 owner had approved the plan. `cmd_approve_plan` (builder.sh) stamps only the cards that exist when
 it runs, and `_handoff_away_yes` stamps a card only when the session counts as away, and in auto mode
 only for merge. Change approve --plan to write the plan record through T-434's `_plan_record_*`
@@ -308,7 +308,7 @@ files touched: kit/ops/lib/author.sh, kit/ops/lib/drift.sh, ops/tests/drift-deps
 
 ### Why
 Finish time is set by the longest chain, and a `depends_on` between two cards that share no file
-makes a card wait for nothing more than a data shape (a product run's sign-in plan, mass-resolve). Two open cards
+makes a card wait for nothing more than a data shape (ARC sign-in, mass-resolve). Two open cards
 owning one test file land one at a time. Two cards were blocked on 2026-12-07 because their verify
 lines were written in quotes. drift now says so for the first two (advisories, contract § 2.1, § 2.2),
 and a quoted verify line is refused when `new` files the card and flagged by drift's ready gate
@@ -332,7 +332,7 @@ points 5 · risk normal · landed a08b4cdc (2026-12-13) · claimed 2026-12-13 �
 files touched: kit/ops/lib/admin.sh, ops/tests/agent-lists.cmd, ops/tests/agent-lists.expected, ops/tests/card-map.cmd, ops/tests/card-map.expected, ops/tests/heal-design.cmd, ops/tests/heal-design.expected, ops/tests/heal-model-line.cmd, ops/tests/heal-model-line.expected, ops/tests/speed-plan.cmd, ops/tests/speed-plan.expected, ops/tests/update-pending.cmd
 
 ### Why
-One product run took 3 h 01 min against its own 5.3 h projection because the plan was read by lane
+ARC sign-in took 3 h 01 min against its own 5.3 h projection because the plan was read by lane
 count, not by its longest chain. `speed --plan <slug>` now prints the card map (contract § 1): each
 card, each dependency marked same-files or contract-only, and the longest chain, so the planner's
 report shows what really sets the finish time. Two smaller admin.sh changes ride here because this
@@ -357,7 +357,7 @@ files touched: kit/ops/bootstrap.py, kit/ops/lib/builder.sh, kit/ops/polaris, op
 
 ### Why
 Two close-outs of about 17 minutes each were lost on 2026-12-12 (T-431, T-432) because a card changed
-a printed line that a golden elsewhere still pinned, and an old word cost a product run its early wave-1 PR. The
+a printed line that a golden elsewhere still pinned, and an old word cost ARC's early wave-1 PR. The
 setup-narrow golden caught a new command with no pre-approval decision only at the close-out.
 handoff now catches both on the card's own branch, before the card leaves active/ (contract § 4,
 § 5): it searches the repo for the old words the card removed and lists every file outside the card
@@ -809,7 +809,7 @@ wrong thing. This card brings four places up to date. It changes words only, no 
 - [ ] section 6 of approve-once-amend-T-448.md gives 1260 seconds and the builder record limit, matching the code
 
 ## T-494 — POLARIS 7.4.0 - the version and its changelog, written from every change since 7.3.1
-points 3 · risk high · landed 610dee6f (2026-12-13) · claimed 2026-12-13
+points 3 · risk high · landed 610dee6f (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: CHANGELOG.md, docs/spikes/fast-runs.md, kit/ops/VERSION
 
 ### Why
@@ -908,3 +908,71 @@ Its builder stops at "ready for review" and does not hand off.
 ### Acceptance
 - [ ] that one line uses IFS="$POLARIS_TAB"; the diff is one line
 - [ ] startup-budget, handoff-words and review-handoff are green
+
+## T-513 — POLARIS 7.4.1 - the version, the typed go that covers the whole plan, and the corrected notes on a refused command
+points 2 · risk high · landed c68c330b (2026-12-13) · claimed 2026-12-13
+files touched: CHANGELOG.md, docs/spikes/fast-runs.md, kit/ops/VERSION
+
+### Why
+This is the release card for 7.4.1, a small follow-up to 7.4.0. It ships one fix (T-482) and corrects
+something the 7.4.0 notes left out. The builder stops at "ready for review" and does NOT hand off until
+the conductor says so; the conductor takes it from there.
+
+1. Bump the version from 7.4.0 to 7.4.1 with `python kit/ops/pack.py --bump patch`. It changes only the
+   `version:` line of `kit/ops/VERSION`. Do not tag, push or publish anything: the tag, the proof, the
+   published zip, installing it back into this repo and the machine's kit store are release steps
+   already recorded on plan `release-741`; the conductor runs them after this card lands.
+2. Write a 7.4.1 entry at the top of `CHANGELOG.md`, in the same shape as the 7.4.0 entry: a bold
+   headline, a `**PATCH.**` line, **What drove it**, **Your steps**, **What changes for you**, **Known
+   limits**. Content:
+   a. T-482: a typed `go` (or `go ahead`), as the direct reply to the plan question, now covers the
+      whole plan exactly like a yes in plan mode: high-risk cards (each is still read by a separate
+      reviewer before it lands), cards that change the schema, add a dependency or delete files, and
+      cards that touch a protected path.
+   b. A plain correction of the 7.4.0 notes: one thing can still stop a close. A command that Claude
+      Code's own safety check refuses during a run is never run by another agent and never retried;
+      the close waits for the owner's answer to it (`approve --denied`, recorded by the chat the owner
+      answers in). The 7.4.0 notes said "Your steps: none" and "listed once, at the close" without
+      naming this. Say it in **Your steps** too (for example: none, except answering a command the
+      safety check refused, if one was).
+   c. **Known limits**: carry over every 7.4.0 limit that is still true; drop the first typed-`go`
+      limit (high-risk, schema, dependency, deletion and protected-path cards still waiting), which
+      T-482 removes; keep the limit on what counts as a typed `go`. Add: the close waits for the
+      owner's answer to a refused command, and nothing in the kit removes that wait. Add: `pulse` can
+      keep saying `parked` after a clean close (verified in the code: `_fin_parked` in
+      kit/ops/lib/qa.sh writes `.polaris/run/<session>.parked`, nothing ever removes it, and
+      `cmd_pulse` in kit/ops/lib/pulse.sh says `parked` while that file exists; a backlog card fixes
+      it). Workaround to state: none needed, the word is stale; nothing waits.
+   d. Leave the 7.4.0 entry as history. Add exactly one line at the end of its **Known limits**:
+      "- Corrected in 7.4.1: a command the safety check refuses still waits for your answer at the close."
+3. In `docs/spikes/fast-runs.md`, add to § 8 "Lessons of the 7.4.0 run" a short subsection
+   (`### After the release`) with these lessons, in generic words:
+   - A command the safety check refuses always waits for the owner. A plan must say so at the plan
+     question and must never promise that nothing will be asked.
+   - Tell the owner the moment a refusal happens, not at the close.
+   - A late refusal parks the whole close, so publish the part that is already proven first.
+   - A card that changes approval rules is handed off and landed by the chat that holds the owner's
+     approval, never by a helper.
+   - An attempt to turn refusals into a report that never waits was itself refused by the safety
+     check as undermining oversight. Do not propose it again.
+
+### Acceptance
+- [ ] kit/ops/VERSION says version: 7.4.1 and nothing else in it changed
+- [ ] CHANGELOG.md has a 7.4.1 entry at the top, in the 7.4.0 entry's shape, with items 2a, 2b and 2c
+- [ ] the 7.4.0 entry is unchanged except the one pointer line under its Known limits
+- [ ] docs/spikes/fast-runs.md § 8 has the five lessons
+- [ ] no name of a person or of another project, no host, no address, no local path in any of the three files' new text
+- [ ] nothing was tagged, pushed or published
+
+## T-520 — the landing check accepts a plan record whose approval the owner typed as a go, exactly like one from plan mode
+points 1 · risk high · landed b23a05f6 (2026-12-13) · claimed 2026-12-13
+files touched: kit/ops/lib/ownership.sh, ops/tests/typed-covers.cmd, ops/tests/typed-covers.expected
+
+### Why
+`plan_covers` and `ask_approval_covers` read line 1 of the plan record and accept only the sources
+plan, auto and hand. Contract § 3 adds `typed` (the owner's typed go), treated as `plan` in every check:
+nothing else about coverage changes — held cards, `autonomy: standard` and `ask` paths stay as
+approve-once and its T-435 amendment say. Your golden writes the record file itself (data shape only).
+
+### Acceptance
+- [ ] typed-covers: a card listed in a `typed` record is covered like one in a `plan` record; a malformed source word is still no record; held and standard still refuse.
