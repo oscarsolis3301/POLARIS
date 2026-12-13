@@ -2679,3 +2679,5 @@
 {"ts":1797193051,"ev":"approve-plan","id":"release-741","who":"oscar@Dino","note":""}
 {"ts":1797193122,"ev":"claim","id":"T-513","who":"oscar@Dino","note":"","pts":2}
 {"ts":1797193863,"ev":"blocked","id":"T-482","who":"oscar@Dino","note":"→ blocked: Its kept branch was cut from an open wave; after today's base was merged in, the ownership check lists the base's changes. A successor card cut from today's base carries the same reviewed commit (c50ec876). Branch kept for that."}
+{"ts":1797193896,"ev":"retire","id":"T-482","who":"oscar@Dino","note":"→ T-520"}
+{"ts":1797193896,"ev":"new","id":"T-520","who":"oscar@Dino","note":"ready","pts":1}
