@@ -4,6 +4,8 @@
 # foreign to the drain — the FIX-1 incident. HERMETIC, the triage-lane pattern (T-062's lesson): a
 # fixture board in a throwaway repo, the CLI run from INSIDE it, so a live-board write can never
 # red this. ONE invocation per assertion, each cheap (~0.7s of startup, the 5.21.0 lesson).
+# 7.4.0 no-dead-ends: the run's plan is its approval's set (§ 6, T-473) — a ready card of a slug that
+# shares req's approval is the run's, and a leftover with no plan: stays foreign.
 KIT="$(pwd)/kit/ops/polaris"
 FIX="$(mktemp -d)"
 trap 'rm -rf "$FIX"' EXIT
@@ -43,4 +45,13 @@ rm ops/board/ready/T-2.md
 OUT="$(bash "$KIT" next 2>&1)"
 printf '%s\n' "$OUT" | sed -n 1p
 printf '%s\n' "$OUT" | grep -c 'foreign queued (drain: plan): FIX-1'
+# --- the approval set: req and req-b share one approval, so T-3 (plan: req-b) is built; FIX-1 stays foreign.
+mkdir -p ops/board/approvals
+printf 'approved\t1700000000\tplan\trs-sid\towner\t2026-12-13\tfixture\n' > ops/board/approvals/req.tsv
+cp ops/board/approvals/req.tsv ops/board/approvals/req-b.tsv
+printf -- '---\nid: T-3\ntitle: the same request, second slug\ntype: feature\npoints: 1\nwsjf: 1\nrisk: normal\nowner: null\nbranch: null\nstatus: ready\ncontract: ops/contracts/fix.md\nfiles_owned:\n  - src/t3.txt\nplan: req-b\nverify: []\n---\n' > ops/board/ready/T-3.md
+bash "$KIT" next 2>&1 | sed -n 1p
+rm ops/board/ready/T-3.md
+OUT="$(bash "$KIT" next 2>&1)"
+printf '%s\n' "$OUT" | grep -c 'foreign queued (drain: plan): FIX-1$'
 unset CLAUDE_CODE_SESSION_ID
