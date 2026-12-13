@@ -2569,3 +2569,4 @@
 {"ts":1797163972,"ev":"amend","id":"T-462","who":"oscar@Dino","note":"verify[3]"}
 {"ts":1797163975,"ev":"grant","id":"T-476","who":"oscar@Dino","note":"kit/ops/lib/selftest/policy.sh"}
 {"ts":1797164106,"ev":"handoff","id":"T-465","who":"oscar@Dino","note":""}
+{"ts":1797164375,"ev":"handoff","id":"T-487","who":"oscar@Dino","note":""}
