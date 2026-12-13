@@ -39,6 +39,8 @@
 set -u
 TESTMODE=0
 REPLY=''
+HH_LAST=''
+HH_APPR='The plan'"'"'s approval covers this run: merges, needs and protected paths of its cards. Do not ask. Not covered? Set that card aside: bash ops/polaris defer --ask -m "<the question>" - the close lists it.'
 HH_SAY='The owner approved the plan and left. Do not ask. Take the recommended option and write it down as an assumed: line; if there is no safe default, park that one piece and finish the rest.'
 # Value of "$1" from the JSON "$2" into REPLY. checkout-guard.sh's jstr — rc 1 on ANY irregularity —
 # plus one arm it does not need: a bare literal, `stop_hook_active` being a boolean.
@@ -132,11 +134,33 @@ hh_question() {
   [ -n "$1" ] && [ -f "$1" ] || return 1
   t="$(tail -400 "$1" 2>/dev/null | grep '"type":"assistant"' | grep '{"type":"text"' | tail -1)"
   [ -n "$t" ] || return 1
+  HH_LAST="$t"                                # kept for _hh_approval: no second read of the transcript
   REPLY=stop                                  # the stop mark: a real stop, never bounced
   case "$t" in *'\n⛔'*|*'"text":"⛔'*) return 0;; esac
   REPLY=q                                     # a closing question: bounced once while work is left
   case "$t" in *'?"}'*|*'?\n"}'*) return 0;; esac
   return 1
+}
+# Is the closing question an approval question? (approve-once.md § 6 + its review-round-1 amendment)
+# Reads HH_LAST, the transcript line hh_question kept. Only the TEXT of the line's last text block is
+# looked at — never the line's metadata (cwd, gitBranch, usage …) — and only its final question: cut
+# at the last line break, "? " or "! ". Linear on a long line: one anchored suffix cut, two literal
+# replaces, one first-quote cut, then at most 600 chars. Builtins only; nocasematch is bash 3.1+.
+_hh_approval() {
+  local s="$HH_LAST" a='"type":"text","text":"' pre re rc=1
+  case "$s" in *"$a"*) ;; *) return 1;; esac
+  pre="${s%"$a"*}"; s="${s:${#pre}+${#a}}"     # the last text block, start to end of line
+  s="${s//\\\\/  }"; s="${s//\\\"/  }"         # escaped \ and " out of the way, length kept
+  s="${s%%\"*}"                                # the block's text ends at its first bare quote
+  [ "${#s}" -gt 600 ] && s="${s:${#s}-600}"
+  s="${s%\\n}"
+  case "$s" in *\?) s="${s%\?}";; *) return 1;; esac
+  s="${s##*\\n}"; s="${s##*\? }"; s="${s##*! }"
+  re='(^|[^a-z])((may|can|could|shall|should) (i|we)( go ahead and| [a-z]+)?|ok(ay)? to|(do|would) you (want|like) me to|(permission|approval|go-ahead|green light) to) (merge|land|approve|ship|push)([^a-z]|$)'
+  shopt -s nocasematch
+  [[ $s =~ $re ]] && rc=0
+  shopt -u nocasematch
+  return "$rc"
 }
 # Plan work? $1 primary, $2 state dir, $3.. task IDs -> 0 only when the session has a recorded plan
 # and EVERY id's task carries that plan slug (T-230: caps count only work outside the plan).
@@ -208,7 +232,7 @@ _hh_armed() {
 # are arrays, "present when the task registry is reachable and empty when nothing is in flight" —
 # absent reads as empty, never as "allow".
 _hh_run() {
-  local p="$1" d="$2" a out l1 verb ev='' pv='' pl='' pn=0 n=1 now re cr why
+  local p="$1" d="$2" a out l1 verb ev='' pv='' pl='' pn=0 n=1 now re cr why ap=0
   _hh_armed "$p" || return 0
   a="$REPLY"
   _hh_away || return 0
@@ -239,6 +263,8 @@ _hh_run() {
     hh_emit allow:stalled ''
   fi
   why="$HH_SAY Work left — next says $l1; do it."
+  # an approval question is never answered with "take the recommended option" (amendment, round 1)
+  hh_question "$TP" && [ "$REPLY" = q ] && _hh_approval && { why="$HH_APPR Work left - next says $l1; do it."; ap=1; }
   re='"session_crons"[[:space:]]*:[[:space:]]*(\[.*)'
   if [[ $IN =~ $re ]]; then
     cr="${BASH_REMATCH[1]}"; cr="${cr%%\"background_tasks\"*}"
@@ -247,6 +273,7 @@ _hh_run() {
       why="$why Arm the pulse: CronCreate every $REPLY min, prompt \"bash ops/polaris pulse, then follow line 1\".";;
     esac
   fi
+  [ "$ap" = 1 ] && hh_emit block:approval "$why"
   hh_emit block:run "$why"
 }
 # SubagentStop (walk-away § 4.2), armed only: an own rc-less, live job whose cwd is under the
@@ -366,7 +393,7 @@ hh_emit() {
 }
 # The gate ladder, in the pinned order.
 hh_stop() {
-  local p dir ev hop cap hops n out l1 n2 verb id ids hi job q=0 capped=0 plan=0 away=0
+  local p dir ev hop cap hops n out l1 n2 verb id ids hi job q=0 capped=0 plan=0 away=0 appr=0 qs=''
   hh_primary "$CWD" || hh_emit allow:no-state ''
   p="$REPLY"; dir="$p/.polaris/handover/$SID"
   _hh_unwatched "$p" "$dir" block:unwatched  # the safety net (never-stall § 6.3), armed or not
@@ -377,8 +404,13 @@ hh_stop() {
   hh_state "$dir" hopped-event; hop="$REPLY"
   hh_licensed "$ev" "$hop" || case $? in 1) hh_emit allow:no-event '';; 2) hh_emit allow:consumed '';; esac
   [ -f "$dir/finished" ] && [ "$dir/finished" -nt "$dir/last-event" ] && hh_emit allow:finished ''
-  # away + a closing question is bounced on EVERY stop (away.md § 3): the harness's own cap is the backstop
-  [ "$SHA" = true ] && { _hh_away && hh_question "$TP" && [ "$REPLY" = q ] && away=1 || hh_emit allow:harness-cap ''; }
+  # an approval question (approve-once.md § 6) or away + a closing question (away.md § 3) is bounced on
+  # EVERY stop: the harness's own cap is the backstop. Any other stop_hook_active stop lets go here.
+  if [ "$SHA" = true ]; then
+    hh_question "$TP" && qs="$REPLY" || qs=none
+    [ "$qs" = q ] || hh_emit allow:harness-cap ''
+    if _hh_approval; then appr=1; elif _hh_away; then away=1; else hh_emit allow:harness-cap ''; fi
+  fi
   hh_cfg run_max_tasks "$p" 0; cap="${REPLY:-0}"
   hh_state "$dir" hops; hops="${REPLY:-0}"
   case "$hops:$cap" in *[!0-9:]*) hops=0; cap=0;; esac
@@ -386,7 +418,9 @@ hh_stop() {
   # next_inplan read it: claim writes a bare newline for a task with no plan:, and `-s` called that a plan
   [ "$cap" != 0 ] && [ "$hops" -ge "$cap" ] && { hh_state "$dir" plan; [ -n "${REPLY//[[:space:]]/}" ] && capped=1 || hh_emit allow:cap ""; }
   hh_subagent "$TP" "$SID" "$dir/last-event" && hh_emit allow:subagent ''
-  hh_question "$TP" && { [ "$REPLY" = stop ] && hh_emit allow:question ""; q=1; }
+  [ -n "$qs" ] || { hh_question "$TP" && qs="$REPLY" || qs=none; }   # read once: the SHA rung may have
+  [ "$qs" = stop ] && hh_emit allow:question ""; [ "$qs" = q ] && q=1
+  [ "$q" = 1 ] && [ "$appr" = 0 ] && _hh_approval && appr=1   # the pattern runs only on a closing question
   hh_bg_live "$p" "$CWD" && { job="$REPLY"                   # consumes nothing: the tail resumes
     hh_emit block:collect "Your landing tail $job is still running: bash ops/polaris bg wait $job --max 300 (repeat while rc 2), then bash ops/polaris next."; }
   if [ -n "${POLARIS_HANDOVER_NEXT:-}" ]; then out="$POLARIS_HANDOVER_NEXT"
@@ -407,6 +441,7 @@ hh_stop() {
   [ "$capped" = 1 ] && [ "$plan" = 0 ] && hh_emit allow:cap ''
   if [ "$q" = 1 ]; then
     case "$verb" in finish|tidy) hh_emit allow:question '';; esac   # the run's end: a question there is the close
+    [ "$appr" = 1 ] && hh_emit block:approval "$HH_APPR Work left - next says $l1; do it."
     [ "$away" = 1 ] || { _hh_away && away=1; }
     [ "$away" = 1 ] && hh_emit block:away "The owner approved the plan and left. Do not ask. Take the recommended option and write it down as an assumed: line; if there is no safe default, park that one piece and finish the rest. Work left - next says $l1; do it."
     hh_emit block:question "Work left - next says $l1. The plan approval covers it; do it. A real product/approval question? ask again and you will be let through."
@@ -419,7 +454,7 @@ hh_stop() {
             hh_emit block:build "You are a BUILDER (hop $n of $cap). The board hands you $id$n2. Leave the finished worktree first (ExitWorktree, or cd \"$p\"), then: bash ops/polaris claim $id — taken? bash ops/polaris claim takes the next. Run bash ops/polaris role BUILDER if this context no longer has it; at your handoff run bash ops/polaris next and follow it.";;
     integrate) ids="$(printf '%s\n' "$out" | sed -n 's/^   review\/: //p')"
             hi="$(printf '%s\n' "$out" | sed -n 's/^   risk: high, human approves: //p')"
-            [ -n "$hi" ] && hi=" $hi are risk: high — the human approves those, never you."
+            [ -n "$hi" ] && hi=" Not covered by the plan's approval (risk: high): $hi — leave them in review/, the close lists them."
             hh_emit block:integrate "You are the INTEGRATOR (hop $n). From the primary checkout land what waits in ops/board/review/ — $ids: bash ops/polaris land <ID> per task, then seal, run-verify + done each.$hi Run bash ops/polaris role INTEGRATOR if this context no longer has it; then bash ops/polaris next.";;
     promote) ids="$(printf '%s\n' "$out" | sed -n 's/^   eligible: \(.*\) — bash.*$/\1/p')"
             hh_emit block:promote "Backlog work is unblocked ($ids). From the primary: bash ops/polaris next --do — it promotes what passes the ready gate under the board lock — then follow its line 1.";;
