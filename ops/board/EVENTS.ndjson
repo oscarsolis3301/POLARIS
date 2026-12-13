@@ -2621,3 +2621,4 @@
 {"ts":1797170200,"ev":"promote","id":"T-494","who":"oscar@Dino","note":"deps done: T-493, T-495","pts":3}
 {"ts":1797170287,"ev":"claim","id":"T-494","who":"oscar@Dino","note":"","pts":3}
 {"ts":1797171808,"ev":"grant","id":"T-472","who":"oscar@Dino","note":"kit/ops/lib/selftest/board.sh"}
+{"ts":1797172209,"ev":"grant","id":"T-471","who":"oscar@Dino","note":"ops/contracts/no-dead-ends-amend-T-471.md"}
