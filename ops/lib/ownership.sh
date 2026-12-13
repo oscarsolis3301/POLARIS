@@ -309,7 +309,9 @@ _plan_record_covers() { # _plan_record_covers <taskfile> — rc 0 iff the card's
   # contract: presence.sh's writer helpers are not called. Fail closed: a `held: yes` card (amendment
   # T-435: a plan's yes never lifts a deliberate hold), a bad slug or id:, no file, a line 1 that is
   # not a well-formed `approved` row (words non-empty, a real-looking date), a second `approved` row
-  # = no record. A `card` row counts only with 4+ fields; ids compare as strings. Only this board file
+  # = no record. Source words plan, auto, hand and typed (one-decision § 3: the owner's typed go, read
+  # exactly as plan), compared exactly — any other word, case or spacing is no record.
+  # A `card` row counts only with 4+ fields; ids compare as strings. Only this board file
   # is read — never presence, a session mark or anything a message can carry.
   _PLAN_REC_SLUG=""
   local tf="$1" slug id f
@@ -324,7 +326,8 @@ _plan_record_covers() { # _plan_record_covers <taskfile> — rc 0 iff the card's
     { sub(/\r$/, "") }
     NR == 1 {
       m = substr($6, 6, 2) + 0; d = substr($6, 9, 2) + 0
-      ok = (NF == 7 && $1 == "approved" && $2 ~ /^[0-9]+$/ && ($3 == "plan" || $3 == "auto" || $3 == "hand") \
+      ok = (NF == 7 && $1 == "approved" && $2 ~ /^[0-9]+$/ \
+        && ($3 == "plan" || $3 == "auto" || $3 == "hand" || $3 == "typed") \
         && ($4 == "-" || $4 ~ /^[A-Za-z0-9_-]+$/) && $5 != "" && $7 != "" \
         && $6 ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/ && m >= 1 && m <= 12 && d >= 1 && d <= 31)
       if (!ok) exit
