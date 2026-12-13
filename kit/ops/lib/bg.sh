@@ -226,14 +226,17 @@ bg_tail() { # bg tail <name> [-n N] — last N (default 20) log lines, read-only
   tail -n "$n" "$d/log" 2>/dev/null || true
 }
 
-bg_wait() { # bg wait <name> [--max <s> | --done] — poll ~2s until the rc file exists; --max default 300,
-  # deliberately HALF the harness's 600s tool cap so agents collect in bounded, resumable chunks.
+bg_wait() { # bg wait <name> [--max <s> | --done] — poll ~2s until the rc file exists; no flag waits
+  # 540 s: the harness's 600 s tool cap less a 60 s margin, so one call collects a long job (faster-lanes
+  # § 6; the caller gives the call the tool's longest timeout). POLARIS_BG_WAIT_MAX (digits only,
+  # anything else ignored) replaces the 540 — for goldens, never a settings key.
   # Finished → last log lines + verdict, exit 0 green / 1 red (the verdict, never the raw job rc:
   # a job that exited 2 must stay distinguishable from "still running"). Expired → ONE resumable
   # line, exit 2, NEVER a question. Dead pid with no rc mid-wait → the unknown story, exit 3.
   local name="${1:-}"
   [ $# -gt 0 ] && shift
-  local max=300   # --done: no cap — the job's budget bounds the wait (walk-away § 2.1); exit 4 = timed out
+  local max=540   # --done: no cap — the job's budget bounds the wait (walk-away § 2.1); exit 4 = timed out
+  case "${POLARIS_BG_WAIT_MAX:-}" in ''|*[!0-9]*) ;; *) max="$POLARIS_BG_WAIT_MAX";; esac
   case "${1:-}" in
     --done) max="";;
     --max)  max="${2:-}"; case "$max" in ''|*[!0-9]*) die "bg wait: --max takes seconds, got '${max:-}'";; esac;;

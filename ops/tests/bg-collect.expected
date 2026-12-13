@@ -1,0 +1,34 @@
+== a. no flag: 540 s, then the plain line ==
+   waiting on 'held' — 540s (pid <pid>)
+still running — bash ops/polaris bg wait held
+rc=2
+== b. POLARIS_BG_WAIT_MAX ==
+   waiting on 'held' — 60s (pid <pid>)
+still running — bash ops/polaris bg wait held
+60: rc=2
+still running — bash ops/polaris bg wait held
+0: rc=2
+'' ignored: ✅ 'held' green — rc 0 in <t>
+'abc' ignored: ✅ 'held' green — rc 0 in <t>
+'-5' ignored: ✅ 'held' green — rc 0 in <t>
+' 0' ignored: ✅ 'held' green — rc 0 in <t>
+'0s' ignored: ✅ 'held' green — rc 0 in <t>
+'1.5' ignored: ✅ 'held' green — rc 0 in <t>
+still running — bash ops/polaris bg wait held
+--max beats it: rc=2
+--max x still refused: rc=1
+✅ 'held' green — rc 0 in <t>
+--done ignores it: rc=0
+== c. no flag, a finished job ==
+hello
+✅ 'ok' green — rc 0 in <t>
+rc=0
+oops
+⛔ bad red — rc 2 in <t> · full log: <reg>/bad/log
+rc=1
+== d. watch: still running names the plain command ==
+✅ bg: 'slow' started (pid <pid>) — log: <reg>/slow/log · collect: bash ops/polaris bg wait slow
+still running — bash ops/polaris bg wait slow
+rc=2
+✅ 'slow' green — rc 0 in <t>
+collected: rc=0
