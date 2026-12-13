@@ -10,6 +10,8 @@
 # § 15, T-287): two names run side by side in directory order whatever the list's order, an unknown
 # name is red and named, an empty entry is refused, one name prints what it always printed, and
 # `--update` with a list still goes one at a time.
+# 7.4.0 review-gate: the "passed alone" note is now the contract line (review-gate.md § 8.4)
+# `re-run alone: <name> — passed alone, counted green (it failed beside others)`.
 KIT="$(pwd)/kit/ops/polaris"
 FIX="$(mktemp -d)"
 trap 'rm -rf "$FIX"' EXIT

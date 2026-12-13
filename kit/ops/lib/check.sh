@@ -862,7 +862,9 @@ _check_say() {
 
 # _check_parallel <root> <jobs> <names, one per line> — run the goldens <jobs> at a time, then print
 # their results in the usual order with the usual lines. A golden red beside others runs once more,
-# alone, before it counts.
+# alone, before it counts. Green alone → one review-gate.md § 8.4 line, `re-run alone: <name> —
+# passed alone, counted green (it failed beside others)`; red again → red, its usual ⛔ lines only, so
+# a golden that is simply red prints the same side by side as one at a time (§ 8.3).
 # Every golden runs with its own scratch POLARIS_HEAVY_DIR (hour.md § 3): the test harness never
 # touches the machine's real heavy slot, so a golden whose fixture runs verify or qa cannot wait on a
 # sibling golden and print a "heavy: waiting" note. A golden that exports its own (heavy-slot) wins.
@@ -906,7 +908,7 @@ _check_parallel() {
       _check_run "$root" "$name" "$tmp/$name.alone" "$tmp/heavy-alone/$name"
       _check_read "$tmp/$name.alone"
       if _check_say "$name"; then
-        note "note: $name passed alone but not beside others — it shares state with another golden"
+        printf 're-run alone: %s — passed alone, counted green (it failed beside others)\n' "$name"
       else red=1; fi
       continue
     fi
@@ -918,6 +920,32 @@ NAMES
   rm -rf "$tmp"
   [ "$red" -eq 0 ] || die "check: $n golden(s) run, at least one red"
   say "check: $n golden(s), all green"
+}
+
+# ---- proof (review-gate.md § 8.3) -------------------------------------------------------------------
+# _proof_retry <label> <dir> <cmd> — a NEW failure, re-run ONCE, alone: the caller has already seen
+# <cmd> fail; this runs it one more time in <dir> (bash -c, stdin /dev/null, its output dropped) under
+# the machine's heavy slot (_heavy_on/_heavy_off), then prints ONE line. rc 0 = green alone, counted
+# green · rc 1 = red again (also: <dir> missing).
+_proof_retry() {
+  local label="$1" dir="$2" cmd="$3" rc=0
+  _heavy_on "re-run alone: $label"
+  ( cd "$dir" 2>/dev/null || exit 1; bash -c "$cmd" ) < /dev/null > /dev/null 2>&1 || rc=$?
+  _heavy_off
+  if [ "$rc" -eq 0 ]; then
+    printf 're-run alone: %s — passed alone, counted green (it failed beside others)\n' "$label"; return 0
+  fi
+  printf 're-run alone: %s — failed again — red\n' "$label"; return 1
+}
+
+# _last_line <file> — the last non-blank line of a check's output (blank = empty or spaces/tabs only),
+# every CR stripped, cut to 160 characters. One awk pass (POSIX classes only — no gawk), the cut in
+# bash so it counts characters, not bytes. rc 1 when <file> cannot be read.
+_last_line() {
+  local l
+  [ -r "${1:-}" ] || return 1
+  l="$(awk '{ gsub(/\r/, "") } /[^ \t]/ { x = $0 } END { print x }' "$1" 2>/dev/null)"
+  printf '%s\n' "${l:0:160}"
 }
 
 cmd_check() { # check [--only <glob>] [--update] [--jobs <N>] [--scaffold] — golden-output acceptance tests, ZERO LLM.
@@ -948,9 +976,15 @@ cmd_check() { # check [--only <glob>] [--update] [--jobs <N>] [--scaffold] — g
   # its ops/tests, run from its root. Anchored to the primary it proved the base instead, and a
   # golden that exists only on the branch printed "no goldens matched" and passed having run
   # nothing. The case test is the entry point's own beat test; anywhere else, unchanged.
+  # A clean copy (review-gate.md § 8.1) is the same: started inside .polaris/clean/<label>, check tests
+  # THAT copy — the exact commit, tracked files only — never the checkout it was made from.
   local root="$PRIMARY" wt
-  case "$PWD" in */.polaris/wt/*) wt="${PWD##*/.polaris/wt/}"; wt="${wt%%/*}"
-    [ -n "$wt" ] && [ -d "$PRIMARY/.polaris/wt/$wt" ] && root="$PRIMARY/.polaris/wt/$wt";; esac
+  case "$PWD" in
+    */.polaris/clean/*) wt="${PWD##*/.polaris/clean/}"; wt="${wt%%/*}"
+      [ -n "$wt" ] && [ -d "$PRIMARY/.polaris/clean/$wt" ] && root="$PRIMARY/.polaris/clean/$wt";;
+    */.polaris/wt/*) wt="${PWD##*/.polaris/wt/}"; wt="${wt%%/*}"
+      [ -n "$wt" ] && [ -d "$PRIMARY/.polaris/wt/$wt" ] && root="$PRIMARY/.polaris/wt/$wt";;
+  esac
   local dir="$root/ops/tests" f name exp rcf want got grc red=0 n=0
   [ -d "$dir" ] || { note "no ops/tests/ yet — add <name>.cmd + <name>.expected (polaris check --update writes the golden)"; return 0; }
   # The selection, computed ONCE (minutes.md § 15): --only takes globs separated by commas, a golden
