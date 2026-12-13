@@ -609,7 +609,7 @@ function openTask(id){
     <div class="meta">
       <span class="chip">${t.points}pt</span><span class="chip">wsjf ${t.wsjf}</span>
       <span class="chip">${esc(t.type||"task")}</span>
-      ${t.risk==="high"?'<span class="chip risk">RISK: HIGH — human approves merge</span>':""}
+      ${t.risk==="high"?'<span class="chip risk">RISK: HIGH — reviewed, lands on the plan&#39;s yes</span>':""}
       ${t.branch?`<span class="chip">${esc(t.branch)}</span>`:""}
       ${t.contract?`<span class="chip">contract: ${esc(t.contract)}</span>`:""}
       <span class="chip">owns ${t.owned_n} path${t.owned_n===1?"":"s"}</span>

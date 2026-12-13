@@ -101,9 +101,11 @@ Wherever a role file says "the value in ops/CONVENTIONS.md", it means the effect
 
 **RULES.tsv, in full (Invariant 11 — owner decision, 2026-07-25).** The file is policy as DATA:
 add, edit and remove lines as the work requires, each change carrying a `#` comment naming WHO
-decided and WHY. `path` and `content` deny outright; `ask` is the same denial as `path`, lifted only
-by a human's recorded approval on the task — you never run `approve` yourself, so an `ask` denial
-means hand back for the human's yes. One thing this does NOT license: deleting a rule because it
+decided and WHY. `path` and `content` deny outright; `ask` is the same denial as `path`, lifted by
+the owner's yes: the plan record (`ops/board/approvals/<slug>.tsv`, written once by `new` on the
+owner's plan approval) covers every `ask` path a card of that plan meets. Outside a plan it takes a
+human's recorded approval on the task — you never run `approve` yourself, so an `ask` denial outside
+a plan means hand back for the human's yes. One thing this does NOT license: deleting a rule because it
 blocked you — that is the one motive the file exists to resist. Blocked and the rule looks wrong →
 say so and ask; blocked and it looks right → hand the task back. `.github/` needs a human's word
 before you touch it: an agent editing the tests that gate its own work is the sharpest version of the
@@ -166,7 +168,8 @@ CONVENTIONS). SOLO and `land --express` proved one session can carry one task fr
 integration lease IS the Integrator (Invariant 9): there is exactly one holder at any instant, and
 taking it is what makes a session one. No check moves: verify/ownership/RULES still gate the
 handoff, `land` is still squash + audit, the full suite still runs once per wave, and the hard
-stops keep the classic path — risk: high never self-lands — a human must approve the merge; task stays in review/ (unless the approved plan covered it: `approve --plan`).
+stops keep the classic path for a card the plan's yes does not cover: it waits in review/, set aside,
+and the close lists it with one command per plan. A covered `risk: high` card lands on the plan's yes.
 The landing tail can wait on a busy lease, so a session detaches it (`bg run ship-<ID>` + chunked
 `bg wait --max 120` — § LONG COMMANDS) and polls the rc; `landing: integrator` restores the classic
 handoff byte-for-byte.
@@ -286,15 +289,17 @@ another chat's work; finish through publishing. Nothing stops mid-run. Productio
 upload and tag, user-facing content and sending messages are settled before the run as release steps
 (§ AWAY RUNS), never asked mid-run. A builder question
 default-safe cannot answer → the question into the task's Notes, `release <ID> --to blocked -m
-"<question>"`, `notify-gate question <ID>`; the other lanes keep going. Away, a `risk: high` task of
-the approved plan merges on the plan's yes: its handoff prints an `away:` line and the close names it
-(Invariant 9). `risk: high` the plan did not cover → `notify-gate risk <ID>`; it stays in `review/`
-and the close names it. `finish` names each blocked task and why; with only human-gated work left,
-close on `⛔ waiting on you: approve <ID>` — no 🎉 (away, `finish: parked` prints those lines itself,
+"<question>"`, `notify-gate question <ID>`; the other lanes keep going. Here or away, a `risk: high`
+task of the approved plan merges on the plan's yes — recorded once by `new`, it covers every card of
+the plan, filed before or after the yes: its handoff prints an `approved:` line and the close names it
+(Invariant 9). A card the plan's yes did not cover is set aside, never asked about mid-run: it stays
+in `review/` and the close lists it. `finish` names each blocked task and why; with only uncovered
+work left, close on its `⛔ needs you: plan <slug> — …` line (one command per plan) — no 🎉 (away, `finish: parked` prints those lines itself,
 § AWAY RUNS). Every close says how long the run took and where
-the time went (`bash ops/polaris speed`), and names each task an `away:` line reported; a
+the time went (`bash ops/polaris speed`), names each task an `approved:` line reported (landed on the plan's yes) and repeats
+the `this run's yes covered:` list `finish` printed; a
 pull-request project's close ends with its one link, and nothing follows it. `autonomy: standard`
-asks right away at both gates, as before. Here, no hard gate gets softer.
+asks right away at both gates, as before (the full opt-out: `new` records no yes).
 
 **Run it yourself.** A command goes to the owner only after the kit or Claude Code refused it for
 you, and you quote that refusal. The owner (2026-12-01): "You are responsible the moment I approve
@@ -524,8 +529,8 @@ unarmed, every command prints what it always did.
   store upload and release tag, user-facing content and sending messages are recorded before the gate:
   `bash ops/polaris step add <slug> --kind prod|publish|content -m "<what>" [-- <cmd…>]` (`prod` and
   `publish` need a command; a `content` step without one is signed off by its approval). The plan
-  shows them under `## Release steps this run will take`; `approve --plan <slug>` approves every row
-  recorded by then (a later row waits); `finish` runs them in order (`step run <slug>`) after the
+  shows them under `## Release steps this run will take`; the plan's yes (recorded by `new`, or
+  by hand with `approve --plan <slug>`) approves every row recorded by then (a later row waits); `finish` runs them in order (`step run <slug>`) after the
   suite is green and base is pushed, and stops at the first failure — `finish --no-steps` skips them,
   `step list` shows each row's state. An unapproved or failed row parks the run as one `⛔ needs you:`
   line. Auto-mode arming alone approves no step.

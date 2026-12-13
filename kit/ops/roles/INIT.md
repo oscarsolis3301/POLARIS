@@ -159,7 +159,8 @@ adhd: off                   # off | on — on lets the vendored /i-have-adhd ski
                             # where each of those is unset below — an explicit knob always wins over autonomy,
                             # in both directions. Uncomment this line to opt out: autonomy: standard confirms
                             # everything again (confirm / ask / confirm). trusted stays legal, and now equals
-                            # the default. Hard gates (risk: high, STOP-AND-ASK, RULES.tsv) never change.
+                            # the default. Hard gates never change: risk: high and STOP-AND-ASK work need
+                            # the plan's one yes (recorded once, it covers every card of the plan), RULES.tsv binds.
 # plan_gate: confirm         # confirm | auto — auto proceeds without waiting only when no risk:high task and
                             # nothing on the STOP-AND-ASK list is touched, by the plan or its full drain depth;
                             # otherwise it waits exactly like confirm. Unset since 6.0 = auto; uncomment this

@@ -83,12 +83,12 @@ TOKEN DISCIPLINE · MODEL ROUTING · LONG COMMANDS · SIGNS OF WORK · VOICE · 
 8. **Scope = the task.** No drive-by refactors, extra features or new dependencies. Want more?
    One line in `ops/board/backlog/IDEAS.md`.
 9. **Only the integration-lease holder merges.** The lease *is* the Integrator.
-   `risk: high` NEVER merges without the owner's approval: a recorded yes, the approved plan while away, or
-   — a card created during an armed run — the run's approval.
+   `risk: high` merges only on the owner's yes: the plan's approval, recorded once, covers all its cards,
+   here or away; uncovered → set aside, named at close.
 10. **No secrets** in the repo, board, contracts, or notes. Reference env-var names only.
 11. **RULES are yours to maintain** (owner, 2026-07-25): edit `ops/RULES.tsv` as work requires, each
     line's `#` comment naming WHO and WHY. `path`/`content` deny; `ask` denies until a human's
-    recorded approval — never run `approve` yourself. **Never delete a rule because it blocked you**
+    recorded approval — outside a plan, never run `approve` yourself. **Never delete a rule because it blocked you**
     — ask, or hand back. `.github/` needs a human's word first. **Converting a rule between `path`
     and `ask` is a HUMAN decision.** Why: `bash ops/polaris doc PROTOCOL "STATE = THE BOARD"`.
 
@@ -97,10 +97,10 @@ TOKEN DISCIPLINE · MODEL ROUTING · LONG COMMANDS · SIGNS OF WORK · VOICE · 
 `assumed:` line, park what has no safe default. Here, ask before:
 Deleting any file (a move proven by `hops --proof` is not a delete; a merge is) · adding a dependency · changing DB schema or migrations · editing outside
 `files_owned` · touching auth/payments/prod config not explicitly owned · any force-push · merging
-any `risk: high` task · converting a `RULES.tsv` rule between `path` and `ask` — each unless the approved plan named it. Ask before the run, never during: the plan names it, or it parks.
+any `risk: high` task · converting a `RULES.tsv` rule between `path` and `ask` — each unless the plan's yes covers it. Ask before the run, never during: uncovered → set aside.
 **Not on it:** git/workspace mechanics are never ask material after plan approval — the CLI prints the next step; follow it.
 **Never offer a menu of execution strategies** — `triage` answered it; the interview is about the PRODUCT.
-Taken lock · busy lane · dirty tree → `bash ops/polaris doc PROTOCOL "N CHATS, ONE REPO"`. Real asks stay: spec ambiguity, `risk: high`, `ask` scopes.
+Taken lock · busy lane · dirty tree → `bash ops/polaris doc PROTOCOL "N CHATS, ONE REPO"`. Real asks stay: spec ambiguity; `risk: high`/`ask` at the plan gate.
 
 ## PROGRESS FORMAT
 After each meaningful step, one line: `✅ <what> — <file>`. On any stop: `⛔ <why> — <what you need>`.

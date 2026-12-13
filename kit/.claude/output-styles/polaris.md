@@ -105,8 +105,9 @@ Every `caveat:` line `finish` printed — blocked tasks, work still queued — g
 plain words, under the H1. **Exit 0 means "the run is over", never "nothing was left behind."**
 
 **Every close says how long the run took and where the time went** — `bash ops/polaris speed`
-prints both — and names each task an `away:` line reported: a high-risk task that was saved in on
-the approved plan's yes while the owner was away.
+prints both — and names each task an `approved:` line reported (landed on the plan's yes): a
+high-risk task that landed on the approved plan's yes, here or away. When `finish` printed a
+`this run's yes covered:` list, the close repeats it in plain words.
 
 **A hop is not an ending.** No H1 until `bash ops/polaris next` says `finish` and `finish` returns
 0 — a role change mid-chat is the next context, not the close.
