@@ -2592,3 +2592,6 @@
 {"ts":1797167930,"ev":"note","id":"T-495","who":"oscar@Dino","note":""}
 {"ts":1797168507,"ev":"handoff","id":"T-445","who":"oscar@Dino","note":""}
 {"ts":1797168552,"ev":"done","id":"T-445","who":"oscar@Dino","note":"","pts":8}
+{"ts":1797168626,"ev":"promote","id":"T-477","who":"oscar@Dino","note":"deps done: T-448, T-445","pts":2}
+{"ts":1797168628,"ev":"promote","id":"T-472","who":"oscar@Dino","note":"deps done: T-462, T-470, T-474, T-436","pts":7}
+{"ts":1797168629,"ev":"promote","id":"T-471","who":"oscar@Dino","note":"deps done: T-445","pts":9}
