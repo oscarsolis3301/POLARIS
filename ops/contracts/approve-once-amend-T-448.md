@@ -111,9 +111,13 @@ review-gate § 5.1's "not `held: yes`" is narrowed to this.
 
 ## 6. Known limits (round 2, N6 and N7; no code)
 - After the mark, an armed session may end on `wait`; if no reviewer was spawned, the card is named
-  again after 1200 seconds the next time `next` is asked (the armed run's pulse does that).
-- `.polaris/reviewing/` is untracked and unguarded; a forged mark can delay naming a card by at most
-  1200 seconds and can never land or approve anything.
+  again once the mark is 1200 seconds old, the next time `next` is asked (the armed run's pulse does that).
+- `.polaris/reviewing/` is untracked and unguarded; a mark may be dated up to 60 seconds ahead (§ 3.1),
+  so one forged write can delay naming a card by at most 1260 seconds. It can never land or approve anything.
+- The builder record `.polaris/agents/<ID>.tsv` (§ 2) has no time limit: while it holds a row with a
+  session's id and agent id `-`, that session is never named `review <ID>` nor blocked on it. Tool calls
+  that write the folder are refused, but code an agent runs can still write it; a forged row only keeps
+  a card from one session and can never land or approve anything.
 
 ## Executable checks
 - `stop-approval` (T-438's golden, extended by T-448): every example in § 1, the 393 KB / 1.18 MB lines

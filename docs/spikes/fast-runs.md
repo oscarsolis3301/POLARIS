@@ -312,7 +312,7 @@ chat's log counts every card it filed, fix cards included.
 | The picture check counted wave siblings' files | The picture check diffs against the card's base, not `main...HEAD` | `kit/ops/lib/visual.sh` | `not in kit` |
 | Two ship branches and two PR descriptions for one plan; the close-out met another plan's branch | One ship branch and one living PR description per plan; `finish --plan <slug>` ignores other plans' cards and branches | `kit/ops/lib/integrate.sh`, `kit/ops/lib/qa.sh`, `kit/ops/KEYS.tsv` | `not in kit` |
 | Waiting on the owner was no state; the away setting refused a risk question | `ask <ID> "question" --options` writes a pending decision; pulse stops saying act while it is open; the lead relays the answer in one command; the away guard routes a risk question to the lead, never to an assumed option | `kit/ops/lib/pulse.sh`, `kit/ops/hooks/presence-guard.sh`, `ask`: to be located | `not in kit` |
-| A relayed yes was refused by the kit's own wording but accepted by the led chat | A yes counts when the owner's lead session forwards his exact words with the list they cover, never for settings or permissions | `kit/ops/roles/CONDUCTOR.md`, `kit/ops/MANUAL.md` | `not in kit` |
+| A relayed yes was refused by the kit's own wording but accepted by the led chat | A relayed message is recorded on the decision with who relayed it and grants nothing; a plan is approved in plan mode, by a run started in auto mode, or by the owner's own typed `go` or `go ahead` as the direct reply to the plan question (`ops/contracts/one-decision.md`) | `kit/ops/roles/CONDUCTOR.md`, `kit/ops/MANUAL.md` | `not in kit` |
 | The final suite and the sealed tree could differ | Seal records the tested tree hash and seals only on a match; the conductor starts an early full run on the widest card | `kit/ops/lib/integrate.sh`, `kit/ops/roles/CONDUCTOR.md` | `not in kit` |
 | Local build output turned the seal check red | The seal check runs in a clean worktree | `kit/ops/lib/integrate.sh` | `not in kit` |
 | `done` ran card by card and failed after the seal | `sync` runs `done` for every landed card and cleans their worktrees; `done` can run twice safely | `kit/ops/lib/integrate.sh` | `not in kit` |
@@ -511,9 +511,11 @@ It changes <what>. Without it, <what stays stuck>. Nothing else needs you.
 7. ARC's surface-map gaps (rows with no command, rows that can only be appended): plan them in this
    update, or leave them to ARC's own cards?
 8. Pasting the last line of every check: make `handoff` and `finish` print it by default?
-9. Relayed yes: the kit says a yes relayed from another chat is not the owner's yes, yet on the
-   ARC access fix the led chat accepted his exact words forwarded by his lead session. Should such
-   a yes count by default, scoped to the list it covers, and never for settings or permissions?
+9. Relayed yes: settled in 7.4.0 (`ops/contracts/one-decision.md`). On the ARC access fix the led
+   chat accepted his exact words forwarded by his lead session. Now a relayed message is recorded on
+   the decision with who relayed it, and it grants nothing. A plan is approved in plan mode, by a run
+   started in auto mode, or by the owner's own typed `go` or `go ahead` as the direct reply to the
+   plan question.
 10. A lead role: add one to the kit (the part 6 texts and the "Leading another chat" rules), or
     keep leading as notes?
 11. Review gate: make "nothing critical, high or medium open" the default for high-risk cards, and

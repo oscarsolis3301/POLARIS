@@ -1,8 +1,7 @@
 # CONTRACT: one-decision — decisions on the board; the owner's typed word answers; a relay is recorded, never a grant   (v5 — 2026-12-13)
 Owned by the Planner. Builders code against this and never invent beyond it.
 Append-only once any dependent task is claimed: breaking changes = new `## v4` section + a migration task.
-Plan: `C:\Users\oscar\.claude\plans\user-creation-multi-step-wizar-lovely-nest-of-49530d40-45ec-4f2d-a5ec-34507ef639c9.md`
-(owner-approved 2026-12-12, "POLARIS 7.4.0"), part G, wave 5 · `plan: one-decision`. Extends
+Plan: the owner-approved plan "POLARIS 7.4.0: one yes runs the whole plan" (2026-12-12), part G, wave 5 · `plan: one-decision`. Extends
 `approve-once.md` with its amendments and `review-gate.md` §§ 12-14. Where they disagree, this file wins.
 Status: v4 = v3 (3dbe68b8, third security read) plus that read's five fixes (go word, shell route,
 the pointer, several open plan decisions and new sessions, the gate text). v3 was cut down after two
