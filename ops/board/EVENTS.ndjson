@@ -2689,3 +2689,9 @@
 {"ts":1797194373,"ev":"all-review","id":"T-513","who":"oscar@Dino","note":"last lane landed — board is all review"}
 {"ts":1797194406,"ev":"review","id":"T-513","who":"oscar@Dino","note":"clean"}
 {"ts":1797194430,"ev":"away-yes","id":"T-513","who":"oscar@Dino","note":""}
+{"ts":1797194649,"ev":"new","id":"T-521","who":"oscar@Dino","note":"backlog","pts":3}
+{"ts":1797194649,"ev":"new","id":"T-522","who":"oscar@Dino","note":"backlog","pts":2}
+{"ts":1797194650,"ev":"new","id":"T-523","who":"oscar@Dino","note":"backlog","pts":1}
+{"ts":1797194650,"ev":"new","id":"T-524","who":"oscar@Dino","note":"backlog","pts":3}
+{"ts":1797194651,"ev":"new","id":"T-525","who":"oscar@Dino","note":"backlog","pts":2}
+{"ts":1797194651,"ev":"new","id":"T-526","who":"oscar@Dino","note":"backlog","pts":1}
