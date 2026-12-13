@@ -2298,3 +2298,6 @@
 {"ts":1797148247,"ev":"note","id":"T-452","who":"oscar@Dino","note":""}
 {"ts":1797148250,"ev":"grant","id":"T-443","who":"oscar@Dino","note":"ops/contracts/review-gate-amend-T-443.md"}
 {"ts":1797148252,"ev":"note","id":"T-452","who":"oscar@Dino","note":""}
+{"ts":1797148264,"ev":"handoff","id":"T-452","who":"oscar@Dino","note":""}
+{"ts":1797148265,"ev":"hold","id":"T-452","who":"oscar@Dino","note":""}
+{"ts":1797148265,"ev":"away-yes","id":"T-452","who":"oscar@Dino","note":""}
