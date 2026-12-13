@@ -2414,3 +2414,4 @@
 {"ts":1797153490,"ev":"grant","id":"T-436","who":"oscar@Dino","note":"kit/ops/lib/ownership.sh"}
 {"ts":1797153547,"ev":"handoff","id":"T-448","who":"oscar@Dino","note":""}
 {"ts":1797153615,"ev":"handoff","id":"T-470","who":"oscar@Dino","note":""}
+{"ts":1797153667,"ev":"done","id":"T-448","who":"oscar@Dino","note":"","pts":3}
