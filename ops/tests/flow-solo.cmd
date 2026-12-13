@@ -3,6 +3,7 @@
 # integrator`, the CLI run from INSIDE it. Pinned: a 1-point draft goes `begin` → an edit in the
 # worktree `pack` names → `wrap`, and ends in done/ with finish's rc 0; a 5-point draft makes `begin`
 # exit 3 with its one line and the task stays in ready/. Nothing printed carries a sha, path or time.
+# 7.4.0 faster-lanes: the reach line names the line of the test file
 KIT="$(pwd)/kit/ops/polaris"
 FIX="$(mktemp -d)"
 trap 'rm -rf "$FIX"' EXIT

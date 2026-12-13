@@ -565,6 +565,8 @@ surface_run_landed() { # surface_run_landed — files changed by the commits THI
     [ -f "$f" ] || continue
     st="$(fm_get plan "$f" 2>/dev/null || true)"
     [ "$st" = "$plan" ] || continue
+    # no-dead-ends § 16: a note card (type: note, nothing owned) lands nothing — no [ID] commit to find
+    if [ "$(fm_get type "$f" 2>/dev/null || true)" = note ] && [ -z "$(fm_list files_owned "$f" 2>/dev/null || true)" ]; then continue; fi
     id="$(fm_get id "$f" 2>/dev/null || true)"; [ -n "$id" ] || id="$(basename "$f" .md)"
     sha="$(landed_sha "$id")" || return 1
     [ -n "$sha" ] || return 1

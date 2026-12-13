@@ -55,6 +55,11 @@
 # 7.4.0 faster-lanes: case 3's T-052 waits on preset T-050 with no shared file, so the drift run after
 # case 6 prints the DEPENDENCY, NO SHARED FILE advisory (faster-lanes.md § 2.1); case 8's test line names
 # its pinned line and the resolve line follows the block (§ 3.2).
+# 7.4.0 no-dead-ends: § 15 — an id: of TBD, new, NEW, T- and only zeros, or T- and no digit at all is blank
+# like XXX-000: case 12 files seven such drafts in one call and each gets the next id; T-1a, T-X1 and
+# XXX-001 are still refused in 4. needs: (assumed, the plan gate's own list in pulse.sh): a value other
+# than schema, dependency or delete is refused in 4 (a typo, an unknown one, a block-list item); case 12
+# files a draft holding all three known values.
 # Then, over every call: the drafts byte-identical, SPRINT.md and main untouched, and every success
 # line held to the plain-voice bar with plain-voice.cmd's own alternation.
 FIX="$(mktemp -d)"
@@ -142,6 +147,16 @@ R="$FIX/repo"
   dr '' 'waited on the old card' 1 normal '  - src/z2.txt\n' '[T-071]' '' '' > "$D/z2.md"
   dr '' 'owns the pair' 1 normal '  - src/pair.txt\n' '[]' '' '' > "$D/s1.md"
   dr '' 'owns both halves' 1 normal '  - src/pair.txt\n  - src/mate.txt\n' '[]' '' '' > "$D/s2.md"
+  for x in TBD:ph1 new:ph2 NEW:ph3 T-:ph4 T-000:ph5 T-0:ph6 T-NEW:ph7; do
+    dr "${x%%:*}" "placeholder ${x%%:*}" 1 normal "  - src/${x#*:}.txt\n" '[]' '' '' > "$D/${x#*:}.md"
+  done
+  dr T-1a 'a digit and a letter' 1 normal '  - src/b1a.txt\n' '[]' '' '' > "$D/bad1a.md"
+  dr T-X1 'a letter then a digit' 1 normal '  - src/bx1.txt\n' '[]' '' '' > "$D/badx1.md"
+  dr XXX-001 'not the placeholder' 1 normal '  - src/bxx.txt\n' '[]' '' '' > "$D/badxx.md"
+  dr '' 'a typo in needs' 1 normal '  - src/nd1.txt\n' '[]' '' 'needs: [schemas]\n' > "$D/nd1.md"
+  dr '' 'an unknown need' 1 normal '  - src/nd2.txt\n' '[]' '' 'needs: [schema, secrets]\n' > "$D/nd2.md"
+  dr '' 'a block-list need' 1 normal '  - src/nd3.txt\n' '[]' '' 'needs:\n  - prod-config\n' > "$D/nd3.md"
+  dr '' 'every known need' 1 normal '  - src/nd4.txt\n' '[]' '' 'needs: [schema, dependency, delete]\n' > "$D/nd4.md"
   printf 'T-071\tT-090\n' > "$FIX/recut.tsv"; printf 'T-404\tT-090\n' > "$FIX/recut-bad.tsv"
   mkdir -p "$FIX/orig"; cp "$D"/*.md "$FIX/orig/"
 ) >/dev/null 2>&1
@@ -202,6 +217,12 @@ refuse steps-sum "$D/ok.md" "$D/s12.md"
 refuse steps-big "$D/s8.md"
 refuse points-21 "$D/p21.md"
 refuse cycle "$D/ok.md" "$D/y1.md" "$D/y2.md"
+refuse placeholder-1a "$D/bad1a.md"
+refuse placeholder-x1 "$D/badx1.md"
+refuse placeholder-xx1 "$D/badxx.md"
+refuse needs-typo "$D/ok.md" "$D/nd1.md"
+refuse needs-unknown "$D/nd2.md"
+refuse needs-block "$D/nd3.md"
 refuse retire-unknown --retire "$FIX/recut-bad.tsv" "$D/ok.md"
 git worktree add -q "$FIX/wt" -b feat/T-099 >/dev/null 2>&1
 rc=0; ( cd "$FIX/wt" && bash "$KIT" new "$R/$D/ok.md" > "$FIX/out" 2> "$FIX/err" ) || rc=$?
@@ -244,6 +265,9 @@ echo "== 11. the usual sibling (never-stall.md § 16.2)"
 bash "$KIT" new "$D/s1.md" 2>&1 | tee -a "$FIX/said"
 bash "$KIT" new "$D/s2.md" 2>&1 | tee -a "$FIX/said"
 f="$(grep -l '^title: owns the pair$' ops/board/*/T-*.md)"; sed -n '/^files_owned:/,/^depends_on:/p' "$f"
+echo "== 12. placeholder ids are assigned; the known needs: values are filed (no-dead-ends § 15)"
+run "$D/ph1.md" "$D/ph2.md" "$D/ph3.md" "$D/ph4.md" "$D/ph5.md" "$D/ph6.md" "$D/ph7.md" "$D/nd4.md"
+for x in ph1 ph2 ph3 ph4 ph5 ph6 ph7 nd4; do f="$(grep -l "^  - src/$x.txt$" ops/board/*/T-*.md)"; echo "$x -> ${f#ops/board/} · $(grep -E '^(id|needs):' "$f" | tr '\n' '|')"; done
 echo "== over every call"
 n=0; for f in "$FIX"/orig/*.md; do cmp -s "$f" "$D/${f##*/}" || n=$((n+1)); done; echo "drafts changed: $n"
 printf '# Sprint 1 — fixture\n' | cmp -s - ops/SPRINT.md && echo "SPRINT.md untouched" || echo "SPRINT.md CHANGED"

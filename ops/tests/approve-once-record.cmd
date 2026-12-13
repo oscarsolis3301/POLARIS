@@ -23,6 +23,9 @@
 #      leaves no record and puts the release steps back as they were.
 #  12. amend-T-434, spent: a plan mark whose first `new` was all refused (here step 5) gains `#spent` on
 #      line 2+, and a new plan after it is refused with the used-up line.
+# 7.4.0 no-dead-ends: § 14 — case 12's refused call no longer spends the mark (no `#spent`), so the plan
+#      filed after it creates its record and is bound; the used-up line is pinned in case 13 instead: the
+#      3-hour-old mark it refuses gains `#spent`, and the next plan is refused as used up.
 #  13-16. amend-T-434, fresh (the real 7200 s constant — POLARIS_MARK_FRESH_S unset): an unbound plan mark
 #      3 hours old refuses a new plan with the 2-hour line; 1 hour old creates the record; a mark 3 hours
 #      old that is bound (line 2 names pb) still creates pb's record and adds pb's next card; an auto mark
@@ -75,7 +78,7 @@ REC() { # REC <slug> — the record, actor and dates masked; or that there is no
 RECE() { REC "$1" | awk -F'\t' -v OFS='\t' '$1 ~ /approved$/ { $2 = "EPOCH" } { print }'; }
 STEPS() { bash "$KIT" step list "$1" 2>&1 | sed -E 's/approved: [^,]+, [0-9-]+/approved: WHO, DATE/; s/^/   /'; }
 dr a0 rel; dr a1 rel; dr a2 rel; dr a3 rel; dr s1 std; dr u1 au; dr m1 bad; dr m2 bad2; dr n1 plain; dr a4 rel; dr f1 fresh; dr w1 wa
-for x in h1:ha h2:hb h3:ha x1:xa x2:xb v1:inv k1:k f1x:fa b1:rel nb1:nb o1:oa o2:ob pb1:pb pb2:pb ac1:ac; do dr "${x%%:*}" "${x#*:}"; done
+for x in h1:ha h2:hb h3:ha x1:xa x2:xb v1:inv k1:k f1x:fa b1:rel nb1:nb o1:oa ou1:ou o2:ob pb1:pb pb2:pb ac1:ac; do dr "${x%%:*}" "${x#*:}"; done
 sed 's/^plan: k$/plan: no such slug!/' "$D/k1.md" > "$D/k1.tmp" && mv "$D/k1.tmp" "$D/k1.md"
 
 echo "== 1. no mark, then a plan-mode mark: the first card creates the record"
@@ -177,6 +180,9 @@ echo "== 13. fresh: an unbound plan mark 3 hours old"
 printf '%s\n' "$((NOW - 10800))" > "$ST/sid-o.approved"
 POLARIS_MARK_FRESH_S= NEW sid-o "$D/o1.md"
 REC oa
+echo "   mark lines 2+: $(sed -n '2,$p' "$ST/sid-o.approved" | tr '\n' ' ')"
+POLARIS_MARK_FRESH_S= NEW sid-o "$D/ou1.md"
+REC ou
 echo "== 14. fresh: an unbound plan mark 1 hour old"
 printf '%s\n' "$((NOW - 3600))" > "$ST/sid-o1.approved"
 POLARIS_MARK_FRESH_S= NEW sid-o1 "$D/o2.md"

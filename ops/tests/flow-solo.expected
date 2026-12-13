@@ -12,7 +12,7 @@ active: no
 --- begin - : the draft on stdin
 begin rc=0
 pack printed: 1
-   T-003: tests/crumb.test.sh names crumb.txt
+   T-003: tests/crumb.test.sh names crumb.txt — line 1: reads src/crumb.txt
    reach: listed above by new
 pack's own reach section: 0
 draft files left: 0
