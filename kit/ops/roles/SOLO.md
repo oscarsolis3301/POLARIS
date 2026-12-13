@@ -95,6 +95,8 @@ Do not read `ops/board/**` in bulk; `board-fm` exists for that.
    READ both against `ops/DESIGN.md` — the bar this screen must clear — and close with
    `--saw "<the after shot vs that bar — PASS / WEAK / FAIL>"` (`--no-before "<why>"` for a
    brand-new screen); `handoff` refuses without two fresh captures, or without `--saw`.
+   Changed or removed a printed line, a setting key or a doc line? Search the repo for the old words before handoff — handoff refuses while a file you do not own still holds them: own it, hand back NEEDS PATH naming it, or keep it on purpose with handoff --ack-old "<path>: <why>".
+   Added a command to the CLI? Name it in kit/ops/bootstrap.py — _NARROW_VERBS or _NARROW_EXCLUDED — or handoff refuses.
 5. **Wrap — handoff, the landing, `next`, and `finish` when it is time, in ONE call.** From the
    worktree, `bash ops/polaris wrap` runs `handoff` → `land --express <ID>` (only under `landing:
    integrator`, for a solo task) → `next`, and runs `finish` when `next` says `finish`, exiting with
@@ -108,10 +110,10 @@ Do not read `ops/board/**` in bulk; `board-fm` exists for that.
    `bash ops/polaris bg run ship-<ID> -- bash ops/polaris wrap --saw "<the after shot vs the bar>"`, then
    collect the rc the way `bash ops/polaris doc PROTOCOL "LONG COMMANDS"` names for where you are. Top-level: ONE
    `bash ops/polaris bg wait ship-<ID> --done` issued with `run_in_background: true`, then end the
-   turn — the harness wakes you once, and the rc file is the truth. A conductor's subagent: `bash
-   ops/polaris bg wait ship-<ID> --max 120` repeated until the rc is not 2 (0 green · 1 red · 2 still
-   running · 3 unknown · 4 timed out) — never a foreground wait that can cross the 600s cap, because
-   a background notification never reaches a subagent. A `queued:` line (rc 3) means the lane stayed busy: report queued and
+   turn — the harness wakes you once, and the rc file is the truth. A conductor's subagent: one `bash
+   ops/polaris bg wait ship-<ID>` call with the tool's longest timeout; rc 2 → call it again (0 green
+   · 1 red · 2 still running · 3 unknown · 4 timed out) — a background notification never reaches a
+   subagent. A `queued:` line (rc 3) means the lane stayed busy: report queued and
    retry at the next wave boundary. `risk: high` and STOP-AND-ASK work never reaches SOLO (a high-risk card lands only on a
    clean review by a separate REVIEWER — `land` refuses otherwise), so the self-land refusals should never fire here; under `landing: integrator` `wrap` runs step 6's
    land itself.

@@ -171,8 +171,8 @@ handoff, `land` is still squash + audit, the full suite still runs once per wave
 stops keep the classic path for a card the plan's yes does not cover: it waits in review/, set aside,
 and the close lists it with one command per plan. A covered `risk: high` card lands on the plan's yes
 and a clean review by a separate REVIEWER (`role REVIEWER`).
-The landing tail can wait on a busy lease, so a session detaches it (`bg run ship-<ID>` + chunked
-`bg wait --max 120` — § LONG COMMANDS) and polls the rc; `landing: integrator` restores the classic
+The landing tail can wait on a busy lease, so a session detaches it (`bg run ship-<ID>` + one
+`bg wait ship-<ID>` call — § LONG COMMANDS) and polls the rc; `landing: integrator` restores the classic
 handoff byte-for-byte.
 
 **Handover is that chain's last link** (`handover:` in `ops/CONVENTIONS.md`, since 6.2.0; default
@@ -426,32 +426,29 @@ CI and `pack.py --dogfood` always run `full`, serially, and never read the stamp
 Three bands, and the band is a property of the MEASURED time, not of how important the command feels:
 1. **Under ~60s** — plain foreground call. No ceremony.
 2. **May take over a minute** — `bash ops/polaris watch -- <cmd>`: `bg run` + `bg wait --max 150` in
-   one call; still running → it prints the one `bg wait <n> --max 120` line to repeat. Never `&`, a
+   one call; still running → it prints the one `bg wait <n>` line to run next. Never `&`, a
    background call or a long tool timeout: the checkout guard refuses those (§ SIGNS OF WORK).
 3. **Past ~300s, or past the cap** — `ops/polaris bg run <key>` (a bare CONVENTIONS suite key: `test` ·
    `test_fast` · `lint` · `typecheck` · `build` · `uat` · `qa`, or `<name> -- <cmd…>`), then wait the
    way the table below names for where you are. `bg tail` reads the log without waiting.
 
 **Which wait, when** — the cheapest path first (a detached job and ONE wake-up costs about a seventh
-of polling it; the Haiku runner sits between):
+of polling it):
 
 | situation | path |
 |---|---|
 | any job measured or expected < 300 s | `bash ops/polaris watch -- <cmd>` (under ~60 s: plain foreground) |
 | top-level session, ≥ 300 s | `bg run <name> -- <cmd>` · ONE `bg wait <name> --done` with `run_in_background: true` · end the turn; the harness wakes it once; the rc file is the truth |
-| top-level, ≥ 300 s, no background wake-up in this harness, `runner:` not `off` | spawn the runner (`route --role RUNNER` prints `agent: polaris-runner`) with the job name |
-| builder subagent | collect in-turn with `bg wait <name> --max 120` while rc 2, or hand `running: <name>` up to the caller |
+| any session, a wait over a minute | one bg wait <name> call with the tool's longest timeout (600000 ms); rc 2 → call it again |
 | CI | `bg run proof-await -- bash tools/proof.sh --await macos-latest`, one backgrounded wait |
-| runner unavailable (Haiku refused or `runner: off`) | the chunked foreground `bg wait --max 540` |
 
 `bg wait` exits 0 green · 1 red · 2 still running (wait again) · 3 unknown · 4 timed out — the job ran
-past its budget and was killed, retried, killed again (§ AWAY RUNS). The runner only ever waits and
-reads the tail; the caller starts the job and names the command.
+past its budget and was killed, retried, killed again (§ AWAY RUNS). No helper is spawned to wait.
 
 - **SUBAGENT rule — never end a turn with a job still running.** You are told when your own
   background command ends only while you still exist; your existence ends with your turn, so a job
   you leave behind has nobody left to collect it and needs a conductor rescue (two of those last sprint). Poll INSIDE your
-  turn: chunked `bg wait` until it returns a verdict, then report.
+  turn: one `bg wait <name>` call (rc 2 → call it again) until it returns a verdict, then report.
 - **TOP-LEVEL rule** — the main session waits with ONE backgrounded `bg wait <name> --done`
   (`run_in_background: true`), because it is the one context a completion notification can wake.
 - **Invariant 4 is absolute either way.** `bg wait` must return 0 for YOUR suites BEFORE
