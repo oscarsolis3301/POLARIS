@@ -2599,3 +2599,4 @@
 {"ts":1797168737,"ev":"claim","id":"T-471","who":"oscar@Dino","note":"","pts":9}
 {"ts":1797168742,"ev":"claim","id":"T-477","who":"oscar@Dino","note":"","pts":2}
 {"ts":1797168747,"ev":"claim","id":"T-472","who":"oscar@Dino","note":"","pts":7}
+{"ts":1797168752,"ev":"promote","id":"T-493","who":"oscar@Dino","note":"deps done: T-445","pts":3}
