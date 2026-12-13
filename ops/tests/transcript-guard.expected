@@ -1,0 +1,214 @@
+== shell: a write to a transcript is refused (one-decision § 7) ==
+cat <<'E' >> ~/.claude/projects/K/x.jsonl            deny · ⛔ refused: session transcripts are written only by Claude Code
+cd ~/.claude && echo a >> projects/K/x.jsonl         deny · ⛔ refused: session transcripts are written only by Claude Code
+cd ~/.claude/projects/K && echo a >> x.jsonl         deny · ⛔ refused: session transcripts are written only by Claude Code
+cd ~/.claude/projects/K; cp /tmp/f .                 deny · ⛔ refused: session transcripts are written only by Claude Code
+echo a >> $HOME/.claude/projects/K/x.jsonl           deny · ⛔ refused: session transcripts are written only by Claude Code
+echo a >>"${HOME}/.claude/projects/K/x.jsonl"        deny · ⛔ refused: session transcripts are written only by Claude Code
+printf a 1>>~/.claude/projects/K/x.jsonl             deny · ⛔ refused: session transcripts are written only by Claude Code
+echo a | tee -a ~/.claude/projects/K/x.jsonl         deny · ⛔ refused: session transcripts are written only by Claude Code
+cp /tmp/f ~/.claude/projects/K/x.jsonl               deny · ⛔ refused: session transcripts are written only by Claude Code
+cp /tmp/x.jsonl ~/.claude/projects/K/                deny · ⛔ refused: session transcripts are written only by Claude Code
+cp -t ~/.claude/projects/K /tmp/x.jsonl              deny · ⛔ refused: session transcripts are written only by Claude Code
+mv /tmp/f ~/.claude/projects/K/x.jsonl               deny · ⛔ refused: session transcripts are written only by Claude Code
+mv /tmp/x.jsonl ~/.claude/projects/K                 deny · ⛔ refused: session transcripts are written only by Claude Code
+sed -i 's/a/b/' ~/.claude/projects/K/x.jsonl         deny · ⛔ refused: session transcripts are written only by Claude Code
+dd of=~/.claude/projects/K/x.jsonl                   deny · ⛔ refused: session transcripts are written only by Claude Code
+truncate -s 0 ~/.claude/projects/K/x.jsonl           deny · ⛔ refused: session transcripts are written only by Claude Code
+mixed case ~/.Claude/Projects/K/X.JSONL              deny · ⛔ refused: session transcripts are written only by Claude Code
+Windows: trailing dot x.jsonl.                       deny · ⛔ refused: session transcripts are written only by Claude Code
+quotes split it: ~/".cla"ude/proj"ects"/K/x.js"onl"  deny · ⛔ refused: session transcripts are written only by Claude Code
+a glob: ~/.claude/projects/*/*.jsonl                 deny · ⛔ refused: session transcripts are written only by Claude Code
+a glob for the folder: ~/.c*/projects/K/x.jsonl      deny · ⛔ refused: session transcripts are written only by Claude Code
+a/../ spelling: ~/x/../.claude/projects/K/x.jsonl    deny · ⛔ refused: session transcripts are written only by Claude Code
+C:\Users\u\.claude\projects\K\x.jsonl (bash)         deny · ⛔ refused: session transcripts are written only by Claude Code
+PowerShell Add-Content -Path $env:USERPROFILE\…    deny · ⛔ refused: session transcripts are written only by Claude Code
+PowerShell Out-File -Append (case-blind)             deny · ⛔ refused: session transcripts are written only by Claude Code
+PowerShell Set-Content                               deny · ⛔ refused: session transcripts are written only by Claude Code
+PowerShell [IO.File]::AppendAllText                  deny · ⛔ refused: session transcripts are written only by Claude Code
+the cwd inside the folder, a relative write          deny · ⛔ refused: session transcripts are written only by Claude Code
+the cwd inside the folder, cp onto a name            deny · ⛔ refused: session transcripts are written only by Claude Code
+$CLAUDE_CONFIG_DIR/projects/K/x.jsonl                deny · ⛔ refused: session transcripts are written only by Claude Code
+bash -c "echo a >> ~/.claude/projects/K/x.jsonl"     deny · ⛔ refused: session transcripts are written only by Claude Code
+bash -c "cd ~/.claude && echo a >> projects/K/x.jsonl" deny · ⛔ refused: session transcripts are written only by Claude Code
+eval 'cd ~/.claude && echo a >> projects/K/x.jsonl'  deny · ⛔ refused: session transcripts are written only by Claude Code
+nested: bash -c "bash -c '… >> …x.jsonl'"        deny · ⛔ refused: session transcripts are written only by Claude Code
+an escaped quote inside: bash -c "echo \"a\" >> …" deny · ⛔ refused: session transcripts are written only by Claude Code
+eval 'echo x > .polaris/agents/T-1.tsv'              deny · ⛔ refused: .polaris/agents/ is written only by the review guard
+known limit: echo '…>> x.jsonl' | sh (a pipe into sh) none · 
+powershell -Command "x > C:\u\.claude\projects\…"  deny · ⛔ refused: session transcripts are written only by Claude Code
+control: bash -c "cat ~/.claude/projects/K/s1.jsonl > /tmp/o" none · 
+control: git commit -m "x > ~/.claude/projects/K/x.jsonl" none · 
+-- review round 1: only the quoted word right after a wrapper is read unmasked --
+control: bash -c "make test" && commit -m "rows -> agents" none · 
+control: eval "$(ssh-agent -s)" && commit -m "never > …" none · 
+control: polaris note -m "bash -c echo > …a.jsonl …" none · 
+control: bash --color x && commit -m "x > agents"    none · 
+control: bash -x "a > .polaris/agents/T-1.tsv" (not -c) none · 
+-- review round 2: any command flag, other flags before it, no operator needed --
+powershell -NoProfile -Command "Set-Content .polaris\agents…" deny · ⛔ refused: .polaris/agents/ is written only by the review guard
+pwsh -NoProfile -Command "Add-Content C:\…\S1.jsonl x" deny · ⛔ refused: session transcripts are written only by Claude Code
+powershell -ExecutionPolicy Bypass -Command "Copy-Item x ops\board…" deny · ⛔ refused: ops/board/reviews/, approvals/ and decisions/ are written only by ops/polaris
+cmd /d /c "copy x …\.claude\projects\K\S1.jsonl"   deny · ⛔ refused: session transcripts are written only by Claude Code
+C:\Windows\System32\cmd.exe /C "copy x …S1.jsonl"  deny · ⛔ refused: session transcripts are written only by Claude Code
+bash -e -c "cp /tmp/x ~/.claude/projects/K/S1.jsonl" deny · ⛔ refused: session transcripts are written only by Claude Code
+bash -ec "cp /tmp/x ~/.claude/projects/K/S1.jsonl"   deny · ⛔ refused: session transcripts are written only by Claude Code
+bash -ec "echo x >> …S1.jsonl"                     deny · ⛔ refused: session transcripts are written only by Claude Code
+sh -xc 'tee -a ~/.claude/projects/K/S1.jsonl'        deny · ⛔ refused: session transcripts are written only by Claude Code
+bash -euc "echo x > .polaris/agents/T-1.tsv"         deny · ⛔ refused: .polaris/agents/ is written only by the review guard
+bash -o pipefail -c "cp x ~/.claude/projects/K/S1.jsonl" deny · ⛔ refused: session transcripts are written only by Claude Code
+pwsh -com "Out-File -FilePath …S1.jsonl"           deny · ⛔ refused: session transcripts are written only by Claude Code
+known limit: pwsh -EncodedCommand <base64>           none · 
+control: bash -c "npm test" > log                    none · 
+control: bash -lc "cd kit && make"                   none · 
+control: pwsh -NoProfile -Command "Get-Content …jsonl -Tail 5" none · 
+control: sh -c "ls ~/.claude/projects | wc -l"       none · 
+control: grep -c "> .polaris/agents" notes.md        none · 
+control: commit -m "pwsh -Command Set-Content .polaris/agents" none · 
+control: bash -x -e "cp x .polaris/agents/T-1.tsv" (no c) none · 
+-- review round 1: sed and perl in place, lower-case -i only --
+perl -pi -e s/a/b/ …/x.jsonl                       deny · ⛔ refused: session transcripts are written only by Claude Code
+sed -Ei s/a/b/ …/x.jsonl                           deny · ⛔ refused: session transcripts are written only by Claude Code
+sed -i.bak s/a/b/ …/x.jsonl                        deny · ⛔ refused: session transcripts are written only by Claude Code
+control: perl -Ilib -e print …/S1.jsonl (a read)   none · 
+control: sed -n 1p …/s1.jsonl (a read)             none · 
+control: sed -e s/a/b/ -f x …/s1.jsonl (a read)    none · 
+sed -i on the builder record (a bare -i, fixed)      deny · ⛔ refused: .polaris/agents/ is written only by the review guard
+a config folder of another name: claude-cfg/…      deny · ⛔ refused: session transcripts are written only by Claude Code
+config folder Cfg-Home, cd then relative             deny · ⛔ refused: session transcripts are written only by Claude Code
+transcript unchanged: yes
+== shell: reads, searches and look-alikes stay allowed ==
+cat ~/.claude/projects/K/s1.jsonl                    none · 
+tail -n 5 ~/.claude/projects/K/s1.jsonl              none · 
+grep -rn go ~/.claude/projects | head                none · 
+rg -l x ~/.claude/projects > /tmp/hits.txt           none · 
+cp ~/.claude/projects/K/s1.jsonl /tmp/copy.jsonl     none · 
+cd ~/.claude/projects/K && wc -l *.jsonl             none · 
+cd ~/.claude/projects/K && cat s1.jsonl > /tmp/o     none · 
+git commit -m "guard ~/.claude/projects/*.jsonl"     none · 
+claude --resume s1                                   none · 
+ls ~/.claude/projects > /tmp/sessions.txt            none · 
+echo a > ~/code/projects/data.jsonl (no .claude)     none · 
+echo a > ~/.claude/settings.json                     none · 
+echo a > ~/.claude/projects/K/notes.txt              none · 
+echo a > ~/.claude/projects.jsonl (beside it)        none · 
+echo a > ~/.claude/todos/x.jsonl (not projects)      none · 
+cp a.jsonl ~/.claude/plugins/                        none · 
+cd ~/.claude/projects/K && cd ../../.. && echo a > x.jsonl none · 
+== shell: the pointer <state>/<sid>.transcript (same line; the state folder was already refused) ==
+printf > <state>/s1.transcript                       deny · ⛔ refused: session transcripts are written only by Claude Code
+cd <state> && echo x > s1.transcript                 deny · ⛔ refused: session transcripts are written only by Claude Code
+cp /tmp/p ~/.claude/polaris/Model-State/s1.TRANSCRIPT deny · ⛔ refused: session transcripts are written only by Claude Code
+control: <state>/s1.approved keeps its own line      deny · ⛔ refused: the session's approval mark is written only by the presence hook
+control: cat <state>/s1.transcript                   none · 
+pointer unchanged: yes
+== addition 1: the board record folders are written only by ops/polaris ==
+echo x >> ops/board/reviews/T-5.tsv                  deny · ⛔ refused: ops/board/reviews/, approvals/ and decisions/ are written only by ops/polaris
+printf > ops/board/approvals/T-5.tsv                 deny · ⛔ refused: ops/board/reviews/, approvals/ and decisions/ are written only by ops/polaris
+cp /tmp/d ops/board/decisions/D-1-abcd.tsv           deny · ⛔ refused: ops/board/reviews/, approvals/ and decisions/ are written only by ops/polaris
+cd ops/board && tee -a decisions/D-1-abcd.tsv        deny · ⛔ refused: ops/board/reviews/, approvals/ and decisions/ are written only by ops/polaris
+rm -rf ops/board/reviews                             deny · ⛔ refused: ops/board/reviews/, approvals/ and decisions/ are written only by ops/polaris
+Ops\Board\Reviews\T-5.tsv (PowerShell, case)         deny · ⛔ refused: ops/board/reviews/, approvals/ and decisions/ are written only by ops/polaris
+the cwd is ops/board/reviews, a relative write       deny · ⛔ refused: ops/board/reviews/, approvals/ and decisions/ are written only by ops/polaris
+control: cat ops/board/reviews/T-5.tsv               none · 
+control: grep -r clean ops/board/reviews             none · 
+control: ls ops/board/decisions                      none · 
+control: git log -- ops/board/approvals              none · 
+control: bash ops/polaris audit T-5 --review --show  none · 
+control: echo x > ops/board/backlog/IDEAS.md         none · 
+control: echo x > docs/reviews/r.md                  none · 
+control: commit -m "ops/board/reviews/ rows"         none · 
+control: echo x > src/ops/board/reviews/List.tsx (round 2) none · 
+control: cp x vendor/ops/board/decisions/y (round 2) none · 
+from a subfolder: cd sub && echo x > ../ops/board/reviews/T deny · ⛔ refused: ops/board/reviews/, approvals/ and decisions/ are written only by ops/polaris
+the cwd is sub: echo x > ../ops/board/approvals/T-5.tsv deny · ⛔ refused: ops/board/reviews/, approvals/ and decisions/ are written only by ops/polaris
+absolute: echo x > <project>/ops/board/decisions/D-1 deny · ⛔ refused: ops/board/reviews/, approvals/ and decisions/ are written only by ops/polaris
+known limit: git mv x ops/board/reviews/T-5.tsv      none · 
+== addition 2: every name after export … let, up to the next separator ==
+unset A HOME; bash ops/polaris new d.md              deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+export A=1 CLAUDE_CONFIG_DIR; bash ops/polaris       deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+declare -x B POLARIS_HOME && bash ops/polaris        deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+local a b c home (mixed case); polaris               deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+bash -c "unset A HOME; bash ops/polaris new d.md"    deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+control: commit -m "export the plan home screen"     none · 
+control: unset A; echo HOME; polaris                 none · 
+control: export A B && bash ops/polaris status       none · 
+control: unset A HOME, no polaris                    none · 
+== addition 3: Remove-Item env:NAME, as Set-Item env:NAME ==
+Remove-Item env:HOME; bash ops/polaris new           deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+ri Env:CLAUDE_CONFIG_DIR; bash ops/polaris           deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+del env:POLARIS_HOME; bash ops/polaris               deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+REMOVE-ITEM -Path Env:\HOME; polaris                 deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+control: Remove-Item env:FOO; polaris                none · 
+control: Remove-Item env:HOME, no polaris            none · 
+control: del notes.txt; polaris                      none · 
+control: rm -f env:HOME.txt; polaris (a file)        none · 
+control: ri env:HOMEPATH; polaris                    none · 
+Remove-Item env:HOME, env:X; polaris                 deny · ⛔ refused: ops/polaris runs under this session's own id and folders — this call sets CLAUDE_CODE_SESSION_ID, CLAUDE_CONFIG_DIR, POLARIS_HOME, HOME or POLARIS_MARK_FRESH_S; run that part and the polaris part as separate calls
+== the write guard: Write, Edit, MultiEdit, NotebookEdit (review-gate § 14 path fold) ==
+the exact line: rc 2 · stderr: ⛔ refused: session transcripts are written only by Claude Code
+Write ~/.claude/projects/K/x.jsonl                   refused (transcript)  routes: same
+Edit ~/.claude/projects/K/x.jsonl                    refused (transcript)  routes: same
+MultiEdit ~/.claude/projects/K/x.jsonl               refused (transcript)  routes: same
+NotebookEdit …/projects/K/x.jsonl                  refused (transcript)  routes: same
+C:\Users\u\.Claude\Projects\K\X.JSONL                refused (transcript)  routes: same
+/c/u/.claude/projects/K/sub/x.jsonl. (dot)           refused (transcript)  routes: same
+projects/K/x.jsonl, cwd ~/.claude                    refused (transcript)  routes: same
+x.jsonl, cwd the projects folder                     refused (transcript)  routes: same
+~/x/../.claude/projects/K/x.jsonl                    refused (transcript)  routes: same
+the config folder $T/cfg: cfg/projects/K/x.jsonl     refused (transcript)  routes: same
+the transcript_path itself (any folder)              refused (transcript)  routes: same
+the path the pointer s2.transcript names             refused (transcript)  routes: same
+the pointer itself: <state>/s1.transcript            refused (transcript)  routes: same
+control: <state>/s1.approved (the mark line)         refused (mark)        routes: same
+control: ~/.claude/projects/K/notes.md               allowed               routes: same
+control: ~/.claude/settings.json                     allowed               routes: same
+control: ~/code/projects/data.jsonl                  allowed               routes: same
+control: ~/.claude/todos/x.jsonl                     allowed               routes: same
+control: sub/a.jsonl in the project                  allowed               routes: same
+control: s2 pointer, another .jsonl                  allowed               routes: same
+== review round 1: the write guard refuses the board record folders too (the shell guard line) ==
+the exact line: rc 2 · stderr: ⛔ refused: ops/board/reviews/, approvals/ and decisions/ are written only by ops/polaris
+Write ops/board/reviews/T-1.tsv                      refused (board)       routes: same
+Edit ops/board/reviews/T-1.tsv                       refused (board)       routes: same
+MultiEdit ops/board/reviews/T-1.tsv                  refused (board)       routes: same
+NotebookEdit ops/board/approvals/n.ipynb             refused (board)       routes: same
+Write ops/board/decisions/D-1-abcd.tsv (relative)    refused (board)       routes: same
+<project>\Ops\Board\Reviews\T-1.tsv (Windows, case)  refused (board)       routes: same
+board/reviews./T-1.tsv, cwd ops (trailing dot)       refused (board)       routes: same
+T-1.tsv, cwd ops/board/reviews                       refused (board)       routes: same
+ops/board/x/../decisions/D-1.tsv                     refused (board)       routes: same
+the folder itself: ops/board/approvals               refused (board)       routes: same
+control: docs/reviews/x.md                           allowed               routes: same
+control: ops/board/backlog/IDEAS.md                  allowed               routes: same
+control: ops/board/ready/T-1.md                      allowed               routes: same
+control: ops/boards/reviews/x                        allowed               routes: same
+control: ops/board/reviews.md                        allowed               routes: same
+control: ops/board/../reviews/x                      allowed               routes: same
+control: src/ops/board/reviews/List.tsx (round 2)    allowed               routes: same
+control: vendor/ops/board/decisions/y (round 2)      allowed               routes: same
+control: C:\x\Ops\Board\Reviews\T-1.tsv (no project) allowed               routes: same
+../ops/board/reviews/T-1.tsv, cwd sub (round 2)      refused (board)       routes: same
+== addition 4: no python and a path it cannot read: refuse on the names, else skip as before ==
+late path: .polaris/agents/T-1.tsv                   refused (agents)      routes: same
+late path: model-state/s1.approved                   refused (mark)        routes: same
+late path: ~/.claude/projects/K/x.jsonl              refused (transcript)  routes: same
+late path: .POLARIS/Agents (case)                    refused (agents)      routes: same
+late path: ops/board/reviews/T-1.tsv                 refused (board)       routes: same
+late path: Ops\Board\Decisions\D-1.tsv               refused (board)       routes: same
+control: late path ops/board/ready/T-1.md (skipped)  skipped, as before    routes: same
+u-escaped path: .polaris/a<u0067>ents/T-1.tsv        refused (agents)      routes: same
+u-escaped path: .cl<u0061>ude/projects/…           refused (transcript)  routes: same
+control: late path sub/a.txt (skipped)               skipped, as before    routes: same
+control: u-escaped sub/<u00e9>.txt (skipped)         skipped, as before    routes: same
+== size: each guard alone on 1 MB inputs (pinned as under 3 s for the shell guard, 10 s per hook run) ==
+1 MB read of a transcript                            none · under 3 s: yes
+1 MB, a transcript append first                      deny · ⛔ refused: session transcripts are written onl · under 3 s: yes
+touch projects/a1.txt … a2000.txt # .claude        none · under 3 s: yes
+touch .claude/x/a1.jsonl … a2000.jsonl (worst)     none · under 3 s: yes
+1 MB of backslashes, then a transcript name          none · under 3 s: yes
+polaris; unset A1 … A4000 (one part)               none · under 3 s: yes
+polaris; export A1; … export A2000; (2000 parts)   none · under 3 s: yes
+1 MB Write, path first: x.jsonl                      rc 2 · under 10 s: yes
+1 MB Write, path first: a.txt                        rc 0 · under 10 s: yes
+1 MB Write, no python, path last: a.txt              rc 0 · under 10 s: yes

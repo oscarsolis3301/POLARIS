@@ -7,6 +7,8 @@ vendored dir, Haiku session        deny-exit2  empty PATH same: yes
 machine project, Read              none        empty PATH same: yes
 machine project, Grep              none        empty PATH same: yes
 machine project, Haiku Grep        deny-exit2  empty PATH same: yes
+machine project, transcript append deny        empty PATH same: yes
+machine project, transcript read   allow       empty PATH same: yes
 non-POLARIS dir, Stop: none
 == the shim reads kit/current: a usable kit answers (a Haiku session: deny), anything else is silent ==
 current [7.0.0]: deny-exit2
