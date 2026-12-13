@@ -2349,3 +2349,4 @@
 {"ts":1797150023,"ev":"amend","id":"T-445","who":"oscar@Dino","note":"verify[2]"}
 {"ts":1797150062,"ev":"note","id":"T-449","who":"oscar@Dino","note":""}
 {"ts":1797150072,"ev":"grant","id":"T-436","who":"oscar@Dino","note":"kit/ops/MANUAL.md"}
+{"ts":1797150090,"ev":"handoff","id":"T-449","who":"oscar@Dino","note":""}
