@@ -2269,3 +2269,4 @@
 {"ts":1797146933,"ev":"handoff","id":"T-437","who":"oscar@Dino","note":""}
 {"ts":1797146933,"ev":"hold","id":"T-437","who":"oscar@Dino","note":""}
 {"ts":1797146946,"ev":"done","id":"T-438","who":"oscar@Dino","note":"","pts":3}
+{"ts":1797146955,"ev":"done","id":"T-439","who":"oscar@Dino","note":"","pts":6}
