@@ -1,2 +1,2 @@
-# 7.4.0 approve-once: 20 rules — ops/board/approvals/ gains a path row (only new and approve --plan write the plan record; T-434)
+# 7.4.0 one-decision: 22 rules — ops/board/decisions/ gains a path row (only defer writes decisions; T-490)
 bash ops/polaris rules | tail -1
