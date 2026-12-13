@@ -1,0 +1,109 @@
+== no session id: refused, nothing written ==
+⛔ decision refused: no session id — a decision is asked and answered in one chat
+rc 1
+decision files: 0
+== usage errors: one option, six options, a bad key, a duplicate key, no question, drafts on a choice, a bad slug ==
+⛔ usage: polaris defer --ask -m "the question" [--option <key>=<text> (2 to 5)] [--plan <slug> [<draft.md>…]]
+rc 1
+⛔ usage: polaris defer --ask -m "the question" [--option <key>=<text> (2 to 5)] [--plan <slug> [<draft.md>…]]
+rc 1
+⛔ usage: polaris defer --ask -m "the question" [--option <key>=<text> (2 to 5)] [--plan <slug> [<draft.md>…]]
+rc 1
+⛔ usage: polaris defer --ask -m "the question" [--option <key>=<text> (2 to 5)] [--plan <slug> [<draft.md>…]]
+rc 1
+⛔ usage: polaris defer --ask -m "the question" [--option <key>=<text> (2 to 5)] [--plan <slug> [<draft.md>…]]
+rc 1
+⛔ usage: polaris defer --ask -m "the question" [--option <key>=<text> (2 to 5)] [--plan <slug> [<draft.md>…]]
+rc 1
+⛔ usage: polaris defer --ask -m "the question" [--option <key>=<text> (2 to 5)] [--plan <slug> [<draft.md>…]]
+rc 1
+⛔ usage: polaris defer --ask -m "the question" [--option <key>=<text> (2 to 5)] [--plan <slug> [<draft.md>…]]
+rc 1
+⛔ usage: polaris defer --ask -m "the question" [--option <key>=<text> (2 to 5)] [--plan <slug> [<draft.md>…]]
+rc 1
+decision files: 0
+== a choice: the decision file, the exact line, one board commit ==
+asked: D-1-rrrr which colour for the header? — options: red, blue, green; answer by typing: POLARIS decision D-1-rrrr: red
+rc 0
+-- D-1-rrrr.tsv
+open|<epoch>|<iso>|choice|-|do-sid|no|which colour for the header?
+option|red|Red, as drafted
+option|blue|Blue
+option|green|Green
+board commit: chore(board): ask D-1-rrrr
+evt: ask D-1-rrrr
+== a risk question is marked risk: yes at opening; --plan with options is still a choice ==
+asked: D-2-rrrr Merge the schema change now? — options: yes, no; answer by typing: POLARIS decision D-2-rrrr: yes
+rc 0
+choice|walk|yes
+-- the § 5 pattern as amended (one-decision-amend-T-486.md § 1), judged on the question and every option
+Should I drop the old table? | risk yes
+Which product name do we show? | risk no
+Which way for the header? | risk yes
+== a plan decision: options go and hold, covers from the cards of the plan and a draft named ==
+asked: D-3-rrrr Approve plan walk? — answer by typing: POLARIS decision D-3-rrrr for plan walk: go (or hold), or just go as your next message — go approves every card of plan walk, now and filed later in this session, as approving in plan mode does; listed below is what it covers today:
+   ## What your yes covers
+   - high risk: T-W1 — fixture T-W1
+   - high risk: draft.md — drafted card
+   - schema change: T-W2 — fixture T-W2
+rc 0
+-- D-3-rrrr.tsv
+open|<epoch>|<iso>|plan|walk|do-sid|yes|Approve plan walk?
+option|go|approve every card of plan walk, as approving in plan mode does
+option|hold|hold the cards of plan walk; the close lists them
+covers|## What your yes covers
+covers|- high risk: T-W1 — fixture T-W1
+covers|- high risk: draft.md — drafted card
+covers|- schema change: T-W2 — fixture T-W2
+== a plan with nothing in it: the single nothing-beyond line ==
+asked: D-4-rrrr Approve plan empty? — answer by typing: POLARIS decision D-4-rrrr for plan empty: go (or hold), or just go as your next message — go approves every card of plan empty, now and filed later in this session, as approving in plan mode does; listed below is what it covers today:
+   ## What your yes covers
+   - nothing beyond ordinary code changes
+rc 0
+covers|## What your yes covers
+covers|- nothing beyond ordinary code changes
+== feat/* refuses, nothing written ==
+⛔ decision refused on feat/T-9 — a builder never opens a decision; hand back instead
+rc 1
+decision files: 4
+== --reopen from a new session: a new id, the old one closed as superseded ==
+asked: D-5-rrrr Approve plan walk? — answer by typing: POLARIS decision D-5-rrrr for plan walk: go (or hold), or just go as your next message — go approves every card of plan walk, now and filed later in this session, as approving in plan mode does; listed below is what it covers today:
+   ## What your yes covers
+   - high risk: T-W1 — fixture T-W1
+   - schema change: T-W2 — fixture T-W2
+rc 0
+answer|<epoch>|-|superseded|-|<date>|superseded by D-5-rrrr
+plan|walk|do-sid-2|yes|Approve plan walk?
+2
+== --reopen of a closed or unknown decision: refused ==
+⛔ answer refused: D-3-rrrr is not an open decision
+rc 1
+⛔ answer refused: D-99-rrrr is not an open decision
+rc 1
+⛔ answer refused: D-1-x is not an open decision
+rc 1
+⛔ usage: polaris defer --ask -m "the question" [--option <key>=<text> (2 to 5)] [--plan <slug> [<draft.md>…]]
+rc 1
+== malformed decision files are no decision (scanned as nothing) ==
+⛔ answer refused: D-20-rrrr is not an open decision
+rc 1
+⛔ answer refused: D-21-rrrr is not an open decision
+rc 1
+⛔ answer refused: D-22-rrrr is not an open decision
+rc 1
+⛔ answer refused: D-23-rrrr is not an open decision
+rc 1
+⛔ answer refused: D-24-rrrr is not an open decision
+rc 1
+⛔ answer refused: D-25-AAAA is not an open decision
+rc 1
+the control, well formed (a CR on its last line): re-opens
+asked: D-27-rrrr q — options: a, b; answer by typing: POLARIS decision D-27-rrrr: a
+== plain defer --ask -m keeps its deferred.tsv line, no decision file ==
+asked: ship the text as drafted? — finish lists it
+rc 0
+asked: --plan — finish lists it
+rc 0
+decision files unchanged: yes
+row: <epoch> | ship the text as drafted? | -
+row: <epoch> | --plan | -

@@ -1,0 +1,29 @@
+== not armed, a decision open: unchanged ==
+asked: D-1-rrrr which colour for the header? — options: red, blue; answer by typing: POLARIS decision D-1-rrrr: red
+ok
+   not armed — the pulse only acts on an approved away run
+rc 0
+== armed, a card in another lane (idle ok): the decision note instead of next: wait ==
+ok
+   decision D-1-rrrr is open: which colour for the header? — waiting for the owner's typed answer; nothing to do until then
+rc 0
+== armed, a waiting question and nothing else (would park): ok and the note, nobody told ==
+ok
+   decision D-1-rrrr is open: which colour for the header? — waiting for the owner's typed answer; nothing to do until then
+rc 0
+ok
+   decision D-1-rrrr is open: which colour for the header? — waiting for the owner's typed answer; nothing to do until then
+rc 0
+told waiting: 0
+== two more open: the oldest, + 2 more open ==
+ok
+   decision D-1-rrrr is open: which colour for the header? — waiting for the owner's typed answer; nothing to do until then + 2 more open
+rc 0
+== work left: unchanged (act) ==
+act build T-2
+== every decision closed: parked again, told once ==
+parked
+   1 waiting on you — bash ops/polaris finish lists them
+   everything left needs the owner — told once; delete this check-in (CronDelete) and stop
+rc 0
+told waiting: 1

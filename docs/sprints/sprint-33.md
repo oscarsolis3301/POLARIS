@@ -345,7 +345,7 @@ drain: plan promoted only one slug, so a plan filed under several slugs ran one 
 - [ ] drain-plan-set pins it all, drain-default and request-scope re-pinned with the 7.4.0 header
 
 ## T-474 — new fixes the approval record's two low findings, assigns ids to placeholder drafts, and files a note-only card for a plan fact
-points 5 · risk high · landed 4394c1cd (2026-12-13) · claimed 2026-12-13
+points 5 · risk high · landed 4394c1cd (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/lib/author.sh, kit/ops/lib/core.sh, kit/ops/lib/knowledge.sh, ops/tests/approve-once-record.cmd, ops/tests/approve-once-record.expected, ops/tests/flow-solo.cmd, ops/tests/flow-solo.expected, ops/tests/new-note-card.cmd, ops/tests/new-note-card.expected, ops/tests/new-task.cmd, ops/tests/new-task.expected
 
 ### Why
@@ -451,7 +451,7 @@ owns it; T-187, which also lists it, is blocked).
 - [ ] lead-role: the file exists, is at most 12,000 bytes, has the § 8 headings, and `role LEAD` serves it.
 
 ## T-489 — the kit's text says a relayed yes is recorded with who relayed it and grants nothing by itself, and that the owner answers a decision by typing in the chat
-points 2 · risk normal · landed 09a0780e (2026-12-13) · claimed 2026-12-13
+points 2 · risk normal · landed 09a0780e (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/CLAUDE.md, kit/ops/MANUAL.md, kit/ops/PROTOCOL.md, kit/ops/roles/CONDUCTOR.md, ops/tests/relay-wording.cmd, ops/tests/relay-wording.expected
 
 ### Why
@@ -463,8 +463,30 @@ MANUAL.md is on T-436 now; the claim gate keeps the two apart.
 ### Acceptance
 - [ ] relay-wording: the old sentence appears nowhere under kit/; the replacement appears in the four places; the CLAUDE.md line is present.
 
+## T-491 — a question the run cannot settle becomes a decision on the board, the owner answers it by typing in this chat - for a plan just go - and a relayed answer is written down but grants nothing
+points 13 · risk high · landed 72a091f5 (2026-12-13) · claimed 2026-12-13
+files touched: kit/ops/lib/presence.sh, kit/ops/lib/pulse.sh, ops/tests/decision-answer.cmd, ops/tests/decision-answer.expected, ops/tests/decision-open.cmd, ops/tests/decision-open.expected, ops/tests/decision-pulse.cmd, ops/tests/decision-pulse.expected, ops/tests/pulse-run.cmd, ops/tests/pulse-run.expected, ops/tests/typed-go-record.cmd, ops/tests/typed-go-record.expected
+
+### Why
+The heart of the wave. `defer --ask` today only parks a question in a local file. This card makes a
+question with options a board file (`ops/board/decisions/D-<n>-<r>.tsv`, contract § 1), lets the owner
+answer it by typing in this chat (§ 2: the full line, or for a plan decision a bare `go` or `go ahead` only when it
+is the first message after the decision's own question and that question asks nothing else), records a
+relayed answer without granting anything, and turns the owner's typed `go` into the plan record exactly
+as a plan-mode approval does, with source `typed` (§ 3). Pulse stays quiet while a decision is open (§ 4).
+One file carries all three steps, so this is one chain card. The transcript is read only through the
+pointer the presence hook writes (`<state>/<sid>.transcript`, card T-485); your goldens write that
+pointer and fixture transcripts themselves (data shape only, no dependency). Build fixture transcripts
+from the record shapes in § 0 (human, bridge peer, handback, agent message, task-notification,
+compaction summary, scheduled tick, hook feedback, no origin).
+
+### Acceptance
+- [ ] decision-answer covers every § 2 refusal and output line, the go-word golden cases of § 2 (each answers nothing, including a bare `yes` where `go` would have answered) and `Go.` / `GO AHEAD!` answering when a-c hold, a line inside a code fence, a line before the opening, a relay row on a plan decision leaving it open, a relay closing a non-risk choice.
+- [ ] typed-go-record: the record row, session and card rows, steps approved; `autonomy: standard` refusal; a second go on an existing record writes nothing.
+- [ ] Plain `defer --ask -m` and `defer -m … -- <cmd>` are byte-unchanged.
+
 ## T-492 — the review guard, conservative - T-452's guard copied from its branch, with a verdict write and an override detected anywhere in a call instead of by splitting it into parts
-points 5 · risk high · landed f3487de8 (2026-12-13) · claimed 2026-12-13
+points 5 · risk high · landed f3487de8 (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/.claude/agents/polaris-reviewer.md, kit/.claude/settings.json, kit/ops/hooks/checkout-guard.sh, kit/ops/hooks/dispatch.sh, kit/ops/hooks/review-guard.sh, ops/contracts/review-gate-amend-T-452.md, ops/contracts/review-gate-amend-T-492.md, ops/tests/checkout-guard-denies.cmd, ops/tests/checkout-guard-denies.expected, ops/tests/hook-dispatch.cmd, ops/tests/hook-dispatch.expected, ops/tests/review-guard.cmd, ops/tests/review-guard.expected
 
 ### Why

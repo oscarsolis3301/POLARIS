@@ -6,6 +6,8 @@
 # 7.4.0 approve-once: one case added at the end (preflight --covers); every line above it is byte-unchanged.
 # 7.4.0 faster-lanes: --covers ends with the two § 8 lines (autonomy, lane cap); one case added at the
 # end (autonomy: standard, autolaunch_max: 3).
+# 7.4.0 one-decision: one case added at the end — a decision form of defer adds no deferred.tsv row, and
+# preflight counts a card listed in a plan record whose source is `typed` (the owner's typed go) as covered.
 #
 # HERMETIC: one throwaway repo with its own board and no remote, HOME/USERPROFILE faked, the armed file
 # written by hand (T-319's presence-guard writes it for real). No sha, time, path or pid is printed.
@@ -127,3 +129,15 @@ bash "$KIT" preflight fix --covers 2>&1; echo "rc $?"
 echo '== preflight --covers (7.4.0 faster-lanes § 8): autonomy: standard and autolaunch_max: 3 show in the last two lines =='
 printf 'base: main\nautonomy: standard\nautolaunch_max: 3\n' > ops/CONVENTIONS.md
 bash "$KIT" preflight fix --covers 2>&1 | tail -2; echo "rc ${PIPESTATUS[0]}"
+echo '== 7.4.0 one-decision: defer --ask with --option opens a decision, not a deferred.tsv row; a typed record covers in preflight =='
+printf 'base: main\n' > ops/CONVENTIONS.md
+n0="$(wc -l < "$RUN/deferred.tsv" | tr -d ' ')"
+bash "$KIT" defer --ask -m "which colour?" --option red=Red --option blue=Blue 2>&1 | sed -E 's/D-1-[a-z2-7]{4}/D-1-rrrr/g'; echo "rc ${PIPESTATUS[0]}"
+printf 'deferred.tsv rows unchanged: %s\n' "$([ "$(wc -l < "$RUN/deferred.tsv" | tr -d ' ')" = "$n0" ] && echo yes || echo no)"
+mk ready T-P6 high src/b.txt
+mkdir -p ops/board/approvals
+printf 'approved\t1700000000\ttyped\tpr-sid\tsomeone\t2026-12-13\tD-1-aaaa: go\nsession\tpr-sid\t2026-12-13\ncard\tT-P6\tpr-sid\t2026-12-13\n' > ops/board/approvals/fix.tsv
+printf 'T-P6 lines (typed record): %s\n' "$(bash "$KIT" preflight fix 2>&1 | grep -c 'T-P6')"
+echo '-- an unknown source word is no record: T-P6 needs a yes again'
+sed 's/\ttyped\t/\ttipped\t/' ops/board/approvals/fix.tsv > "$FIX/r" && mv "$FIX/r" ops/board/approvals/fix.tsv
+bash "$KIT" preflight fix 2>&1 | grep 'T-P6'

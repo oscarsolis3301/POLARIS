@@ -1,0 +1,43 @@
+== a relayed go writes no record ==
+relayed: D-1-rrrr = go — "POLARIS decision D-1-rrrr for plan walk: go" as relayed by bridge:session_01ABCdef; recorded, not an approval — D-1-rrrr stays open for the owner's own word
+rc 0
+record walk: none
+== autonomy: standard: the typed go is refused before anything is written ==
+⛔ answer refused: autonomy: standard — the plan's approval is not recorded by a typed go; use approve --plan
+rc 1
+record walk: none
+0
+-- hold is still recorded under standard (it grants nothing): shown on a second decision below
+== the owner's go: the record with source typed, session and card rows (walk only, not walkx), the step approved ==
+answered: D-1-rrrr = go — "go" typed by the owner; plan walk approved — the same as approving in plan mode
+rc 0
+record walk:
+  approved|<epoch>|typed|tg-sid|WHO|<date>|D-1-rrrr: go
+  session|tg-sid|<date>
+  card|T-1|tg-sid|<date>
+  card|T-2|tg-sid|<date>
+  card|T-3|tg-sid|<date>
+step state: approved
+board commit: chore(board): answer D-1-rrrr
+committed record: approved	typed	tg-sid
+-- the held card stays held and in review/
+T-2: ops/board/review/T-2.md, held: yes
+-- the readers take typed as plan: preflight counts the cards covered
+✅ plan walk: 2 card(s) — nothing in it waits on a yes
+-- a card filed later in this session gets its card row
+new rc 0
+  card|T-005|tg-sid|<date>
+== a second go on a plan that has a record: the decision closes, no plan row is written ==
+answered: D-2-rrrr = go — "GO" typed by the owner; plan walk already has an approval on record — nothing more is recorded
+rc 0
+record unchanged: yes
+go|owner
+== hold under autonomy: standard: recorded, nothing approved ==
+answered: D-3-rrrr = hold — "POLARIS decision D-3-rrrr for plan calm: hold" typed by the owner; plan calm held — its cards wait, the close lists them
+rc 0
+record calm: none
+== a record whose line 1 is no approved row: refused, never appended to, the decision stays open ==
+⛔ answer refused: the record for plan odd is not valid (its line 1 is no approved row) — nothing is recorded
+rc 1
+odd record lines: 1
+answer rows (0 = still open): 0
