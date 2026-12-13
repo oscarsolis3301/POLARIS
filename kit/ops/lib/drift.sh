@@ -83,6 +83,140 @@ EOF
   if [ "$n" -gt 0 ] && [ "$s" -ne "$p" ]; then _CARD="sum $s"; return 1; fi
   return 0
 }
+_verify_quoted() { # _verify_quoted <item> — faster-lanes.md § 2.3: a verify item is quoted when it is 2+
+  # characters and its first and last are the same quote, " or '. rc 0 + prints the inner text; else rc 1,
+  # silent. A quote inside an item is not quoting. drift's ready gate and `new` (§ 3.1) share it.
+  local s="$1" q
+  [ "${#s}" -ge 2 ] || return 1
+  q="${s:0:1}"
+  case "$q" in '"'|"'") ;; *) return 1;; esac
+  [ "${s: -1}" = "$q" ] || return 1
+  printf '%s' "${s:1:${#s}-2}"
+}
+_test_path() { # _test_path <entry> — faster-lanes.md § 2.2: does a files_owned entry name a test path?
+  case "$1" in
+    ops/tests/*|tests/*|*/tests/*|test/*|*/test/*|test_*|*/test_*|*_test.*|*.test.*|*.spec.*) return 0;;
+  esac
+  return 1
+}
+_drift_lanes() { # _drift_lanes — faster-lanes.md § 2.1-2.2: the two advisories over the open cards (backlog ·
+  # ready · active · review, glob order inside each). ONE awk pass reads files_owned and depends_on (as
+  # dep_ids reads them); the pairwise walk is pure `case` (pat_overlap). Printed with note, never counted.
+  local d f id x v k j fx fk fv fmx e fe hit t
+  local nl='
+' oid oown otst odep
+  set --
+  for d in backlog ready active review; do
+    for f in "$BOARD/$d/"*.md; do [ -e "$f" ] || break; [ "${f##*/}" = IDEAS.md ] && continue; set -- "$@" "$f"; done
+  done
+  [ $# -gt 0 ] || return 0
+  k=0
+  for f in "$@"; do id="${f##*/}"; oid[$k]="${id%.md}"; oown[$k]=""; otst[$k]=""; odep[$k]=""; k=$((k+1)); done
+  fmx="$(awk '
+  function out(x, k, s) { printf "%d\t%s\t%s\n", x, k, s }
+  function item(x, k, s,   n, j, p) {
+    if (k != "depends_on") { out(x, k, s); return }
+    gsub(/\[/, " ", s); gsub(/\]/, " ", s); gsub(/,/, " ", s)
+    n = split(s, p, "[ ]")
+    for (j = 1; j <= n; j++) if (p[j] !~ /^[[:space:]]*$/) out(x, k, p[j])
+  }
+  function emit(x, k, s,   n, j, p, it) {
+    if (s == "") return
+    if (s ~ /^\[.*\]$/) {
+      s = substr(s, 2, length(s) - 2); n = split(s, p, ",")
+      for (j = 1; j <= n; j++) {
+        it = p[j]; sub(/^[ \t]*/, "", it); sub(/[ \t]*$/, "", it)
+        if (it != "") item(x, k, it)
+      }
+      return
+    }
+    item(x, k, s)
+  }
+  BEGIN {
+    for (i = 1; i < ARGC; i++) {
+      path = ARGV[i]; x = i - 1; fs = 0; on = ""
+      while ((getline line < path) > 0) {
+        if (line ~ /^---[\r]?$/) { if (++fs > 1) break; continue }
+        if (fs != 1) continue
+        if (index(line, "files_owned:") == 1 || index(line, "depends_on:") == 1) {
+          on = (index(line, "files_owned:") == 1) ? "files_owned" : "depends_on"
+          s = substr(line, length(on) + 2)
+          sub(/^[ \t]*/, "", s); sub(/[ \t]#.*$/, "", s); sub(/[ \t\r]*$/, "", s)
+          emit(x, on, s); continue
+        }
+        if (on != "" && line ~ /^[ \t]*-[ \t]/) {
+          s = line; sub(/^[ \t]*-[ \t]+/, "", s); sub(/[ \t]#.*$/, "", s); sub(/[ \t\r]*$/, "", s)
+          if (s != "") item(x, on, s)
+          continue
+        }
+        if (on != "" && line ~ /^[A-Za-z_]/) on = ""
+      }
+      close(path)
+    }
+    exit
+  }' "$@" 2>/dev/null || true)"
+  while IFS= read -r v; do [ -z "$v" ] && continue
+    fx="${v%%$POLARIS_TAB*}"; v="${v#*$POLARIS_TAB}"; fk="${v%%$POLARIS_TAB*}"; fv="${v#*$POLARIS_TAB}"
+    case "$fk" in
+      files_owned) case "$fv" in '#'*) continue;; esac
+        oown[$fx]="${oown[$fx]}$fv$nl"; _test_path "$fv" && otst[$fx]="${otst[$fx]}$fv$nl";;
+      depends_on) odep[$fx]="${odep[$fx]}$fv$nl";;
+    esac
+  done <<EOF
+$fmx
+EOF
+  local n=$#
+  # 2.1 — a dependency on another open card with no files_owned pair that overlaps
+  k=0
+  while [ "$k" -lt "$n" ]; do
+    while IFS= read -r x; do [ -z "$x" ] && continue
+      [ "$x" = "${oid[$k]}" ] && continue
+      j=0; while [ "$j" -lt "$n" ] && [ "${oid[$j]}" != "$x" ]; do j=$((j+1)); done
+      [ "$j" -lt "$n" ] || continue
+      hit=""
+      while IFS= read -r e; do [ -z "$e" ] && continue
+        while IFS= read -r fe; do [ -z "$fe" ] && continue
+          if pat_overlap "$e" "$fe"; then hit=1; break; fi
+        done <<EOF2
+${oown[$j]}
+EOF2
+        [ -n "$hit" ] && break
+      done <<EOF1
+${oown[$k]}
+EOF1
+      [ -n "$hit" ] || note "advisory: DEPENDENCY, NO SHARED FILE: ${oid[$k]} depends_on $x — if it waits only on a data shape, put that shape on the contract and drop the dependency"
+    done <<EOF
+${odep[$k]}
+EOF
+    k=$((k+1))
+  done
+  # 2.2 — two open cards owning one test file: per pair, the first entry E of A that overlaps an entry F
+  # of B with E or F a test path. A pair where neither card owns a test path costs nothing.
+  k=0
+  while [ "$k" -lt "$n" ]; do
+    j=$((k+1))
+    while [ "$j" -lt "$n" ]; do
+      if [ -n "${otst[$k]}${otst[$j]}" ]; then
+        hit=""
+        while IFS= read -r e; do [ -z "$e" ] && continue
+          if _test_path "$e"; then t="${oown[$j]}"; else t="${otst[$j]}"; fi
+          while IFS= read -r fe; do [ -z "$fe" ] && continue
+            if pat_overlap "$e" "$fe"; then hit="$e"; break; fi
+          done <<EOF2
+$t
+EOF2
+          [ -n "$hit" ] && break
+        done <<EOF1
+${oown[$k]}
+EOF1
+        [ -z "$hit" ] || note "advisory: SHARED TEST FILE: ${oid[$k]} and ${oid[$j]} both own $hit — give each card its own test file"
+      fi
+      j=$((j+1))
+    done
+    k=$((k+1))
+  done
+  return 0
+}
 dep_reaches() { # dep_reaches <cur-id> <target-id> <visited> — 0 if target is reachable from cur via
   # depends_on. A task that reaches ITSELF sits in a cycle and can never satisfy the ready gate.
   local cur="$1" target="$2" visited="$3" f d
@@ -260,6 +394,15 @@ EOF
     done <<EOF
 ${fsrf[$k]:-}
 EOF
+    # quoted verify: items (faster-lanes.md § 2.3): read as fm_list returns them, judged by _verify_quoted
+    # — the predicate `new` refuses a draft with. One awk per READY card only.
+    t=0
+    while IFS= read -r p; do [ -z "$p" ] && continue
+      t=$((t+1))
+      if s="$(_verify_quoted "$p")"; then finding "READY GATE: $id verify: line $t is quoted — write it unquoted: $s"; fi
+    done <<EOF
+$(fm_list verify "$f" 2>/dev/null || true)
+EOF
     k=$((k+1))
   done
   # 3) cruft: a done task's feat branch survived — THREE classes, not one (ops/contracts/
@@ -432,6 +575,8 @@ EOF
     chain_split_files "$g" >/dev/null || continue
     note "advisory: $id is a chain card whose steps name separate files — split it to build side by side"
   done
+  # 12) plan shapes that cost lanes (faster-lanes.md § 2.1-2.2): ADVISORY, as 9)-11)
+  _drift_lanes
   if [ "$n" -eq 0 ]; then say "drift: board clean (overlap · ready gate · cruft · stale refs · doc overflow · telemetry · deps)"
   else printf '%d finding(s).\n' "$n"; [ "$strict" = "--strict" ] && exit 1; fi
   return 0

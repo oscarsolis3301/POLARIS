@@ -4,6 +4,8 @@
 ⚠ [3] DEP MISSING: T-1 depends_on T-404 — no task by that id in any column
 ⚠ [4] DEP CYCLE: T-2 sits in a depends_on ring — it can never satisfy the ready gate; break the cycle
 ⚠ [5] DEP CYCLE: T-3 sits in a depends_on ring — it can never satisfy the ready gate; break the cycle
+   advisory: DEPENDENCY, NO SHARED FILE: T-2 depends_on T-3 — if it waits only on a data shape, put that shape on the contract and drop the dependency
+   advisory: DEPENDENCY, NO SHARED FILE: T-3 depends_on T-2 — if it waits only on a data shape, put that shape on the contract and drop the dependency
 5 finding(s).
 strict-rc=1
    advisory: orphan branch feat/stray — no task in any column (may hold unmerged work; never auto-cleared)
