@@ -161,6 +161,20 @@ _run_verify_list() { # _run_verify_list <list> — run_verify_cmds' body: refuse
       return 1
     fi
     n=$((n+1)); note "verify[$n]: $c"
+    if [ -n "${_RVL_CHECK:-}" ]; then
+      # review-gate § 8.3-8.4, handoff only (cmd_handoff sets _RVL_CHECK): the line's output is shown as
+      # it runs (stderr folded into it) and kept, then `check: verify[<k>] — rc <n> — <last line>`.
+      local vo vrc vl
+      vo="$(mktemp)"
+      { bash -c "$c" 2>&1 || printf '%s\n' "$?" > "$vo.rc"; } | tee "$vo"
+      vrc="$(cat "$vo.rc" 2>/dev/null || true)"; case "$vrc" in ''|*[!0-9]*) vrc=0;; esac
+      if declare -F _last_line >/dev/null 2>&1; then vl="$(_last_line "$vo")" || vl=""
+      else vl="$(awk '{ gsub(/\r/, "") } /[^ \t]/ { x = $0 } END { print x }' "$vo" 2>/dev/null)"; vl="${vl:0:160}"; fi
+      rm -f "$vo" "$vo.rc"
+      printf 'check: verify[%s] — rc %s — %s\n' "$n" "$vrc" "$vl"
+      [ "$vrc" -eq 0 ] || { printf '⛔ verify command failed: %s\n' "$c" >&2; return 1; }
+      continue
+    fi
     bash -c "$c" || { printf '⛔ verify command failed: %s\n' "$c" >&2; return 1; }
   done <<EOF
 $list

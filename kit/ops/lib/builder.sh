@@ -320,7 +320,11 @@ cmd_handoff() { # handoff [ID] [--saw "<text>"] [--no-before "<why>"] [--hold]
   if _verify_stamp_ok "$id" "$vsha" "$tf" && [ -z "$(git status --porcelain 2>/dev/null | head -1)" ]; then
     say "verify: proven at $(printf '%.7s' "$vsha") — not re-run"
   else
+    # review-gate § 8.3: handoff alone prints one `check: verify[<k>] — rc <n> — <last line>` per line
+    # it ran; verify and run-verify call the same runner without this and stay byte-unchanged.
+    local _RVL_CHECK=1
     run_verify_cmds "$tf"
+    _RVL_CHECK=""
     _verify_stamp_write "$id" "$tf"
   fi
   # capture gate (ops/contracts/visual-check.md § v2.6) — body in lib/visual.sh: a diff that touches
@@ -388,6 +392,11 @@ cmd_handoff() { # handoff [ID] [--saw "<text>"] [--no-before "<why>"] [--hold]
   # away, auto or not. Nothing is stamped; the line is printed after the commit, the event rides it.
   local awayl=""
   _handoff_away_yes "$id" "$BOARD/review/$id.md"
+  # review-gate § 3.1: a gated (risk: high) card gets its reviewer — `review: pending <n>` rides this
+  # commit, the line is printed after handoff's own output. The scalar is display only: the gate reads
+  # the record. An unreadable record still stamps (round 1 at worst); the gate fails closed on it.
+  local rvl=""
+  _handoff_review_stamp "$id" "$BOARD/review/$id.md"
   # Last lane landed? Count inside the mutex (post-mv, pre-commit) so the all-review event
   # rides this same board commit. Without this notice, a fleet of one-task pane sessions
   # ends and the board sits in review/ silently — nobody integrates.
@@ -408,12 +417,14 @@ cmd_handoff() { # handoff [ID] [--saw "<text>"] [--no-before "<why>"] [--hold]
   [ "$pushed" -eq 0 ] && note "⚠ push failed ×3 — feat/$id is local-only; the board moved anyway and land merges the local branch"
   if [ -n "$hold" ]; then
     printf 'held: %s waits in review/ — held on purpose, so the plan'"'"'s approval does not land it; to lift the hold: bash ops/polaris approve %s merge -m "<their words>" — it lands by itself\n' "$id" "$id"
+    [ -z "$rvl" ] || printf '%s\n' "$rvl"
     return 0
   fi
   case "$notice" in
     integrate) say "all lanes done — nothing left building. Integrate now: \"You are the INTEGRATOR. Land everything in ops/board/review/.\"";;
     queue)     note "$nrdy ready task(s) still queued — the board hands you the next step: bash ops/polaris next";;
   esac
+  [ -z "$rvl" ] || printf '%s\n' "$rvl"
   # T-088 (shared-checkout v2 §5): under landing: self the handoff CONTINUES into the landing —
   # the last statement on purpose, so its rc (0, or 3 for a queued lane) is the handoff's rc.
   self_land "$id" "$notice"
@@ -422,16 +433,52 @@ cmd_handoff() { # handoff [ID] [--saw "<text>"] [--no-before "<why>"] [--hold]
 _handoff_away_yes() { # _handoff_away_yes <ID> <taskfile> — approve-once § 4, called by cmd_handoff INSIDE
   # its board mutex (no second mutex_on). Stamps NOTHING. When the card is risk: high and plan_covers
   # passes THROUGH the plan record (approve-once § 1: its plan's record lists the card), sets handoff's
-  # awayl to the § 4 `approved:` line and appends evt away-yes to the same commit. Presence is not read:
-  # the same line here or away, auto mode or not. A held: yes card never reaches the record (amendment
-  # T-435), autonomy: standard fails plan_covers, a card covered only by stamped entries gets no line.
+  # awayl to the § 4 `approved:` line. Presence is not read: the same line here or away, auto mode or
+  # not. A held: yes card never reaches the record (amendment T-435), autonomy: standard fails
+  # plan_covers, a card covered only by stamped entries gets no line.
+  # T-446 (wave 1 review, low): the away-yes event is NOT written here any more — a handoff commit
+  # cannot know the land will go through. self_land writes it, beside the printed line, after the land.
   local id="$1" tf="$2"
   [ "$(fm_get risk "$tf" 2>/dev/null || true)" = "high" ] || return 0
   plan_covers "$tf" >/dev/null 2>&1 || return 0
   _plan_record_covers "$tf" || return 0
   awayl="approved: $id lands on plan $_PLAN_REC_SLUG's approval (risk: high) — the close names it"
-  evt away-yes "$id"
   return 0
+}
+
+_handoff_review_stamp() { # _handoff_review_stamp <ID> <taskfile> — review-gate § 3.1, called by cmd_handoff
+  # INSIDE its board mutex. A gated card (risk: high) is stamped `review: pending <last round + 1>` and
+  # handoff's rvl gets the § 3.1 line. Every other card: nothing touched, nothing loaded. The review
+  # lib is loaded with § 0's one line; missing → no stamp and no line here, and self_land fails closed
+  # with § 0's reason (the card waits in review/).
+  local id="$1" tf="$2" n
+  [ "$(fm_get risk "$tf" 2>/dev/null || true)" = "high" ] || return 0
+  declare -F _review_gate >/dev/null 2>&1 || . "$OPS_DIR/lib/review.sh" 2>/dev/null || true
+  declare -F _review_last >/dev/null 2>&1 || return 0
+  _review_last "$id" || true       # rc 2 = unreadable: display only here, the gate fails closed on it
+  case "${_RV_N:-}" in ''|*[!0-9]*) _RV_N=0;; esac
+  n=$((_RV_N + 1))
+  fm_stamp review "pending $n" "$tf"
+  rvl="review: $id needs a separate reviewer before it lands (round $n of $(_review_rounds)) — conductor: spawn a REVIEWER (bash ops/polaris route --role REVIEWER); no subagent tool: bash ops/polaris next names it"
+  return 0
+}
+
+_self_land_review() { # _self_land_review <ID> <taskfile> — review-gate § 3.1/§ 4 for self_land: rc 0 = may
+  # land (not gated, or _review_gate rc 0) · rc 1 = printed `review: <ID> waits in review/ — <reason>;
+  # the rest goes on`. Fail closed: a missing lib, or a gate that refuses with no reason, still refuses.
+  local id="$1" tf="$2" why
+  [ "$(fm_get risk "$tf" 2>/dev/null || true)" = "high" ] || return 0
+  declare -F _review_gate >/dev/null 2>&1 || . "$OPS_DIR/lib/review.sh" 2>/dev/null || true
+  if ! declare -F _review_gate >/dev/null 2>&1; then
+    why="review lib missing (ops/lib/review.sh) — re-run the installer"
+  elif why="$(_review_gate "$tf")"; then
+    return 0
+  else
+    why="$(printf '%s\n' "$why" | head -1)"
+    [ -n "$why" ] || why="review record unreadable — fail closed"
+  fi
+  printf '%s\n' "review: $id waits in review/ — $why; the rest goes on"
+  return 1
 }
 
 self_land() { # self_land <ID> <notice> — T-088 (ops/contracts/shared-checkout.md v2 §5): under
@@ -474,6 +521,9 @@ self_land() { # self_land <ID> <notice> — T-088 (ops/contracts/shared-checkout
     return 0
   fi
   [ -n "$rk" ] || return 0           # no risk: frontmatter → unclassified → integrator path
+  # review-gate § 3.1: covered, and BEFORE the lease — a gated card lands only on a clean, current
+  # review (§ 4). Not clean → the wait line, rc 0, no land call and no "self-land failed" line.
+  if ! _self_land_review "$id" "$tf"; then _SL_YES_LINE=""; return 0; fi
   # save-hops.md § 15.3 (F3): about to land — whatever the notice — read the sprint number exactly as
   # seal does. None → no land: the land would go onto a wave no seal can close, which is how the
   # first live tidy pass got stranded. The task waits in review/ and the handoff stays green.
@@ -492,6 +542,9 @@ self_land() { # self_land <ID> <notice> — T-088 (ops/contracts/shared-checkout
   # printed and the rc is 3, nothing taken. Every return below releases in THIS frame (int_off is
   # a no-op unless we took it); a die on the way releases through on_die, armed by int_on.
   int_on "self-land $id" || return $?
+  # The lease can wait minutes: a commit to feat/<ID> in that time makes the review stale, so the gate
+  # is asked once more under the lease, right before the land — the card that lands is the tree read.
+  if ! _self_land_review "$id" "$tf"; then int_off; _SL_YES_LINE=""; return 0; fi
   local lrc=0
   ( cd "$PRIMARY" && "$SELF" land "$id" ) || lrc=$?
   if [ "$lrc" -eq 3 ]; then
@@ -500,7 +553,16 @@ self_land() { # self_land <ID> <notice> — T-088 (ops/contracts/shared-checkout
   fi
   # approve-once § 4's approved: line (set by handoff for a record-covered risk: high card) is printed
   # only now, once the land went through — never as a promise a refused or failed land would break.
-  if [ "$lrc" -eq 0 ] && [ -n "${_SL_YES_LINE:-}" ]; then printf '%s\n' "$_SL_YES_LINE"; fi
+  # T-446 (wave 1 review, low): the away-yes event rides its own board commit here, after the land —
+  # never the handoff's, which a refused or failed land would leave claiming a yes that landed nothing.
+  if [ "$lrc" -eq 0 ] && [ -n "${_SL_YES_LINE:-}" ]; then
+    printf '%s\n' "$_SL_YES_LINE"
+    mutex_on
+    evt away-yes "$id"
+    board_commit "chore(board): away-yes $id"
+    sync_board
+    mutex_off              # the EXIT trap stays: int_on armed on_die for the lease still held
+  fi
   _SL_YES_LINE=""
   if [ "$lrc" -ne 0 ]; then
     int_off
@@ -989,6 +1051,9 @@ cmd_approve() { # approve <ID> <scope> -m "why" — the sibling of grant (ops/co
     merge)  { [ "$(fm_get risk "$tf" 2>/dev/null || true)" = "high" ] \
               || [ "$(fm_get held "$tf" 2>/dev/null || true)" = "yes" ]; } && own=1;;
     need:*) fm_list needs "$tf" 2>/dev/null | tr -d '\r' | grep -qxF -- "${scope#need:}" && own=1;;
+    # review-gate § 4.1: the owner's one-off override of a risk: high card's review — gated by the card
+    # the way merge is (never-stall § 17.2 list gains review). Owner-only: the feat/* refusal above.
+    review) [ "$(fm_get risk "$tf" 2>/dev/null || true)" = "high" ] && own=1;;
   esac
   [ -n "$own" ] || ask_rule_matches "$scope" || surface_rows_for "$scope" | grep -q . \
     || die "approve refused: nothing gates '$scope' — no ask-kind rule in ops/RULES.tsv and no ops/SURFACES.tsv row — approving something ungated is a no-op, nothing written"
@@ -1015,7 +1080,17 @@ _approve_landing() { # _approve_landing <review taskfile> <label> — never-stal
   # board mutex: rc 0 when plan_covers passes after the new entry; then the card's `held:` line (if any)
   # is dropped and Notes gain `- yes recorded (<label>) — landing now`, riding the caller's commit.
   # rc 1 = not covered, nothing touched.
-  local tf="$1" tmp="$1.tmp.$$"
+  local tf="$1" tmp="$1.tmp.$$" bak
+  # review-gate § 4.1: `approve <ID> review` lifts held: yes like merge does — a set-aside card is held,
+  # and a held card never reaches the plan record (amend-T-435), so coverage is read with the hold off;
+  # not covered → the file is put back byte for byte.
+  if [ "$2" = review ] && [ "$(fm_get held "$tf" 2>/dev/null || true)" = "yes" ]; then
+    bak="$1.bak.$$"
+    cp "$tf" "$bak" || return 1
+    awk '/^---[\r]?$/ { fs++ } fs==1 && index($0, "held:")==1 { next } { print }' "$tf" > "$tmp" && mv "$tmp" "$tf"
+    if ! plan_covers "$tf" >/dev/null 2>&1; then mv "$bak" "$tf"; return 1; fi
+    rm -f "$bak"
+  fi
   plan_covers "$tf" >/dev/null 2>&1 || return 1
   if awk '/^---[\r]?$/ { fs++; if (fs==2) exit } fs==1 && index($0, "held:")==1 { f=1; exit } END { exit !f }' "$tf"; then
     awk '/^---[\r]?$/ { fs++ } fs==1 && index($0, "held:")==1 { next } { print }' "$tf" > "$tmp" && mv "$tmp" "$tf"
@@ -1132,7 +1207,6 @@ cmd_approve_plan() { # approve --plan <slug> -m "why" — the owner's ONE yes fo
       || die "approve --plan: could not write the plan record for $slug"
     w=$((w + 1))
   fi
-  _presence_bind "$slug"   # away.md § 4: a slug approved in this session is bound to the approval on record
   if [ "$sid" != "-" ] && ! _plan_record_lists "$slug" session "$sid"; then
     _plan_record_append "$slug" session "$sid" "$day" || die "approve --plan: could not write the plan record for $slug"
     w=$((w + 1))
@@ -1168,6 +1242,9 @@ cmd_approve_plan() { # approve --plan <slug> -m "why" — the owner's ONE yes fo
     trap on_die EXIT   # the record is on the board ref: nothing to undo any more
     sync_board
   fi
+  # away.md § 4: a slug approved in this session is bound to the approval on record. T-446 (wave 1 review,
+  # low): bound only now, after the board commit — a die above leaves no slug on the session mark.
+  _presence_bind "$slug"
   mutex_off; trap - EXIT
   say "approved plan $slug: $m card(s) on record — a card filed later in a session bound to it is covered too"
   [ "$k" -eq 0 ] || note "+ $k release step(s) — step run $slug takes them, in order"

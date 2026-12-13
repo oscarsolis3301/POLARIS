@@ -1,0 +1,128 @@
+installed: yes
+  T-001 ready — nothing to wait for
+  T-002 ready — nothing to wait for
+  T-003 ready — nothing to wait for
+  T-004 ready — nothing to wait for
+  T-005 ready — nothing to wait for
+  T-006 ready — nothing to wait for
+  T-007 ready — nothing to wait for
+  approved: plan rv — the owner's yes (plan) is on record; it covers every card of this plan, whenever it is filed
+== 1. a normal card: the handoff as before, plus one check: line per verify line (landing: integrator)
+  handoff rc=0
+  | ✅ ownership clean: diff ⊆ files_owned
+  |    verify: light checks only — run at once, no heavy slot
+  |    verify[1]: grep -c y n1/n1.txt
+  | 1
+  | check: verify[1] — rc 0 — 1
+  | ✅ all 1 verify commands green
+  |    ⚠ map_delta is blank but this adds new top-level path(s): n1 — if it changes the map, set map_delta on the task so MAP.md stays current (polaris done applies it)
+  | ✅ T-001 → review/. Lock stays until the Integrator lands it. Session may close.
+  |    6 ready task(s) still queued — the board hands you the next step: bash ops/polaris next
+  stamp lines: 0
+== 2. a gated card, no review yet: stamped pending 1, the reviewer asked for, it waits
+  handoff rc=0
+  | ✅ ownership clean: diff ⊆ files_owned
+  |    verify: light checks only — run at once, no heavy slot
+  |    verify[1]: grep -c y h2/h2.txt
+  | 1
+  | check: verify[1] — rc 0 — 1
+  | ✅ all 1 verify commands green
+  |    ⚠ map_delta is blank but this adds new top-level path(s): h2 — if it changes the map, set map_delta on the task so MAP.md stays current (polaris done applies it)
+  | ✅ T-002 → review/. Lock stays until the Integrator lands it. Session may close.
+  |    5 ready task(s) still queued — the board hands you the next step: bash ops/polaris next
+  | review: T-002 needs a separate reviewer before it lands (round 1 of 3) — conductor: spawn a REVIEWER (bash ops/polaris route --role REVIEWER); no subagent tool: bash ops/polaris next names it
+  | review: T-002 waits in review/ — no review yet (round 1 of 3); the rest goes on
+  check: verify[1] — rc 0 — 1
+  review: T-002 needs a separate reviewer before it lands (round 1 of 3) — conductor: spawn a REVIEWER (bash ops/polaris route --role REVIEWER); no subagent tool: bash ops/polaris next names it
+  review: T-002 waits in review/ — no review yet (round 1 of 3); the rest goes on
+  landed: 0 · self-land: 0 · failed: 0
+  column: review · stamp: pending 1 · away-yes events: 0
+== 3. the gate after handoff: stale, open finding, set aside, unreadable — none lands
+  handoff rc=0
+  check: verify[1] — rc 0 — 1
+  review: T-003 needs a separate reviewer before it lands (round 2 of 3) — conductor: spawn a REVIEWER (bash ops/polaris route --role REVIEWER); no subagent tool: bash ops/polaris next names it
+  review: T-003 waits in review/ — review is stale — feat/T-003 changed since round 1 was read; the rest goes on
+  landed: 0 · self-land: 0 · failed: 0
+  column: review · stamp: pending 2 · away-yes events: 0
+  handoff rc=0
+  check: verify[1] — rc 0 — 1
+  review: T-004 needs a separate reviewer before it lands (round 2 of 3) — conductor: spawn a REVIEWER (bash ops/polaris route --role REVIEWER); no subagent tool: bash ops/polaris next names it
+  review: T-004 waits in review/ — review round 1: 1 finding(s) open (R1-1 medium); the rest goes on
+  landed: 0 · self-land: 0 · failed: 0
+  column: review · stamp: pending 2 · away-yes events: 0
+  handoff rc=0
+  check: verify[1] — rc 0 — 1
+  review: T-005 needs a separate reviewer before it lands (round 2 of 3) — conductor: spawn a REVIEWER (bash ops/polaris route --role REVIEWER); no subagent tool: bash ops/polaris next names it
+  review: T-005 waits in review/ — set aside after 1 review rounds — 1 finding(s) open; the rest goes on
+  landed: 0 · self-land: 0 · failed: 0
+  column: review · stamp: pending 2 · away-yes events: 0
+  handoff rc=0
+  check: verify[1] — rc 0 — 1
+  review: T-006 needs a separate reviewer before it lands (round 1 of 3) — conductor: spawn a REVIEWER (bash ops/polaris route --role REVIEWER); no subagent tool: bash ops/polaris next names it
+  review: T-006 waits in review/ — review record unreadable — fail closed; the rest goes on
+  landed: 0 · self-land: 0 · failed: 0
+  column: review · stamp: pending 1 · away-yes events: 0
+== 4. here: a clean review of the tree that is handed off lands at handoff
+  handoff rc=0
+  check: verify[1] — rc 0 — 1
+  review: T-007 needs a separate reviewer before it lands (round 2 of 3) — conductor: spawn a REVIEWER (bash ops/polaris route --role REVIEWER); no subagent tool: bash ops/polaris next names it
+  approved: T-007 lands on plan rv's approval (risk: high) — the close names it
+  landed: 1 · self-land: 1 · failed: 0
+  column: review · stamp: pending 2 · away-yes events: 1
+  the lane busy (queued, nothing landed): no approved: line and no away-yes event
+  T-008 ready — nothing to wait for
+  handoff rc=3
+  queued: integration lane busy — other@host holds it (Nm) — re-run when the lane frees; a conductor polls at wave boundaries
+  check: verify[1] — rc 0 — 1
+  review: T-008 needs a separate reviewer before it lands (round 2 of 3) — conductor: spawn a REVIEWER (bash ops/polaris route --role REVIEWER); no subagent tool: bash ops/polaris next names it
+  landed: 0 · self-land: 1 · failed: 0
+  column: review · stamp: pending 2 · away-yes events: 0
+== 5. away (auto mode): a clean current review lands at handoff too
+presence: away
+  T-009 ready — nothing to wait for
+  T-010 ready — nothing to wait for
+  approved: plan rva — the owner's yes (auto) is on record; it covers every card of this plan, whenever it is filed
+  handoff rc=0
+  check: verify[1] — rc 0 — 1
+  review: T-009 needs a separate reviewer before it lands (round 2 of 3) — conductor: spawn a REVIEWER (bash ops/polaris route --role REVIEWER); no subagent tool: bash ops/polaris next names it
+  approved: T-009 lands on plan rva's approval (risk: high) — the close names it
+  landed: 1 · self-land: 1 · failed: 0
+  column: review · stamp: pending 2 · away-yes events: 1
+  and with no review, away: it waits
+  handoff rc=0
+  check: verify[1] — rc 0 — 1
+  review: T-010 needs a separate reviewer before it lands (round 1 of 3) — conductor: spawn a REVIEWER (bash ops/polaris route --role REVIEWER); no subagent tool: bash ops/polaris next names it
+  review: T-010 waits in review/ — no review yet (round 1 of 3); the rest goes on
+  landed: 0 · self-land: 0 · failed: 0
+  column: review · stamp: pending 1 · away-yes events: 0
+== 6. autonomy: standard refuses first, even with a clean review
+  T-011 ready — nothing to wait for
+  handoff rc=0
+  check: verify[1] — rc 0 — 1
+  review: T-011 needs a separate reviewer before it lands (round 2 of 3) — conductor: spawn a REVIEWER (bash ops/polaris route --role REVIEWER); no subagent tool: bash ops/polaris next names it
+  set aside: T-011 waits in review/ — autonomy: standard; the rest goes on. The owner's one yes for the plan: bash ops/polaris approve --plan rv -m "<their words>"
+  landed: 0 · self-land: 0 · failed: 0
+  column: review · stamp: pending 2 · away-yes events: 0
+== 7. the review lib missing: a gated card fails closed, a normal card is untouched
+  T-012 ready — nothing to wait for
+  T-013 ready — nothing to wait for
+  T-014 ready — nothing to wait for
+  handoff rc=0
+  check: verify[1] — rc 0 — 1
+  review: T-012 waits in review/ — review lib missing (ops/lib/review.sh) — re-run the installer; the rest goes on
+  landed: 0 · self-land: 0 · failed: 0
+  column: review · stamp:  · away-yes events: 0
+  handoff rc=0
+  check: verify[1] — rc 0 — 1
+  landed: 0 · self-land: 0 · failed: 0
+  column: review · stamp:  · away-yes events: 0
+== 8. approve <ID> review: the owner's override lands a waiting high card; refused on a normal card
+  approve rc=0
+  ✅ approved: review → T-002 approved: (a recorded human decision — per-task, per-scope, expires with the task)
+  landed: 1 · column: review
+  approve normal rc=1 ⛔ approve refused: nothing gates 'review' | board identical
+== 9. a red verify line: its check: line carries the rc and the last line, and handoff stops
+  handoff rc=1
+  check: verify[1] — rc 1 — nope
+  ⛔ verify command failed: echo nope; false
+  column: active

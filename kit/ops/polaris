@@ -98,6 +98,8 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  clears a policy gate — and only approve needs a human. REFUSES
                                  when no ask rule gates <scope> and on any feat/* branch, so a
                                  Builder can never approve itself; refusal mutates nothing)
+  approve <ID> review -m "why"   the owner's one-off override of a risk: high card's review: it
+                                 lands without a clean review (lifts a hold too). Owner-only, as approve
   approve --plan <slug> -m "why"  the owner's ONE yes for a plan, by hand: writes the plan's record
                                  (ops/board/approvals/<slug>.tsv) listing every card of the plan;
                                  a card filed later in a session bound to it is covered too. Stamps
@@ -109,6 +111,11 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  as approve (feat/*, no -m); a row already answered adds nothing
   kickback <ID> [-m note]        Integrator: red merge → review→active
   audit <ID>                     Integrator: ownership check of feat/<ID>
+  audit <ID> --review --show | --tree <tree> --clean|--finding "<severity>|<where>|<text>" …
+                                 REVIEWER, from the primary checkout: --show prints what to read
+                                 for a risk: high card in review/; the other flags record ONE review
+                                 round (refused from a worktree or feat/* branch). Open medium or
+                                 worse → back to its builder; clean → it lands
   run-verify <ID>                Integrator: re-run task verify: commands in CWD
   done <ID>                      Integrator: review→done + map_delta as docs(map): on base + cleanup
   task-commit-msg <task-file>    print the task's landed-commit message (pure; `land` consumes it)
@@ -327,6 +334,9 @@ polaris — POLARIS board CLI (run from anywhere inside the repo)
                                  the changed paths map to (every changed path needs a row, else
                                  the whole suite runs); the stamp records full|scoped.
                                  --full runs test: verbatim. `finish` runs this for you at the close.
+                                 --clean runs it in a clean copy of the commit (tracked files only;
+                                 default <base>), --ref <ref> picks the commit, --label <scope>
+                                 records the tested tree under that scope
   bg run <name> [--force] [--budget <s>] [--idle <s>] [--serve] [--steps <file>] [-- <cmd…>]
                                  detach a suite past the harness's 600s tool cap and keep working:
                                  a bare CONVENTIONS suite key (test test_fast lint typecheck build
