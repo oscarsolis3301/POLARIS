@@ -1,5 +1,6 @@
 # landed-content — `done` proves a task's files reached main before it lets go of the only copy
 # (ops/contracts/safe-landing.md § 4-5, § 8, and v1.1 § E rider b).
+# 7.4.0 no-dead-ends: case e also pins the line land adds after its already-landed line (the branch moved).
 #
 # Four lanes once self-landed inside two minutes and three tasks reached done/ with their code missing
 # from main: nothing compared main's files with the feat tip before `done` deleted the branch. Now done
@@ -101,7 +102,7 @@ lane T-5
 bash "$KIT" kickback T-5 -m 'one more fix' >/dev/null 2>&1
 ( cd "$R/.polaris/wt/T-5" && echo yy > src/5.txt && git commit -qam 'feat: T-5 the fix' && bash "$KIT" handoff T-5 ) >/dev/null 2>&1
 echo "T-5 is in: $(col T-5)"
-bash "$KIT" land T-5 2>&1 | grep '^✅'
+bash "$KIT" land T-5 2>&1 | grep -E '^(✅|   feat/)' | sed -E 's/[0-9a-f]{7} → [0-9a-f]{7}/SHA → SHA/'
 quiet T-5
 L0="$(landed_n T-5)"
 OUT="$(bash "$KIT" done T-5 2>&1)"; echo "done rc=$?"

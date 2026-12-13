@@ -1,0 +1,148 @@
+== 1. land compares the landed version with the card's current tip
+first: rc=0
+  ✅ landed T-1 on integrate/DATE — feat(src): change T-1 [T-1]
+update: rc=0
+  landed an older version of T-1 (SHA) — landing its current tip SHA on top
+  ✅ landed T-1 on integrate/DATE — feat(src): change T-1 (update) [T-1]
+  subject: feat(src): change T-1 (update) [T-1]
+  trailer is the new tip: yes
+  wave has v2: T-1 v2
+same-tip: rc=0
+  ✅ already landed — skipped (T-1 is on integrate/DATE)
+adds-nothing: rc=0
+  ✅ already landed — skipped (T-1 is on integrate/DATE; its current tip SHA adds nothing)
+-- a gated card: its update asks the review gate
+  review T-2: rc=0
+first: rc=0
+  ✅ landed T-2 on integrate/DATE — feat(src): change T-2 [T-2]
+update-unread: rc=1
+  ⛔ land refused: T-2 — review is stale — feat/T-2 changed since round 1 was read
+  review T-2: rc=0
+update-read: rc=0
+  landed an older version of T-2 (SHA) — landing its current tip SHA on top
+  ✅ landed T-2 on integrate/DATE — feat(src): change T-2 (update) [T-2]
+  subject: feat(src): change T-2 (update) [T-2]
+-- the owner's review override answered for the landed version only
+first: rc=0
+  ✅ landed T-3 on integrate/DATE — feat(src): change T-3 [T-3]
+update-override: rc=1
+  ⛔ land refused: T-3 — no review yet (round 1 of 3)
+seal rc=0
+⚠ feat/T-3 moved after it landed (landed SHA, now SHA) — only what landed counts; the later commit lands only through its own review
+  on main: T-3 v1
+done rc=0
+⚠ feat/T-3 moved after it landed (landed SHA, now SHA) — only what landed counts; the later commit lands only through its own review
+⚠ T-3 did not fully arrive — re-landing
+  on main: T-3 v1
+-- in main already: the moved line
+in-main: rc=0
+  ✅ already landed — skipped (T-1 is in main history)
+     feat/T-1 moved since it landed (SHA → SHA) — file a fix card for the rest (fixes: T-1)
+-- a new tip that did not grow from the landed version: only the step between them lands
+first: rc=0
+  ✅ landed T-5 on integrate/DATE — feat(src): change T-5 [T-5]
+update-not-grown: rc=0
+  landed an older version of T-5 (SHA) — landing its current tip SHA on top
+  ✅ landed T-5 on integrate/DATE — feat(src): change T-5 (update) [T-5]
+  wave has: ONE two three 
+update-conflict: rc=1
+  ⛔ land refused: T-5 — its current tip SHA does not apply on top of the landed version SHA — file a fix card for the rest (fixes: T-5)
+  wave unmoved: chore: a hand edit on the wave · T-5 is in: review · tree clean: yes
+== 2. a fix card for a card on this wave: the seal names it and goes on
+first: rc=0
+  ✅ landed T-11 on integrate/DATE — feat(src): change T-11 [T-11]
+active-goes-on: rc=0
+  ⛔ needs you: fix card T-12 for T-11 is not landed (in active/) — the seal goes on without it; it lands on a later wave (or bash ops/polaris seal --undo DATE -m "why")
+  ✅ sprint 1 sealed — integrate/DATE merged into main (--no-ff), tagged sprint/1
+  main moved
+  on: main
+fix-lands-later: rc=0
+  ✅ landed T-12 on integrate/DATE — feat(src): change T-12 [T-12]
+fix-landed: rc=0
+  ✅ sprint 1 re-sealed — integrate/DATE merged into main (--no-ff); sprint/1: SHA → SHA
+  main moved
+  on: main
+-- every open fix card is named, in every column, through seal --no-check too; the run moves on
+first: rc=0
+  ✅ landed T-51 on integrate/DATE — feat(src): change T-51 [T-51]
+all-go-on-nocheck: rc=0
+  ⛔ needs you: fix card T-52 for T-51 is not landed (in backlog/) — the seal goes on without it; it lands on a later wave (or bash ops/polaris seal --undo DATE -m "why")
+  ⛔ needs you: fix card T-56 for T-51 is not landed (in ready/, not claimed yet) — the seal goes on without it; it lands on a later wave (or bash ops/polaris seal --undo DATE -m "why")
+  ⛔ needs you: fix card T-54 for T-51 is not landed (in review/, held) — the seal goes on without it; it lands on a later wave (or bash ops/polaris seal --undo DATE -m "why")
+  ⛔ needs you: fix card T-53 for T-51 is not landed (in blocked/) — the seal goes on without it; it lands on a later wave (or bash ops/polaris seal --undo DATE -m "why")
+  ✅ sprint 1 sealed — integrate/DATE merged into main (--no-ff), tagged sprint/1
+  main moved
+  on: main
+  next says: integrate  review/: T-51 
+  done T-51 rc=0 · T-51 is in: done
+  then next says: build T-56
+first: rc=0
+  ✅ landed T-57 on integrate/DATE — feat(src): change T-57 [T-57]
+review-goes-on: rc=0
+  ⛔ needs you: fix card T-59 for T-57 is not landed (in review/) — the seal goes on without it; it lands on a later wave (or bash ops/polaris seal --undo DATE -m "why")
+  ✅ sprint 1 re-sealed — integrate/DATE merged into main (--no-ff); sprint/1: SHA → SHA
+  main moved
+  on: main
+  next says: integrate  review/: T-57 T-59 
+fix-lands-later: rc=0
+  ✅ landed T-59 on integrate/DATE — feat(src): change T-59 [T-59]
+fix-landed: rc=0
+  ✅ sprint 1 re-sealed — integrate/DATE merged into main (--no-ff); sprint/1: SHA → SHA
+  main moved
+  on: main
+== 3. seal --undo sets a wave aside and keeps it
+undo-no-why: rc=1
+  ⛔ seal --undo needs -m "why" — the reason goes on the record
+  on: main
+undo-sealed: rc=1
+  ⛔ seal --undo: wave DATE is already in main — undo it with a revert on main, never here
+  on: main
+undo-no-wave: rc=1
+  ⛔ seal --undo: no wave integrate/2000-01-01
+  on: main
+first: rc=0
+  ✅ landed T-21 on integrate/DATE — feat(src): change T-21 [T-21]
+first: rc=0
+  ✅ landed T-22 on integrate/DATE — feat(src): change T-22 [T-22]
+undo: rc=0
+  ✅ wave DATE undone — kept as undone/DATE-EPOCH; back to waiting to land: T-21 T-22
+  on: main
+  main untouched: yes
+  integrate/<date> left: no
+  kept: undone/DATE-EPOCH · it holds: 2 card commit(s)
+  T-21 is in: review · T-22 is in: review
+  undo events with the why: 1
+again: rc=0
+  ✅ landed T-21 on integrate/DATE — feat(src): change T-21 [T-21]
+undo-again: rc=0
+  ✅ wave DATE undone — kept as undone/DATE-EPOCH; back to waiting to land: T-21
+  on: main
+  kept now: 2 wave(s)
+== 4. cards close themselves: sync after the PR merge, done twice
+first: rc=0
+  ✅ landed T-31 on integrate/DATE — feat(src): change T-31 [T-31]
+first: rc=0
+  ✅ landed T-32 on integrate/DATE — feat(src): change T-32 [T-32]
+first: rc=0
+  ✅ landed T-33 on integrate/DATE — feat(src): change T-33 [T-33]
+sealed: rc=0
+  ✅ sprint 1 sealed — integrate/DATE merged into main (--no-ff), tagged sprint/1
+  main moved
+  on: main
+sync rc=0
+  ✅ sync: ship/one merged — main caught up, tags pushed, ship branch removed
+  sync: closed 2 landed card(s): T-31 T-32
+  ⛔ done: T-33 carries a map_delta — it lands as a docs(map) commit on main; check out main in the primary first (currently on side)
+  sync: T-33 did not close — bash ops/polaris done T-33 says why
+  T-31 is in: done · T-32 is in: done · T-33 is in: review
+done again rc=0
+  ✅ already done — skipped (T-31 is in done/)
+  nothing written: yes
+done T-33 rc=0
+  T-33 is in: done
+== 5. amend takes a ready card
+amend ready rc=0
+  ✅ amended: T-41 verify[+] "grep -q v1 src/T-41.dat" (appended)
+  T-41 is in: ready · its verify lines: 2
+amend backlog rc=1
+  ⛔ T-42 is not in ready/, active/ or review/ (state: backlog) — amend corrects a ready or CLAIMED task's acceptance list; anything else is a Planner edit

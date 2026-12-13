@@ -24,6 +24,7 @@ suite stamp untouched: yes
 == e. kicked back after it landed, fixed, handed off again: done heals it ==
 T-5 is in: review
 ✅ already landed — skipped (T-5 is in main history)
+   feat/T-5 moved since it landed (SHA → SHA) — file a fix card for the rest (fixes: T-5)
 done rc=0
 ⚠ T-5 did not fully arrive — re-landing
 T-5 is in: done
