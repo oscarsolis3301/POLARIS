@@ -66,6 +66,7 @@ bound slugs:
 == new binds: f filed before the approval, g after it, no approve --plan at all
   T-007 ready — nothing to wait for
   T-008 ready — nothing to wait for
+  approved: plan g — the owner's yes (plan) is on record; it covers every card of this plan, whenever it is filed
 bound slugs:
   g
 presence: away
@@ -105,6 +106,7 @@ entries:
   T-010 ready — nothing to wait for
   T-011 ready — nothing to wait for
   T-012 ready — nothing to wait for
+  approved: plan run — the owner's yes (auto) is on record; it covers every card of this plan, whenever it is filed
 bound slugs:
   run
 presence: away

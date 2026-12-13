@@ -1,0 +1,167 @@
+== 1. no mark, then a plan-mode mark: the first card creates the record
+   rc=0
+   out: T-001 ready — nothing to wait for
+   record rel: none
+   rc=0
+   out: T-002 ready — nothing to wait for
+   err: approved: plan rel — the owner's yes (plan) is on record; it covers every card of this plan, whenever it is filed
+   record rel:
+     approved	1700000000	plan	sid-one	WHO	DATE	the owner approved the plan in this session
+     session	sid-one	DATE
+     card	T-002	sid-one	DATE
+   rel 1 prod approved: WHO, DATE — migrate the production database · true
+   rel 2 publish approved: WHO, DATE — tag the release · true
+   one commit: chore(board): new T-002 · approvals in it: 1 · steps in it: 1
+== 2. a second card in the same session: one card row, silent
+   rc=0
+   out: T-003 ready — nothing to wait for
+   record rel:
+     approved	1700000000	plan	sid-one	WHO	DATE	the owner approved the plan in this session
+     session	sid-one	DATE
+     card	T-002	sid-one	DATE
+     card	T-003	sid-one	DATE
+== 3. another session files under rel: no row, the step 5 line
+   rc=0
+   out: T-004 ready — nothing to wait for
+   err: ⚠ T-004: not covered — plan rel was approved in another session; it is set aside when it needs a yes, the rest goes on
+   record rel:
+     approved	1700000000	plan	sid-one	WHO	DATE	the owner approved the plan in this session
+     session	sid-one	DATE
+     card	T-002	sid-one	DATE
+     card	T-003	sid-one	DATE
+== 4. autonomy: standard writes nothing
+   rc=0
+   out: T-005 ready — nothing to wait for
+   record std: none
+== 5. an auto mark: source auto, no release step approved
+   rc=0
+   out: T-006 ready — nothing to wait for
+   err: approved: plan au — the owner's yes (auto) is on record; it covers every card of this plan, whenever it is filed
+   record au:
+     approved	1700000900	auto	sid-auto	WHO	DATE	a run started in auto mode with no plan shown
+     session	sid-auto	DATE
+     card	T-006	sid-auto	DATE
+   au 1 prod recorded — deploy the server · true
+== 6. a malformed mark and a malformed session id are no yes
+   rc=0
+   out: T-007 ready — nothing to wait for
+   record bad: none
+   rc=0
+   out: T-008 ready — nothing to wait for
+   record bad2: none
+   rc=0
+   out: T-009 ready — nothing to wait for
+   err: approved: plan wa — the owner's yes (plan) is on record; it covers every card of this plan, whenever it is filed
+   record wa:
+     approved	1700001200	plan	sid-wa	WHO	DATE	the owner approved the plan in this session
+     session	sid-wa	DATE
+     card	T-009	sid-wa	DATE
+== 7. the bound session with its mark cleared: card rows yes, a new record no
+   rc=0
+   out: T-010 ready — nothing to wait for
+   record rel:
+     approved	1700000000	plan	sid-one	WHO	DATE	the owner approved the plan in this session
+     session	sid-one	DATE
+     card	T-002	sid-one	DATE
+     card	T-003	sid-one	DATE
+     card	T-010	sid-one	DATE
+   rc=0
+   out: T-011 ready — nothing to wait for
+   record fresh: none
+== 8. one plan-source mark, one plan; an auto mark covers its run
+   rc=0
+   out: T-012 ready — nothing to wait for
+   err: approved: plan ha — the owner's yes (plan) is on record; it covers every card of this plan, whenever it is filed
+   rc=0
+   out: T-013 ready — nothing to wait for
+   err: ⚠ T-013: not covered — this session's approval was for plan ha; plan hb needs its own yes, the rest goes on
+   record hb: none
+   bound to the mark: ha 
+   rc=0
+   out: T-014 ready — nothing to wait for
+   record ha:
+     approved	1700002000	plan	sid-h	WHO	DATE	the owner approved the plan in this session
+     session	sid-h	DATE
+     card	T-012	sid-h	DATE
+     card	T-014	sid-h	DATE
+   rc=0
+   out: T-015 ready — nothing to wait for
+   out: T-016 ready — nothing to wait for
+   err: approved: plan xa — the owner's yes (auto) is on record; it covers every card of this plan, whenever it is filed
+   err: approved: plan xb — the owner's yes (auto) is on record; it covers every card of this plan, whenever it is filed
+   record xa:
+     approved	1700002100	auto	sid-x	WHO	DATE	a run started in auto mode with no plan shown
+     session	sid-x	DATE
+     card	T-015	sid-x	DATE
+   record xb:
+     approved	1700002100	auto	sid-x	WHO	DATE	a run started in auto mode with no plan shown
+     session	sid-x	DATE
+     card	T-016	sid-x	DATE
+== 9. a record that is not valid says so
+   rc=0
+   out: T-017 ready — nothing to wait for
+   err: ⚠ T-017: not covered — the record for plan inv is not valid (its line 1 is no approved row); it is set aside when it needs a yes, the rest goes on
+   inv.tsv: garbage
+== 10. a plan: no record can be kept for says so
+   rc=0
+   out: T-018 ready — nothing to wait for
+   err: ⚠ T-018: not covered — plan: no such slug! is not a plan slug (letters, digits, . _ -), so no approval can be kept for it; the rest goes on
+   approvals: au.tsv
+   approvals: ha.tsv
+   approvals: rel.tsv
+   approvals: wa.tsv
+   approvals: xa.tsv
+   approvals: xb.tsv
+== 11. new dies after the record was written: no record, steps put back
+   fa 1 prod recorded — flip the switch · true
+   rc=1
+   err: ⛔ board commit failed: chore(board): new T-019 (could not advance REF — another writer stuck?)
+   record fa: none
+   fa 1 prod recorded — flip the switch · true
+   mutex free: yes
+== 12. spent: the first new after the yes was all refused, then a new plan
+   rc=0
+   out: T-020 ready — nothing to wait for
+   err: ⚠ T-020: not covered — plan rel was approved in another session; it is set aside when it needs a yes, the rest goes on
+   mark lines 2+: #spent 
+   rc=0
+   out: T-021 ready — nothing to wait for
+   err: ⚠ T-021: not covered — this session's approval was used up with no plan; plan nb needs its own yes, the rest goes on
+   record nb: none
+   mark lines 2+: #spent 
+== 13. fresh: an unbound plan mark 3 hours old
+   rc=0
+   out: T-022 ready — nothing to wait for
+   err: ⚠ T-022: not covered — this session's approval is more than 2 hours old and was never used for a plan; plan oa needs its own yes, the rest goes on
+   record oa: none
+== 14. fresh: an unbound plan mark 1 hour old
+   rc=0
+   out: T-023 ready — nothing to wait for
+   err: approved: plan ob — the owner's yes (plan) is on record; it covers every card of this plan, whenever it is filed
+   record ob:
+     approved	EPOCH	plan	sid-o1	WHO	DATE	the owner approved the plan in this session
+     session	sid-o1	DATE
+     card	T-023	sid-o1	DATE
+== 15. fresh: a bound plan mark 3 hours old, its own plan
+   rc=0
+   out: T-024 ready — nothing to wait for
+   err: approved: plan pb — the owner's yes (plan) is on record; it covers every card of this plan, whenever it is filed
+   rc=0
+   out: T-025 ready — nothing to wait for
+   record pb:
+     approved	EPOCH	plan	sid-p	WHO	DATE	the owner approved the plan in this session
+     session	sid-p	DATE
+     card	T-024	sid-p	DATE
+     card	T-025	sid-p	DATE
+== 16. fresh: an auto mark 3 hours old
+   rc=0
+   out: T-026 ready — nothing to wait for
+   err: approved: plan ac — the owner's yes (auto) is on record; it covers every card of this plan, whenever it is filed
+   record ac:
+     approved	EPOCH	auto	sid-ac	WHO	DATE	a run started in auto mode with no plan shown
+     session	sid-ac	DATE
+     card	T-026	sid-ac	DATE
+== 17. stdout is the same either way; drift is clean
+   stdout: same shape
+   stderr line with a record: 1 · without: 0
+✅ drift: board clean (overlap · ready gate · cruft · stale refs · doc overflow · telemetry · deps)

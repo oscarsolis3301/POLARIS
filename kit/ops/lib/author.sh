@@ -68,10 +68,18 @@ cmd_new() { # new [--retire <map>] <draft.md> [<draft.md>…] — every check fi
       _new_own "$f"; _bown[$nb]="$_NO"; nb=$((nb+1))
     done
   done
+  # approve-once.md § 2.1: the plan record, BEFORE the ready gate reads the board — a card the record lists
+  # is approved for its `ask` scopes there. Rides the one board commit below; lines go to stderr. Until that
+  # commit holds the cards, a die undoes every record write of this call (amend-T-434 § 2.1, low 4).
+  local _nrec="" _nrec_slugs="" _nrec_made="" _nrec_np=0 _nrec_p _nrec_c _nnobind _nrec_unb=""
+  trap '_new_record_undo; on_die' EXIT
+  i=0
+  while [ "$i" -lt "$n" ]; do _new_record "$i"; i=$((i+1)); done
   i=0
   while [ "$i" -lt "$n" ]; do _new_place "$i"; ids="$ids ${_nid[$i]}"; i=$((i+1)); done
   # the moved set carries EVENTS.ndjson, so every `evt new` rides this one commit
   board_commit "chore(board): new${ids}${_RL:+ · retire$_RL}"
+  trap on_die EXIT   # the cards are on the board ref with their record rows: nothing to undo any more
   printf '%s' "$_RS"
   # The lines go out once the commit holds the tasks, BEFORE the push: if sync_board then gives up, the
   # caller still learns the IDs it filed — re-running `new` on the same drafts would file them twice.
@@ -81,15 +89,135 @@ cmd_new() { # new [--retire <map>] <draft.md> [<draft.md>…] — every check fi
     if [ -n "${_nxl[$i]:-}" ]; then printf '%s' "${_nxl[$i]}" >&2; fi   # § 1.1: stderr, so `check` pins stay put
     i=$((i+1))
   done
+  if [ -n "$_nrec" ]; then printf '%s' "$_nrec" >&2; fi   # § 2.1: stderr, so `new`'s stdout stays byte-unchanged
   # away.md § 4: a task filed in this session after the plan's approval is that plan's — bind its slug
   # to the approval on record (none on record ⇒ nothing; builtins only, no output).
   i=0
-  while [ "$i" -lt "$n" ]; do _presence_bind "${_nplan[$i]}"; i=$((i+1)); done
+  # amend-T-434 § 2.1: an unbound plan-mode mark this call met and used for no record is spent — a line
+  # no slug can be, so every later plan is refused by it (_presence_has never matches it)
+  if [ -n "$_nrec_unb" ] && [ -z "$_nrec_made" ]; then
+    _presence_file
+    if [ -n "$PRESENCE_F" ] && [ -f "$PRESENCE_F.approved" ]; then { printf '#spent\n' >> "$PRESENCE_F.approved"; } 2>/dev/null || true; fi
+  fi
+  # amend-T-434 § 2.1: a card the record refused is not bound — a plan-mode yes stays one plan's yes
+  while [ "$i" -lt "$n" ]; do [ -n "${_nnobind[$i]:-}" ] || _presence_bind "${_nplan[$i]}"; i=$((i+1)); done
   sync_board
   mutex_off; trap - EXIT
   # smooth.md § 1.3: advice, read off the filed cards once the board is free again — it never moves one
   _new_reach_block
   _new_sibling_block   # never-stall § 16.2: the usual sibling a card does not hold
+}
+
+_NEW_MARK_FRESH_S=7200   # amend-T-434: an unbound plan-mode mark creates a record within 2 hours of its epoch
+                         # only (POLARIS_MARK_FRESH_S overrides it for goldens — nothing else sets it)
+
+_new_record() { # _new_record <i> — approve-once.md § 2.1 (+ amend-T-437, amend-T-434) for draft <i>: write
+  # its plan record rows, or nothing. Only a session mark counts as the owner's yes, and it is needed only
+  # to CREATE a record: a session already bound (a `session` row) keeps adding `card` rows after its mark
+  # is cleared. A plan-source mark creates ONE plan's record — the plan its lines 2+ name, or the first
+  # one filed; an auto mark covers every plan of its run. A session with no `session` row on an existing
+  # record never adds itself. Caller holds the mutex; lines into _nrec; a refused card gets _nnobind.
+  local slug="${_nplan[$1]}" id="${_nid[$1]}" sid="${CLAUDE_CODE_SESSION_ID:-}" ep="" src="" words="" day
+  local f l1="" first now ttl
+  [ "$(cfg autonomy trusted)" = standard ] && return 0          # 1. the opt-out stays a full opt-out
+  case "$sid" in ''|*[!A-Za-z0-9_-]*) return 0;; esac            # 2a. no valid session
+  if _presence_mark; then   # the kit's one reader of line 1 (presence.sh): the source as the kit reads it
+    ep="$PRESENCE_MARK_EPOCH"; src="$PRESENCE_MARK_SRC"
+    # a plan-source mark with nothing on lines 2+: if this call creates no record, cmd_new spends it
+    if [ "$src" = plan ] && [ -z "$PRESENCE_MARK_USED" ]; then _nrec_unb=1; fi
+    case "$src" in
+      auto) words="a run started in auto mode with no plan shown";;
+      *)    words="the owner approved the plan in this session";;
+    esac
+  fi
+  if ! f="$(_plan_record_path "$slug")"; then                    # a slug no record can be kept for
+    if [ -n "$src" ]; then _nnobind[$1]=1
+      _nrec="${_nrec}⚠ $id: not covered — plan: $slug is not a plan slug (letters, digits, . _ -), so no approval can be kept for it; the rest goes on$_NL"
+    fi
+    return 0
+  fi
+  if [ -e "$f" ]; then
+    { IFS= read -r l1 < "$f"; } 2>/dev/null || true
+    if ! _plan_record_ok "${l1%$'\r'}"; then                     # not a record at all: fail closed
+      if [ -n "$src" ]; then _nnobind[$1]=1
+        _nrec="${_nrec}⚠ $id: not covered — the record for plan $slug is not valid (its line 1 is no approved row); it is set aside when it needs a yes, the rest goes on$_NL"
+      fi
+      return 0
+    fi
+    if _plan_record_lists "$slug" session "$sid"; then           # 4. this session is bound to it
+      _plan_record_lists "$slug" card "$id" && return 0
+      _new_record_keep "$f"
+      _plan_record_append "$slug" card "$id" "$sid" "$(date +%F)" || die "new: could not write the plan record for $slug"
+      return 0
+    fi
+    [ -n "$src" ] || return 0                                     # 2b. no mark, not bound
+    _nnobind[$1]=1                                                # 5. another session's approval
+    _nrec="${_nrec}⚠ $id: not covered — plan $slug was approved in another session; it is set aside when it needs a yes, the rest goes on$_NL"
+    return 0
+  fi
+  [ -n "$src" ] || return 0                                       # 2b. no mark: nothing to create
+  if [ "$src" = plan ]; then                                      # one plan-source mark, one plan
+    first="$PRESENCE_MARK_FIRST"
+    [ -n "$first" ] || first="${_nrec_slugs%% *}"   # this call already created the first plan's record
+    if [ -n "$PRESENCE_MARK_USED$first" ] && ! _presence_has "$slug"; then
+      _nnobind[$1]=1
+      if [ -n "$first" ]; then
+        _nrec="${_nrec}⚠ $id: not covered — this session's approval was for plan $first; plan $slug needs its own yes, the rest goes on$_NL"
+      else   # lines 2+ hold only `#spent`
+        _nrec="${_nrec}⚠ $id: not covered — this session's approval was used up with no plan; plan $slug needs its own yes, the rest goes on$_NL"
+      fi
+      return 0
+    fi
+    if [ -z "$PRESENCE_MARK_USED$first" ]; then                    # unbound: fresh for _NEW_MARK_FRESH_S only
+      now="${EPOCHSECONDS:-$(date +%s)}"; ttl="${POLARIS_MARK_FRESH_S:-}"
+      case "$ttl" in ''|*[!0-9]*) ttl="$_NEW_MARK_FRESH_S";; esac   # anything odd → the constant, never open
+      case "$now" in ''|*[!0-9]*) now=0;; esac
+      if [ "$now" -eq 0 ] || [ $((now - ep)) -gt "$ttl" ]; then
+        _nnobind[$1]=1
+        _nrec="${_nrec}⚠ $id: not covered — this session's approval is more than 2 hours old and was never used for a plan; plan $slug needs its own yes, the rest goes on$_NL"
+        return 0
+      fi
+    fi
+  fi
+  day="$(date +%F)"                                               # 3. create it
+  who
+  _nrec_made="$_nrec_made$f$_NL"; _nrec_slugs="$_nrec_slugs${_nrec_slugs:+ }$slug"
+  _plan_record_append "$slug" approved "$ep" "$src" "$sid" "$WHO" "$day" "$words" \
+    && _plan_record_append "$slug" session "$sid" "$day" \
+    && _plan_record_append "$slug" card "$id" "$sid" "$day" \
+    || die "new: could not write the plan record for $slug"
+  # never-stall § 14.1: a plan shown and approved covers the release steps recorded now; auto shows none
+  if [ "$src" = plan ]; then
+    _new_record_keep "$(_steps_file "$slug")"
+    _steps_approve "$slug" "$WHO" "$day"
+  fi
+  _nrec="${_nrec}approved: plan $slug — the owner's yes ($src) is on record; it covers every card of this plan, whenever it is filed$_NL"
+  return 0
+}
+
+_new_record_keep() { # _new_record_keep <file> — keep <file>'s bytes once per call, before the first write,
+  # so _new_record_undo can put them back. A file that does not exist yet is not kept (undo removes it
+  # only when this call created it as a record). Builtins only: bash 3.2 arrays, no fork.
+  local k=0 c="" l
+  [ -f "$1" ] || return 0
+  while [ "$k" -lt "$_nrec_np" ]; do [ "${_nrec_p[$k]}" = "$1" ] && return 0; k=$((k+1)); done
+  while IFS= read -r l || [ -n "$l" ]; do c="$c$l$_NL"; done < "$1"
+  _nrec_p[$_nrec_np]="$1"; _nrec_c[$_nrec_np]="$c"; _nrec_np=$((_nrec_np+1))
+  return 0
+}
+
+_new_record_undo() { # _new_record_undo — EXIT trap while `new` holds record writes not yet committed: remove
+  # the records this call created and put back every file it kept. rc 0 always, never a die.
+  # restore first, remove second: a record created AND then kept by a later card of this call goes
+  local f k=0
+  while [ "$k" -lt "${_nrec_np:-0}" ]; do
+    printf '%s' "${_nrec_c[$k]}" > "${_nrec_p[$k]}" 2>/dev/null || true
+    k=$((k+1))
+  done
+  while IFS= read -r f; do [ -n "$f" ] && rm -f "$f"; done <<EOF
+${_nrec_made:-}
+EOF
+  return 0
 }
 
 _new_reach_block() { # _new_reach_block — § 1.3: ONE stderr block of what touches cmd_new's filed cards'

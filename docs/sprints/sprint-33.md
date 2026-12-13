@@ -1,7 +1,28 @@
 # Sprint 33 — One yes runs the plan (POLARIS 7.4.0, wave 1) (2026-12-12–)
 
+## T-434 — the owner's plan approval is written down once, by the first card filed for the plan, and covers every card of that plan filed later in the same session
+points 5 · risk high · landed 9e36876a (2026-12-13) · claimed 2026-12-12
+files touched: kit/ops/lib/author.sh, kit/ops/lib/presence.sh, kit/ops/lib/steps.sh, ops/RULES.tsv, ops/contracts/approve-once-amend-T-434.md, ops/tests/approve-once-record.cmd, ops/tests/approve-once-record.expected, ops/tests/away-yes.cmd, ops/tests/away-yes.expected, ops/tests/new-task.cmd, ops/tests/new-task.expected, ops/tests/rules-health.cmd, ops/tests/rules-health.expected
+
+### Why
+Today the owner's "yes" to a plan is only a timestamp in a session file; nothing turns it into an
+approval the landing code can see, so a risk: high card waits for someone to type `approve --plan`.
+This card adds the plan record (`ops/board/approvals/<slug>.tsv`, contract § 1) and makes `new` write
+it (§ 2.1): the first card filed for a plan in a session the presence hook marked creates the record
+(and, for a plan-mode approval, approves the release steps already recorded); later cards from that
+session get a `card` row; a card from another session gets none and a warning. `new` is already
+pre-approved, so no permission prompt appears. Add the three `_plan_record_*` helpers to presence.sh
+(§ 1), and one RULES `path` row for `ops/board/approvals/` (who and why in its `#` comment) with the
+rules-health golden re-pinned. steps.sh: correct the comment that says only `approve --plan` approves
+a row (no behaviour change there).
+
+### Acceptance
+- [ ] New golden approve-once-record: first `new` after a mark writes the `approved` + `session` + `card` rows; a second card adds a `card` row only; a foreign session adds none and prints the § 2.1 step 5 line; `autonomy: standard` writes nothing; source `auto` approves no release step, source `plan` approves the ones present.
+- [ ] `new`'s stdout is byte-unchanged; the record lands in the same board commit as the cards.
+- [ ] `drift` stays clean with a record on the board.
+
 ## T-435 — a card counts as approved when its plan's approval is on record, whenever the card was filed and whether the owner is here or away
-points 3 · risk high · landed e8a78513 (2026-12-12) · claimed 2026-12-12
+points 3 · risk high · landed e8a78513 (2026-12-12) · claimed 2026-12-12 → done 2026-12-13
 files touched: kit/ops/lib/ownership.sh, ops/contracts/approve-once-amend-T-435.md, ops/tests/approve-once-covers.cmd, ops/tests/approve-once-covers.expected, ops/tests/plan-approval-gates.cmd, ops/tests/plan-approval-gates.expected
 
 ### Why
@@ -87,7 +108,7 @@ plan's yes". Headings stay unchanged; you own api-kit.expected only in case one 
 - [ ] grep over kit/ for "ALWAYS ask", "still relayed" and "human approves merge" finds nothing outside CHANGELOG history.
 
 ## T-443 — the review lib - a high-risk card's review is recorded round by round, and a card with a medium or worse finding open, a stale review or no review cannot pass the gate
-points 8 · risk high · landed 5cc836c9 (2026-12-13) · claimed 2026-12-12
+points 8 · risk high · landed 5cc836c9 (2026-12-13) · claimed 2026-12-12 → done 2026-12-13
 files touched: kit/ops/KEYS.tsv, kit/ops/lib/review.sh, ops/contracts/review-gate-amend-T-443.md, ops/tests/api-kit.cmd, ops/tests/api-kit.expected, ops/tests/review-record.cmd, ops/tests/review-record.expected
 
 ### Why

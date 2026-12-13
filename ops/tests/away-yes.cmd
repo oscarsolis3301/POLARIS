@@ -14,11 +14,16 @@
 # tail (hour.md § 7): a lane whose plan still has cards in ready/ lands mid-wave (0), and a lane whose
 # only leftovers belong to other plans is the last lane out and seals the wave (1).
 # No sha, path or time is printed: the entry's actor and date are masked.
+# 7.4.0 approve-once: `new` after the approval now also prints the one stderr `approved: plan <slug> — …`
+# line as it writes the plan record (ops/contracts/approve-once.md § 2.1); nothing else moved.
+# 7.4.0 approve-once (amend-T-434): an unbound plan-mode mark creates a record only within 2 hours of its
+# epoch; this golden's marks carry fixed epochs, so it sets the golden-only override POLARIS_MARK_FRESH_S high.
 KIT_DIR="$(pwd)/kit"
 FIX="$(mktemp -d)"
 trap 'rm -rf "$FIX"' EXIT
 R="$FIX/repo"
 export HOME="$FIX/home" USERPROFILE="$FIX/home" POLARIS_AWAKE_HOME="$FIX/awake"; mkdir -p "$HOME"
+export POLARIS_MARK_FRESH_S=4000000000
 unset POLARIS_SHA POLARIS_UPDATE_HINTS POLARIS_ROOT
 export CLAUDE_CODE_SESSION_ID=away-yes-sid
 ST="$HOME/.claude/polaris/model-state/$CLAUDE_CODE_SESSION_ID"

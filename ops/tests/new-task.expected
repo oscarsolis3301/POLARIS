@@ -85,13 +85,20 @@ board files after the refusals: identical
 no approval on record: no state file
 T-053 ready — nothing to wait for
 T-054 ready — nothing to wait for
-rc=0 stderr=[]
+rc=0 stderr=[approved: plan p — the owner's yes (plan) is on record; it covers every card of this plan, whenever it is filed ⚠ T-054: not covered — this session's approval was for plan p; plan q needs its own yes, the rest goes on ]
 T-055 ready — nothing to wait for
 rc=0 stderr=[]
 approval file:
   1
   p
-  q
+plan records:
+  p:
+    approved	1	plan	new-task-sid	WHO	DATE	the owner approved the plan in this session
+    session	new-task-sid	DATE
+    card	T-053	new-task-sid	DATE
+    card	T-055	new-task-sid	DATE
+  q:
+in the last board commit: 1
 == 6. a chain card (ops/contracts/hour.md § 6)
 T-056 ready — nothing to wait for
 rc=0 stderr=[]
