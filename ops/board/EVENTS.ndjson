@@ -2400,3 +2400,4 @@
 {"ts":1797152762,"ev":"done","id":"T-464","who":"oscar@Dino","note":"","pts":2}
 {"ts":1797152772,"ev":"done","id":"T-466","who":"oscar@Dino","note":"","pts":5}
 {"ts":1797152781,"ev":"done","id":"T-467","who":"oscar@Dino","note":"","pts":3}
+{"ts":1797152971,"ev":"approve-plan","id":"no-dead-ends","who":"oscar@Dino","note":""}
