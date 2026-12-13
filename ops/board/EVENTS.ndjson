@@ -2321,3 +2321,4 @@
 {"ts":1797149368,"ev":"approve","id":"T-443","who":"oscar@Dino","note":"merge"}
 {"ts":1797149390,"ev":"done","id":"T-435","who":"oscar@Dino","note":"","pts":3}
 {"ts":1797149401,"ev":"done","id":"T-443","who":"oscar@Dino","note":"","pts":8}
+{"ts":1797149446,"ev":"kickback","id":"T-437","who":"oscar@Dino","note":"conductor: parked while set aside (three review rounds, one Medium open; one bounded attempt after T-452 lands). Moved out of review so that recording another plan's approval cannot land it by accident. No work on it now."}
