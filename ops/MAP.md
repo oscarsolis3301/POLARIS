@@ -304,3 +304,5 @@ files — arm_machine and the hooks write it, never a hand) · `polaris-v5.zip`
 - kit/ops/session_speed.py — `speed --session`'s read-only session report (tokens, lines, working/idle clock, helpers alive, model mix, stalls, helpers off-route); admin.sh cmd_speed wraps it with a route-built --expect file. Python stdlib.  (T-418, 2026-12-07)
 
 - docs/spikes/ — new: fast-runs.md, the lessons from the measured fast runs (rules by moment, evidence, failures, proposed kit defaults, ready-to-send texts, open decisions) that the next kit update plans from  (T-430, 2026-12-12)
+
+- kit/.claude/agents/polaris-runner.md removed - the job-watcher helper is dropped; a long wait is one bg wait call (faster-lanes § 7)  (T-465, 2026-12-13)
