@@ -4,6 +4,60 @@ Versions here are the **kit version** (`kit/ops/VERSION`), not the board protoco
 A bump in `version:` is what notifies every installed kit on its next daily check — routine
 commits to `main` deliberately do not.
 
+## 7.4.1 — 2026-12-13
+
+**A typed `go` covers the whole plan, and the notes now say what can still stop a close.**
+
+**PATCH.** Every 7.x project takes it automatically at its next session start. Update every project
+on one machine together (see "Known limits").
+
+**What drove it:** the end of the run that built 7.4.0. Its close stopped on two commands that Claude
+Code's own safety check had refused during the night. Neither had been run and neither was still
+needed, yet the close published nothing until the owner had answered. The 7.4.0 notes said "Your
+steps: none" and that what needs you is "listed once, at the close", without naming this case. A
+typed `go` also still left high-risk cards and a few other kinds of card waiting for a second yes.
+
+**Your steps:** none, except answering a command the safety check refused during the run, if one was.
+You answer in the chat; that chat records your words with `approve --denied <n|all> -m "<your words>"`.
+You type no command yourself.
+
+**What changes for you:**
+
+- **A typed `go` covers the whole plan, exactly like a yes in plan mode.** When `go` (or `go ahead`)
+  is your direct reply to the plan question, it now also covers high-risk cards (each is still read by
+  a separate reviewer before it lands), cards that change the schema, add a dependency or delete
+  files, and cards that touch a protected path (T-520).
+- **A correction of the 7.4.0 notes: one thing can still stop a close.** When Claude Code's own safety
+  check refuses a command during a run, no other agent runs that command for it and nothing retries
+  it. The close waits for your answer to it. You are shown each refused command with its number, and
+  the chat you answer in records your words with `approve --denied`. Until you answer, the close
+  publishes nothing.
+
+**Known limits:**
+
+- The close waits for your answer to a command the safety check refused, even when that command is no
+  longer needed. Nothing in the kit removes that wait.
+- `pulse` can keep saying `parked` after a clean close: the marker the close writes when it parks is
+  never removed. Nothing waits; the word is stale, and no step is needed. A backlog card fixes it.
+- A typed `go` counts only as your direct reply to the plan question: the first thing you type after
+  it, in the chat that asked, when the message that asked had no other question in it, and your reply
+  is only `go` or `go ahead`. Anything else is not a go, and the plan question stays open. A session
+  type the kit has not seen does not count either; then type the full line the question shows.
+- A lead chat cannot approve for you in another chat. That part was not built.
+- `autonomy: standard` still brings the stops back.
+- Your own review override, `approve <ID> review`, also releases a card that was held on purpose.
+- A project still on 7.3.x, on a machine whose model guard has updated, is refused when it starts the
+  old job-watcher helper, until it updates.
+- The write guards stop the plain routes only. They do not see a script an agent wrote, an
+  interpreter's own writes (`python -c`, node, a test helper), a path built at run time, a command
+  piped into a shell, an encoded PowerShell command, `git mv` into a board folder, or links.
+- The seal does not wait for an open fix card. It names each one and goes on; the fix lands on a later
+  wave. The rule "a fix card must land before the seal" was set aside for a later release.
+- A fix card takes its own `risk:`. A fix for a high-risk card that is filed as normal risk is not read
+  by a reviewer.
+- `seal --undo` can be run by any session that may run `seal`. It only renames a local wave branch that
+  is not in the base yet, and refuses a wave that is.
+
 ## 7.4.0 — 2026-12-13
 
 **One yes runs the whole plan.**
@@ -82,6 +136,7 @@ questions asked mid-run, and board dead ends that needed a hand fix.
   by a reviewer.
 - `seal --undo` can be run by any session that may run `seal`. It only renames a local wave branch that
   is not in the base yet, and refuses a wave that is.
+- Corrected in 7.4.1: a command the safety check refuses still waits for your answer at the close.
 
 **One yes for the plan (approve-once):**
 
