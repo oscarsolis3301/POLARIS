@@ -1,4 +1,5 @@
 # wave-fix-claim — a fix card for a red wave is cut from the wave (ops/contracts/safe-landing.md v2).
+# 7.4.0 no-dead-ends: today's cut rule pinned as it was, plus case e — a `fixes:` card is cut from the wave.
 #
 # One fixture, the integrator lane driven by hand (landing: integrator):
 #   a. T-1 lands on the open wave, changing f and g
@@ -7,6 +8,8 @@
 #      would also carry g, which T-2 does not own); land squashes clean onto the wave
 #   c. T-3 owns h (no wave path) → cut from $BASE, no config key
 #   d. T-4 owns g → cut from the wave, key recorded; release drops the key with the branch
+#   e. T-5 owns j (no wave path) with `fixes: [T-1]` → cut from the wave tip, key recorded
+#      (no-dead-ends.md § 2)
 # HERMETIC: one throwaway repo under mktemp -d, no remote, no session id, HOME, USERPROFILE and
 # POLARIS_AWAKE_HOME faked together, POLARIS_PREFS empty, the CLI run from INSIDE it. No sha, date or path.
 unset CLAUDE_CODE_SESSION_ID CLAUDECODE POLARIS_INT_TOKEN POLARIS_SEAL_NOCHECK
@@ -17,9 +20,11 @@ mkdir -p "$FIX/home"
 export HOME="$FIX/home" USERPROFILE="$FIX/home" CLAUDE_CONFIG_DIR="$FIX/home/.claude" POLARIS_PREFS=
 export POLARIS_AWAKE_HOME="$FIX/awake-home"
 R="$FIX/repo"
-task() { # task <ID> <file>... — a ready task owning the files
+task() { # task <ID> <file>... — a ready task owning the files; FIXES=<ID> adds `fixes: [<ID>]`
   local id="$1"; shift
-  { printf -- '---\nid: %s\ntitle: lane %s\ntype: feature\npoints: 1\nwsjf: 5\nrisk: normal\nowner: null\nbranch: null\nstatus: ready\ncontract: ops/contracts/fix.md\nfiles_owned:\n' "$id" "$id"
+  { printf -- '---\nid: %s\ntitle: lane %s\ntype: feature\npoints: 1\nwsjf: 5\nrisk: normal\nowner: null\nbranch: null\nstatus: ready\ncontract: ops/contracts/fix.md\n' "$id" "$id"
+    [ -n "${FIXES:-}" ] && printf 'fixes: [%s]\n' "$FIXES"
+    printf 'files_owned:\n'
     for f in "$@"; do printf '  - %s\n' "$f"; done
     printf 'verify:\n  - grep -q . %s\n---\n## Why\nlane %s.\n' "$1" "$id"; } > "ops/board/ready/$id.md"
 }
@@ -76,3 +81,10 @@ echo "key recorded: $(yn [ "$(cutkey T-4)" != "(none)" ])"
 bash "$KIT" release T-4 --to ready -m "fixture" >/dev/null 2>&1; echo "release rc=$?"
 echo "branch gone: $(yn [ -z "$(git branch --list feat/T-4)" ])"
 echo "T-4 cut key: $(cutkey T-4)"
+
+echo '== e. T-5 owns j (no wave path) and fixes T-1: cut from the wave =='
+FIXES=T-1 task T-5 j
+OUT="$(bash "$KIT" claim T-5 2>&1)"; echo "claim rc=$?"
+printf '%s\n' "$OUT" | tr -d '\r' | grep -c 'starts from the open wave' | sed 's/^/cut note: /'
+echo "cut from the wave tip: $(yn [ "$(git rev-parse feat/T-5)" = "$(git rev-parse "$W")" ])"
+echo "key = wave tip: $(yn [ "$(cutkey T-5)" = "$(git rev-parse "$W")" ])"

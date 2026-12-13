@@ -144,8 +144,25 @@ _check_timer for anything timed; never write a second timer. Every function is `
 - [ ] New golden proof-copy (hermetic fixture repo): an untracked file in the checkout is absent in the clean copy; drop removes the copy and its worktree entry; a leftover of the same label is replaced; _proof_stamp then _proof_tested returns the tree, rc 1 for an unknown scope or a red row; _proof_retry prints the green-alone line for a command that fails only on its first run and the red-again line for one that always fails; _last_line skips blank lines and cuts at 160; check started inside a copy uses the copy's ops/tests.
 - [ ] Existing check goldens unchanged when nothing fails (the re-run-alone line appears only after a red golden).
 
+## T-448 — next names the reviewer when a high-risk card waits for one, and the Stop hook keeps a session on it - never the session that just handed that card off
+points 3 · risk high · landed 2bbaf6ca (2026-12-13) · claimed 2026-12-13
+files touched: kit/ops/hooks/handover-hook.sh, kit/ops/lib/handover.sh, ops/contracts/approve-once-amend-T-448.md, ops/tests/review-next.cmd, ops/tests/review-next.expected, ops/tests/stop-approval.cmd, ops/tests/stop-approval.expected
+
+### Why
+With no subagent tool, the board must hand the review to another session (contract § 5). next_route
+gains row 0.5 `review <ID>` for a gated review/ card waiting for a reviewer, skipping a card whose
+worktree holds the caller (row 0's folding); next_landable gains NX_REV_REVIEW so a gated card that
+fails the gate is not landable; next_brief maps review to REVIEWER. The Stop hook adds `review` to
+the verbs it acts on, with the § 5.2 block line - but never in the session whose latest completion
+event is its own handoff of that card. Dependencies: T-438 is same-files (it owns
+handover-hook.sh and the stop goldens); T-443 is a code dependency. handover-stop and stop-approval
+are T-438's goldens: they must stay green unchanged.
+
+### Acceptance
+- [ ] New golden review-next: next prints review <ID> and its note for a waiting gated card; a builder standing in that card's worktree is not sent there; a clean-reviewed card routes to integrate; a set-aside (held) card is skipped; the anchor prints role REVIEWER; the Stop hook blocks on review <ID> with the § 5.2 line, and lets the stop through right after this session's own handoff of that card.
+
 ## T-449 — the planner and conductor role files and the task template say how the review gate runs - the reviewer spawned at each high-risk handoff, the security list and security read for sign-in cards, the early full run
-points 3 · risk normal · landed 781bff52 (2026-12-13) · claimed 2026-12-13
+points 3 · risk normal · landed 781bff52 (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/roles/CONDUCTOR.md, kit/ops/roles/PLANNER.md, kit/ops/templates/TASK.md
 
 ### Why
@@ -165,7 +182,7 @@ template's new section is a comment, not a heading). Dependencies: T-441 and T-4
 - [ ] The four grep lines find their text; api-kit and doc-refs unchanged.
 
 ## T-450 — the REVIEWER role exists, route answers for it, and every other role file and the kit's own docs say a high-risk card lands on a clean separate review instead of the owner's click
-points 5 · risk normal · landed 82b705b0 (2026-12-13) · claimed 2026-12-13
+points 5 · risk normal · landed 82b705b0 (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/CLAUDE.md, kit/ops/MANUAL.md, kit/ops/PROTOCOL.md, kit/ops/lib/route.sh, kit/ops/roles/BUILDER.md, kit/ops/roles/INTEGRATOR.md, kit/ops/roles/REVIEWER.md, kit/ops/roles/SOLO.md, ops/tests/api-kit.expected, ops/tests/route-reviewer.cmd, ops/tests/route-reviewer.expected
 
 ### Why
@@ -185,7 +202,7 @@ only. Dependency: T-442 is same-files (it owns these docs and api-kit.expected).
 - [ ] api-kit re-pinned for REVIEWER.md headings and nothing else.
 
 ## T-460 — drift flags a dependency between cards that share no file and two open cards owning one test file, and a quoted verify line is refused when a card is filed and flagged at the ready gate
-points 6 · risk normal · landed b1aab2bb (2026-12-13) · claimed 2026-12-13
+points 6 · risk normal · landed b1aab2bb (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/lib/author.sh, kit/ops/lib/drift.sh, ops/tests/drift-deps.cmd, ops/tests/drift-deps.expected, ops/tests/drift-lanes.cmd, ops/tests/drift-lanes.expected, ops/tests/new-task.cmd, ops/tests/new-task.expected, ops/tests/pack-named-tests.cmd, ops/tests/pack-named-tests.expected
 
 ### Why
@@ -210,7 +227,7 @@ and pins the reach block.
 - [ ] drift-lanes pins every line above; drift-deps, new-task and pack-named-tests re-pinned with the 7.4.0 header.
 
 ## T-463 — the plan gate shows the two settings a run cannot change later - preflight --covers ends with the autonomy line and the lane cap line
-points 2 · risk normal · landed e2d212b1 (2026-12-13) · claimed 2026-12-13
+points 2 · risk normal · landed e2d212b1 (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/lib/pulse.sh, ops/tests/approve-once-list.cmd, ops/tests/approve-once-list.expected, ops/tests/covers-settings.cmd, ops/tests/covers-settings.expected, ops/tests/pulse-run.cmd, ops/tests/pulse-run.expected
 
 ### Why
@@ -226,7 +243,7 @@ move with this change: add one case there. approve-once-list pins the --covers o
 - [ ] covers-settings pins them for autonomy unset/standard and autolaunch_max unset/3/max; approve-once-list and pulse-run re-pinned with the 7.4.0 header.
 
 ## T-464 — one collect command for long jobs - bg wait with no flag waits up to the tool's time budget, and watch's still-running line drops its --max
-points 2 · risk normal · landed 1f9ba523 (2026-12-13) · claimed 2026-12-13
+points 2 · risk normal · landed 1f9ba523 (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/lib/bg.sh, kit/ops/lib/progress.sh, ops/tests/beat-watch.cmd, ops/tests/beat-watch.expected, ops/tests/bg-collect.cmd, ops/tests/bg-collect.expected
 
 ### Why
@@ -244,7 +261,7 @@ test and pins watch's line.
 - [ ] watch prints `still running — bash ops/polaris bg wait <n>`; bg-collect pins both; beat-watch re-pinned with the 7.4.0 header.
 
 ## T-466 — the planner and conductor role files plan by the longest chain - card map in the report, one test file per card, golden warnings resolved, first wave released at once, warm builders continued, every brief ends with report-before-turns-run-out
-points 5 · risk normal · landed 283742db (2026-12-13) · claimed 2026-12-13
+points 5 · risk normal · landed 283742db (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/roles/CONDUCTOR.md, kit/ops/roles/PLANNER.md, ops/tests/role-wording-plan.cmd, ops/tests/role-wording-plan.expected
 
 ### Why
@@ -265,7 +282,7 @@ T-464 and T-465 build, as pinned in the contract - no depends_on.
 - [ ] No heading added or changed; doc-refs green.
 
 ## T-467 — the builder, solo and integrator role files and PROTOCOL say to search for old wording before handoff, to decide a new command in bootstrap.py, and to collect a long job with one bg wait call
-points 3 · risk normal · landed 836efecc (2026-12-13) · claimed 2026-12-13
+points 3 · risk normal · landed 836efecc (2026-12-13) · claimed 2026-12-13 → done 2026-12-13
 files touched: kit/ops/PROTOCOL.md, kit/ops/roles/BUILDER.md, kit/ops/roles/INTEGRATOR.md, kit/ops/roles/SOLO.md, ops/tests/role-wording-build.cmd, ops/tests/role-wording-build.expected
 
 ### Why
@@ -280,3 +297,15 @@ Dependencies: T-450 is same-files (it owns all four files). Contract-only seams:
 ### Acceptance
 - [ ] role-wording-build greps every § 9 sentence and finds none of: --max 120, --max 540, polaris-runner, route --role RUNNER, in the four files.
 - [ ] No heading added or changed; doc-refs and plain-voice green.
+
+## T-470 — a fix card for an open wave is cut from the wave tip, and one helper names every slug that shares an approval
+points 3 · risk normal · landed b6e235fd (2026-12-13) · claimed 2026-12-13
+files touched: kit/ops/lib/core.sh, kit/ops/lib/presence.sh, ops/tests/fix-and-plan-set.cmd, ops/tests/fix-and-plan-set.expected, ops/tests/wave-fix-claim.cmd, ops/tests/wave-fix-claim.expected
+
+### Why
+Two building blocks other cards of this wave use (contract § 2 and § 6). A card with fixes: naming a card landed on the open wave is cut from the wave tip at claim, so a fix for an unsealed wave needs no depends_on and cannot deadlock with the seal. _plan_set <slug> (presence.sh, beside the record helpers) lists every slug whose approval record carries the same approved epoch and source - one approved plan filed under several slugs - so drain and approve can treat them as one run. No dependencies: core.sh and presence.sh have no open owner. wave-fix-claim pins today's cut rule and gains the fixes: case.
+
+### Acceptance
+- [ ] a fixes: card is cut from the wave tip and recorded in branch.feat/<ID>.polaris-cut, an unrelated card is not
+- [ ] _plan_set prints the sorted set for two records with one approval, nothing for an invalid record
+- [ ] fix-and-plan-set pins both and wave-fix-claim is re-pinned with the 7.4.0 header
