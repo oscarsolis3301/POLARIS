@@ -2542,3 +2542,4 @@
 {"ts":1797161099,"ev":"promote","id":"T-482","who":"oscar@Dino","note":"deps done: T-436","pts":1}
 {"ts":1797161155,"ev":"promote","id":"T-462","who":"oscar@Dino","note":"deps done: T-446","pts":9}
 {"ts":1797161224,"ev":"claim","id":"T-482","who":"oscar@Dino","note":"","pts":1}
+{"ts":1797161228,"ev":"claim","id":"T-462","who":"oscar@Dino","note":"","pts":9}
