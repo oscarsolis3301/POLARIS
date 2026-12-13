@@ -2376,3 +2376,14 @@
 {"ts":1797152041,"ev":"note","id":"T-453","who":"oscar@Dino","note":""}
 {"ts":1797152252,"ev":"note","id":"T-460","who":"oscar@Dino","note":""}
 {"ts":1797152396,"ev":"handoff","id":"T-460","who":"oscar@Dino","note":""}
+{"ts":1797152430,"ev":"new","id":"T-470","who":"oscar@Dino","note":"ready","pts":3}
+{"ts":1797152430,"ev":"new","id":"T-471","who":"oscar@Dino","note":"backlog","pts":9}
+{"ts":1797152431,"ev":"new","id":"T-473","who":"oscar@Dino","note":"backlog","pts":7}
+{"ts":1797152432,"ev":"new","id":"T-474","who":"oscar@Dino","note":"backlog","pts":5}
+{"ts":1797152433,"ev":"new","id":"T-472","who":"oscar@Dino","note":"backlog","pts":7}
+{"ts":1797152434,"ev":"new","id":"T-475","who":"oscar@Dino","note":"backlog","pts":5}
+{"ts":1797152434,"ev":"new","id":"T-476","who":"oscar@Dino","note":"backlog","pts":5}
+{"ts":1797152435,"ev":"new","id":"T-477","who":"oscar@Dino","note":"backlog","pts":2}
+{"ts":1797152436,"ev":"new","id":"T-478","who":"oscar@Dino","note":"ready","pts":2}
+{"ts":1797152437,"ev":"new","id":"T-479","who":"oscar@Dino","note":"ready","pts":2}
+{"ts":1797152437,"ev":"new","id":"T-480","who":"oscar@Dino","note":"ready","pts":1}
