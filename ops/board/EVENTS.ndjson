@@ -2608,3 +2608,4 @@
 {"ts":1797169201,"ev":"done","id":"T-483","who":"oscar@Dino","note":"","pts":3}
 {"ts":1797169233,"ev":"handoff","id":"T-490","who":"oscar@Dino","note":""}
 {"ts":1797169282,"ev":"handoff","id":"T-493","who":"oscar@Dino","note":""}
+{"ts":1797169288,"ev":"promote","id":"T-475","who":"oscar@Dino","note":"deps done: T-453, T-470","pts":5}
