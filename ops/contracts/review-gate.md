@@ -455,3 +455,42 @@ a row bound to the current `$CLAUDE_CODE_SESSION_ID` — its `approved` row's `<
 or a `card` row's `<sid>` field. With no valid session id (a plain shell, CI), a record counts when a
 `session` or `card` row carries today's date. No record counts → the block (and its heading line)
 is not printed. The § 6 `review lows:` and set-aside lines are unaffected (they are per card).
+
+## 14. The Write/Edit route to the two protected folders is refused (v1 amendment, 2026-12-12, append-only)
+Why: the review guard (§ 12, `review-gate-amend-T-452.md` §§ 1-2) sees only Bash and PowerShell
+calls, so a Write, Edit, MultiEdit or NotebookEdit tool call could still write the builder record
+(`.polaris/agents/<ID>.tsv`, § 12.2) or the presence hook's session mark (`<state>/<sid>.approved`,
+`<state>` = `${POLARIS_HOME:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}/polaris}/model-state`, see
+`_presence_file` in kit/ops/lib/presence.sh). The kit's hooks write both from inside the hook process,
+never through a tool call, so refusing those tool calls blocks nothing legitimate.
+- **Where:** `kit/ops/hooks/ownership-guard.sh`, as the FIRST check after it reads `file_path`
+  (NotebookEdit: `notebook_path`) and `cwd`. Per-project installs run it as the registered
+  `Edit|Write|MultiEdit|NotebookEdit` PreToolUse hook; joined installs already reach it through
+  `dispatch.sh`'s `PreToolUse:Edit|Write|MultiEdit|NotebookEdit` arm (it `exec`s ownership-guard.sh).
+  `dispatch.sh` needs no change; if a builder finds it does, that is a same-files edit after T-452.
+- **Path reading, builtins only (no fork on the hot path; golden hook-budget):** `\` → `/`; a leading
+  `/<letter>/` → `<letter>:/`; a relative path is joined to the hook's `cwd`; `.` segments dropped and
+  each `..` segment removes the one before it (a loop over segments, no `realpath`, no `cd`); repeated
+  `/` folded; compared case-blind (`nocasematch`, restored after). The shell is never run, so a
+  path built from `$VAR` or a glob is taken as written.
+- **Refused** (permission decision `deny`, reason and stderr, exact; the same lines as the shell route):
+  1. the resolved path has the segment pair `.polaris/agents` followed by `/` (anything inside the
+     folder, under any root):
+     `⛔ refused: .polaris/agents/ is written only by the review guard`
+  2. the resolved path is inside the resolved `<state>` folder, OR has the segment pair
+     `polaris/model-state` followed by `/` (under any root, so a config folder the agent's shell and
+     the hook disagree on is still covered):
+     `⛔ refused: the session's approval mark is written only by the presence hook`
+- **Not refused, nothing printed:** reads (Read, Grep, Glob are not routed here at all); a path beside
+  either folder (`.polaris/agents.md`, `.polaris/x`, `polaris/model-state.bak`); a path that only
+  shares a prefix (`.polaris/agents-old/x`, `.polaris/agentsx/y`, `polaris/model-state2/x`). Every
+  other path continues to the ownership guard's existing gates unchanged.
+- **Stays outside any guard:** hooks off, before 7.4.0 is installed, and processes started outside
+  Claude Code (as review-gate-amend-T-452 § 4).
+- **Executable check:** golden `write-guard` (the card of this section), through both
+  `bash kit/ops/hooks/ownership-guard.sh` and `bash kit/ops/hooks/dispatch.sh PreToolUse` (joined
+  route): a Write into each folder refused with its line; an Edit and a NotebookEdit into each
+  refused; a Write beside each folder allowed; a prefix-only path allowed; `a/../.polaris/agents/T-1.tsv`,
+  `.polaris\agents\T-1.tsv`, a `/c/…` spelling and a mixed-case `Polaris\Model-State\x.approved`
+  refused; a relative path resolved against `cwd` into a folder refused; a path elsewhere produces no
+  output from this check.
