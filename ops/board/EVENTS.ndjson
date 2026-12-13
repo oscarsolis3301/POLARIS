@@ -2284,3 +2284,5 @@
 {"ts":1797147208,"ev":"kickback","id":"T-437","who":"oscar@Dino","note":"review round 2 (same reviewer, 2026-12-12): six of seven closed. HIGH still open: two prompts scheduled before the gate (go, then anything) pass both queue checks, because the last assistant line follows both and the newest queued prompt is not the go; tested, it marks. Refuse when ANY queued prompt in the tail is a go word. MEDIUM: the amendment's remaining-risk sentence understates: scheduling a prompt inside the session needs no click and is guarded only by the queue check. LOW: a heading inside a tilde fence or a four-backtick fence still counts; the clear also fires on prompts the owner did not type (task notifications, hand-backs, loop ticks), so a mark can vanish before the first card is filed. Round 3 is the last round for this card."}
 {"ts":1797147521,"ev":"handoff","id":"T-434","who":"oscar@Dino","note":""}
 {"ts":1797147522,"ev":"hold","id":"T-434","who":"oscar@Dino","note":""}
+{"ts":1797147537,"ev":"handoff","id":"T-437","who":"oscar@Dino","note":""}
+{"ts":1797147537,"ev":"hold","id":"T-437","who":"oscar@Dino","note":""}
