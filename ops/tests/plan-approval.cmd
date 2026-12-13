@@ -2,7 +2,19 @@
 # owner's approval on every task of the plan, and ONE predicate, plan_covers, reads those entries
 # back. HERMETIC: the whole drill runs in a throwaway repo built with mktemp -d; the live board is
 # never touched, so running it twice from any board state is byte-identical.
-# T-5 has no approved: line at all (one-yes.md v1.1): approve --plan gives it one, then its entry.
+# T-5 has no approved: line at all (one-yes.md v1.1).
+# 7.4.0 approve-once: approve --plan writes the plan record (ops/board/approvals/<slug>.tsv: approved
+# row, source hand, then a card row per card of the plan) and stamps NO approved: entry on any card; the
+# output line is § 2.2's. Two new refusals, both write nothing: a plan: that is no plan slug, and a
+# record whose line 1 is no approved row.
+# 7.4.0 approve-once, review round 1 (T-436): the record covers merge and ONLY the needs values the plan
+# gate lists (schema, dependency, delete): T-3's unknown value, T-8's `secrets` and T-9's typo `schemas`
+# stay rc=1, and T-12 (high, needs: [schema, secrets]) is refused on `secrets` although the record covers
+# its merge and schema. Ids match exactly: a record listing T-1 does not cover T-10, one listing T-110
+# does not cover T-11, and approve --plan z adds T-10's own row beside T-1's. A die before the board
+# commit (a held board ref lock) undoes every record write: a new record is removed, an existing one is
+# put back byte for byte.
+unset CLAUDE_CODE_SESSION_ID   # hermetic: no session row, and the caller's own presence mark is never bound
 KIT="$(pwd)/kit/ops/polaris"
 FIX="$(mktemp -d)"
 trap 'rm -rf "$FIX"' EXIT
@@ -25,6 +37,22 @@ R="$FIX/repo"
   mk T-3 normal p 'needs: [bogus]
 '
   mk T-4 normal q ''
+  mk T-6 normal 'p+x' ''
+  mk T-8 normal p 'needs: [secrets]
+'
+  mk T-9 normal p 'needs: [schemas]
+'
+  mk T-12 high p 'needs: [schema, secrets]
+'
+  mk T-10 high z ''
+  mk T-11 high y ''
+  mk T-13 high u ''
+  mkdir -p ops/board/approvals
+  printf 'approved\t1\thand\t-\towner\t2026-01-01\tby hand\ncard\tT-1\t-\t2026-01-01\n' > ops/board/approvals/z.tsv
+  printf 'approved\t1\thand\t-\towner\t2026-01-01\tby hand\ncard\tT-110\t-\t2026-01-01\n' > ops/board/approvals/y.tsv
+  mk T-7 high r ''
+  mkdir -p ops/board/approvals
+  printf 'not an approved row\ncard\tT-7\t-\t2026-01-01\n' > ops/board/approvals/r.tsv
   printf -- '---\nid: T-5\ntitle: noapproved\ntype: feature\npoints: 1\nrisk: normal\nplan: p\nowner: null\nbranch: null\nstatus: ready\ncontract: ops/contracts/fix.md\nneeds: [delete]\nfiles_owned:\n  - src/T-5.txt\nverify: []\n---\n' > ops/board/ready/T-5.md
   printf 'autonomy: trusted\n' > ops/CONVENTIONS.md
 ) >/dev/null 2>&1
@@ -50,6 +78,9 @@ echo "== refusals mutate nothing"
 refuse no-m --plan p
 refuse unknown-slug --plan nope -m why
 refuse positional --plan p T-1 merge -m why
+refuse bad-slug --plan 'p+x' -m why
+refuse bad-record --plan r -m why
+cov bad-record T-7
 git checkout -q -b feat/T-9
 refuse feat-branch --plan p -m why
 git checkout -q main
@@ -61,7 +92,11 @@ cov covered T-2
 cov unknown-needs T-3
 cov other-plan T-4
 cov needs-delete T-5
+cov needs-secrets T-8
+cov needs-typo T-9
+cov high-schema-secrets T-12
 grep -h -A1 '^approved:' ops/board/ready/T-1.md ops/board/ready/T-2.md ops/board/ready/T-5.md | grep -v '^--' | norm
+sed -E 's/\t[0-9]{10,}\t/\tEPOCH\t/; s/\t[0-9]{4}-[0-9]{2}-[0-9]{2}/\tDATE/; s/^(approved\tEPOCH\thand\t[^\t]*\t)[^\t]*/\1WHO/' ops/board/approvals/p.tsv | tr '\t' '|'
 git log -1 --format=%s refs/heads/polaris/board
 grep -c '"ev":"approve-plan"' ops/board/EVENTS.ndjson
 echo "== idempotent re-run"
@@ -83,3 +118,17 @@ git log -1 --format=%s refs/heads/polaris/board
 bash "$KIT" step list p | sed -E 's/approved: [^,]+, [0-9-]+/approved: WHO, DATE/'
 bash "$KIT" step add p --kind content -m "a later line" >/dev/null 2>&1
 bash "$KIT" step list p | tail -1
+echo "== ids match exactly, never by prefix"
+cov listed-T-1 T-10
+cov listed-T-110 T-11
+bash "$KIT" approve --plan z -m "plan z" 2>&1 | grep 'approved plan' | sed 's/^[^a]*approved plan/approved plan/'
+cut -f1,2 ops/board/approvals/z.tsv | tr '\t' '|'
+cov after-approve T-10
+echo "== a die before the board commit undoes every record write"
+LOCKREF="$(git rev-parse --git-common-dir)/refs/heads/polaris/board.lock"
+ysum="$(cksum < ops/board/approvals/y.tsv)"
+: > "$LOCKREF"
+out="$(bash "$KIT" approve --plan u -m "plan u" 2>&1)"; echo "new record: rc=$? $(printf '%s\n' "$out" | grep -c 'board commit failed') die · record $([ -f ops/board/approvals/u.tsv ] && echo LEFT || echo removed)"
+out="$(bash "$KIT" approve --plan y -m "plan y" 2>&1)"; echo "existing record: rc=$? $(printf '%s\n' "$out" | grep -c 'board commit failed') die · record $([ "$ysum" = "$(cksum < ops/board/approvals/y.tsv)" ] && echo "put back" || echo CHANGED)"
+rm -f "$LOCKREF"
+cov after-undo T-13

@@ -16,9 +16,9 @@ feat/T-G1 after an empty release: gone
 feat/T-G1 after a release with a commit: kept
 --- 3. handoff --hold stops at review/ with held: yes and lands nothing; --no-before with no visual: path in the diff asks for no capture
 ✅ T-H1 → review/. Lock stays until the Integrator lands it. Session may close.
-held: T-H1 waits in review/ — nothing landed; after the owner's yes: bash ops/polaris approve T-H1 merge -m "<their words>" — it lands by itself
+held: T-H1 waits in review/ — held on purpose, so the plan's approval does not land it; to lift the hold: bash ops/polaris approve T-H1 merge -m "<their words>" — it lands by itself
 rc 0
-column: T-H1.md · held: yes · - held at handoff: waits in review/ for a yes — after the owner's yes: bash ops/polaris approve T-H1 merge -m "<their words>" — it lands by itself
+column: T-H1.md · held: yes · - held: T-H1 waits in review/ — held on purpose, so the plan's approval does not land it; to lift the hold: bash ops/polaris approve T-H1 merge -m "<their words>" — it lands by itself
 events: handoff hold  · commit: chore(board): handoff T-H1
 landed on main: 0 · shots asked: 0
 build T-G1
@@ -26,10 +26,10 @@ build T-G1
 held alone: finish|   blocked/: T-U1|   held for a yes: T-H1|
 beside a landable card: integrate|   review/: T-H2|   held for a yes: T-H1|
 --- 4. approve --plan makes the plan the run's plan when a session id is set — and only then
-✅ approved plan recut: 0 scope(s) on 0 task(s)
+✅ approved plan recut: 1 card(s) on record — a card filed later in a session bound to it is covered too
    this run's plan is now recut — drain: plan takes its cards
 marker: recut
-✅ approved plan recut: 0 scope(s) on 0 task(s)
+✅ approved plan recut: 1 card(s) on record — a card filed later in a session bound to it is covered too
 a plan marker without a session id: 0
 --- 5. pack prints FILES THAT TOUCH YOURS first, only when _card_reach is defined and lists something
 no _card_reach — first section: === THE TASK

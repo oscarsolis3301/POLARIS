@@ -1,41 +1,53 @@
 installed: yes
-== the plan is approved in this session, and approve --plan a binds its slug
+== the plan is approved in this session, and approve --plan a writes its record
   T-001 ready — nothing to wait for
-  ✅ approved plan a: 0 scope(s) on 0 task(s)
+  ✅ approved plan a: 1 card(s) on record — a card filed later in a session bound to it is covered too
      this run's plan is now a — drain: plan takes its cards
-== a c d e (plan a) and b (plan b, never approved) filed after it
+== a c d e (plan a) and b (plan b, never approved) filed after it, in this session
   T-002 ready — nothing to wait for
   T-003 ready — nothing to wait for
   T-004 ready — nothing to wait for
   T-005 ready — nothing to wait for
   T-006 ready — nothing to wait for
+  ⚠ T-003: not covered — this session's approval was for plan a; plan b needs its own yes, the rest goes on
 bound slugs:
   a
+record a:
+  approved|EPOCH|hand|away-yes-sid|WHO|DATE|the plan, approved
+  session|away-yes-sid|DATE
+  card|T-001|away-yes-sid|DATE
+  card|T-002|away-yes-sid|DATE
+  card|T-004|away-yes-sid|DATE
+  card|T-005|away-yes-sid|DATE
+  card|T-006|away-yes-sid|DATE
+record b:
 presence: away
-== away, plan a bound: the plan's yes is the yes
+== away, plan a recorded: the plan's yes is the yes
 handoff rc=0
-away line: 1
-  away: T-002 merges on the approved plan's yes (plan a, risk: high) — the close names it
+approved line: 1
+  approved: T-002 lands on plan a's approval (risk: high) — the close names it
 refusal: 0
 self-land: 1
 landed: 1
 sealed: 0
 entries:
-  [merge — WHO, DATE: plan a: approved plan, owner away]
+  []
 events: 1
-== here (default mode), plan a bound: today's refusal
+== here (default mode), plan a recorded: the same line, it lands (presence is not read)
 handoff rc=0
-away line: 0
-refusal: 1
-self-land: 0
-landed: 0
+approved line: 1
+  approved: T-004 lands on plan a's approval (risk: high) — the close names it
+refusal: 0
+self-land: 1
+landed: 1
 sealed: 0
 entries:
   []
-== away, plan b never bound: today's refusal
+== away, plan b never approved: set aside
 handoff rc=0
-away line: 0
+approved line: 0
 refusal: 1
+  set aside: T-003 waits in review/ — risk: high and the plan did not approve merge; the rest goes on. The owner's one yes for the plan: bash ops/polaris approve --plan b -m "<their words>"
 self-land: 0
 landed: 0
 sealed: 0
@@ -43,23 +55,25 @@ entries:
   []
 == away, d carries a hand entry: it covers, d self-lands (never-stall 17.1)
 handoff rc=0
-away line: 0
+approved line: 1
+  approved: T-005 lands on plan a's approval (risk: high) — the close names it
 refusal: 0
 self-land: 1
 landed: 1
 sealed: 0
 entries:
     - merge — WHO, DATE: I decide this one myself
-== away, autonomy: standard: today's refusal
+== away, autonomy: standard: set aside
 handoff rc=0
-away line: 0
+approved line: 0
 refusal: 1
+  set aside: T-006 waits in review/ — autonomy: standard; the rest goes on. The owner's one yes for the plan: bash ops/polaris approve --plan a -m "<their words>"
 self-land: 0
 landed: 0
 sealed: 0
 entries:
   []
-events: 1
+events: 3
 == claim never binds: still only the approved plan
 bound slugs:
   a
@@ -72,36 +86,36 @@ bound slugs:
 presence: away
 == away, g bound by new: the plan's yes is the yes
 handoff rc=0
-away line: 1
-  away: T-008 merges on the approved plan's yes (plan g, risk: high) — the close names it
+approved line: 1
+  approved: T-008 lands on plan g's approval (risk: high) — the close names it
 refusal: 0
 self-land: 1
 landed: 1
 sealed: 1
 entries:
-  [merge — WHO, DATE: plan g: approved plan, owner away]
-events: 2
-== away, f filed before the approval: today's refusal
+  []
+events: 4
+== away, f filed before the approval: set aside
 handoff rc=0
-away line: 0
+approved line: 0
 refusal: 1
+  set aside: T-007 waits in review/ — risk: high and the plan did not approve merge; the rest goes on. The owner's one yes for the plan: bash ops/polaris approve --plan f -m "<their words>"
 self-land: 0
 landed: 0
 sealed: 0
 entries:
   []
-== away, g bound, h has no approved: line at all (one-yes.md v1.1): it gains one and lands
+== away, g bound, h (plan g) has no approved: line at all: the record covers it, nothing is stamped, it lands
   T-009 ready — nothing to wait for
 approved line before: 0
 handoff rc=0
-away line: 1
-  away: T-009 merges on the approved plan's yes (plan g, risk: high) — the close names it
+approved line: 1
+  approved: T-009 lands on plan g's approval (risk: high) — the close names it
 refusal: 0
 self-land: 1
 landed: 1
 sealed: 1
 entries:
-    - merge — WHO, DATE: plan g: approved plan, owner away
 == auto mode, no approval: i filed before the arming, then armed, then j and k (needs: delete)
   T-010 ready — nothing to wait for
   T-011 ready — nothing to wait for
@@ -110,33 +124,35 @@ entries:
 bound slugs:
   run
 presence: away
-== away by auto mode, j created during the run: merges on the run's approval
+== away by auto mode, j created during the run: lands on the run's approval
 handoff rc=0
-away line: 1
-  away: T-011 merges on the run's approval (auto mode, plan run, risk: high, created during the run) — the close names it
+approved line: 1
+  approved: T-011 lands on plan run's approval (risk: high) — the close names it
 refusal: 0
 self-land: 1
 landed: 1
 sealed: 0
 entries:
-  [merge — WHO, DATE: plan run: the run's approval (auto mode)]
-events: 4
-== k needs: delete: today's refusal
+  []
+events: 6
+== k needs: delete: the run's record covers it too (auto mode no longer limits to merge)
 handoff rc=0
-away line: 0
+approved line: 1
+  approved: T-012 lands on plan run's approval (risk: high) — the close names it
+refusal: 0
+self-land: 1
+landed: 1
+sealed: 1
+entries:
+  []
+== i filed before the arming: set aside
+handoff rc=0
+approved line: 0
 refusal: 1
+  set aside: T-010 waits in review/ — risk: high and the plan did not approve merge; the rest goes on. The owner's one yes for the plan: bash ops/polaris approve --plan pre -m "<their words>"
 self-land: 0
 landed: 0
 sealed: 0
 entries:
   []
-== i filed before the arming: today's refusal
-handoff rc=0
-away line: 0
-refusal: 1
-self-land: 0
-landed: 0
-sealed: 0
-entries:
-  []
-events: 4
+events: 7

@@ -7,6 +7,7 @@
 # a failed row is retried first and nothing runs past it.
 # HERMETIC: one mktemp -d repo; HOME, USERPROFILE, CLAUDE_CONFIG_DIR, POLARIS_AWAKE_HOME and
 # POLARIS_HEAVY_DIR inside it, POLARIS_PREFS= (machine layer off); no sha, time, pid or path printed.
+# 7.4.0 approve-once: approve --plan prints § 2.2's line (`<m> card(s) on record — …`); a steps-only plan has 0.
 KIT="$(pwd)/kit/ops/polaris"
 FIX="$(mktemp -d)"
 trap 'rm -rf "$FIX"' EXIT

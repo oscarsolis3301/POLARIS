@@ -381,13 +381,11 @@ cmd_handoff() { # handoff [ID] [--saw "<text>"] [--no-before "<why>"] [--hold]
   evt handoff "$id"
   if [ -n "$hold" ]; then
     fm_stamp held yes "$BOARD/review/$id.md"
-    printf -- '- held at handoff: waits in review/ for a yes — after the owner'"'"'s yes: bash ops/polaris approve %s merge -m "<their words>" — it lands by itself\n' "$id" >> "$BOARD/review/$id.md"
+    printf -- '- held: %s waits in review/ — held on purpose, so the plan'"'"'s approval does not land it; to lift the hold: bash ops/polaris approve %s merge -m "<their words>" — it lands by itself\n' "$id" "$id" >> "$BOARD/review/$id.md"
     evt hold "$id"
   fi
-  # away.md § 4: the owner approved the plan and left — the plan's yes is the yes. Recorded here,
-  # inside this mutex and this board commit, as the very entries `approve --plan` writes; plan_covers
-  # (unedited) then passes for every caller downstream. Here, an unbound slug, a hand entry on the
-  # task or autonomy: standard ⇒ nothing is written and the handoff is today's, byte for byte.
+  # approve-once § 4: a risk: high card its plan's record covers lands on the plan's approval — here or
+  # away, auto or not. Nothing is stamped; the line is printed after the commit, the event rides it.
   local awayl=""
   _handoff_away_yes "$id" "$BOARD/review/$id.md"
   # Last lane landed? Count inside the mutex (post-mv, pre-commit) so the all-review event
@@ -406,10 +404,10 @@ cmd_handoff() { # handoff [ID] [--saw "<text>"] [--no-before "<why>"] [--hold]
   sync_board
   mutex_off; trap - EXIT
   say "$id → review/. Lock stays until the Integrator lands it. Session may close."
-  [ -z "$awayl" ] || printf '%s\n' "$awayl"
+  _SL_YES_LINE="$awayl"   # review round 1: self_land prints it once the land has gone through
   [ "$pushed" -eq 0 ] && note "⚠ push failed ×3 — feat/$id is local-only; the board moved anyway and land merges the local branch"
   if [ -n "$hold" ]; then
-    printf 'held: %s waits in review/ — nothing landed; after the owner'"'"'s yes: bash ops/polaris approve %s merge -m "<their words>" — it lands by itself\n' "$id" "$id"
+    printf 'held: %s waits in review/ — held on purpose, so the plan'"'"'s approval does not land it; to lift the hold: bash ops/polaris approve %s merge -m "<their words>" — it lands by itself\n' "$id" "$id"
     return 0
   fi
   case "$notice" in
@@ -421,38 +419,17 @@ cmd_handoff() { # handoff [ID] [--saw "<text>"] [--no-before "<why>"] [--hold]
   self_land "$id" "$notice"
 }
 
-_handoff_away_yes() { # _handoff_away_yes <ID> <taskfile> — away.md § 4, called by cmd_handoff INSIDE its
-  # board mutex (no second mutex_on). Sets handoff's awayl to the § 4 `away:` line when a merge entry
-  # was gained, and appends the away-yes event to the same commit. Cheapest test first: the presence
-  # read is builtins only, so a here session pays no fork for this.
-  local id="$1" tf="$2" slug ent
-  _presence_away || return 0
-  slug="$(fm_get plan "$tf" 2>/dev/null || true)"
-  [ -n "$slug" ] && _presence_covers "$slug" || return 0
-  [ "$(cfg autonomy trusted)" = "standard" ] && return 0
-  while IFS= read -r ent; do
-    case "$ent" in *"|-") return 0;; esac   # a hand-recorded approval: the human lane, unchanged
-  done <<EOF
-$(approved_entries "$tf")
-EOF
-  who
-  # never-stall § 11.3: a run armed by auto mode alone (`<epoch> auto` on line 1) approves `merge`
-  # ONLY — a card that needs: delete / schema / dependency still waits for a human.
-  local l1=""
-  { IFS= read -r l1 < "$PRESENCE_F.approved"; } 2>/dev/null || true
-  case "${l1%$'\r'}" in
-    *" auto")
-      [ "$(fm_get risk "$tf" 2>/dev/null || true)" = "high" ] || return 0
-      [ -z "$(fm_list needs "$tf" 2>/dev/null || true)" ] || return 0
-      case "$(approved_entries "$tf")" in *"merge|$slug"*) return 0;; esac
-      _approved_ensure "$tf" && fm_append_item approved "merge — $WHO, $(date +%F): plan $slug: the run's approval (auto mode)" "$tf" || return 0
-      awayl="away: $id merges on the run's approval (auto mode, plan $slug, risk: high, created during the run) — the close names it"
-      evt away-yes "$id"
-      return 0;;
-  esac
-  _approve_plan_entries "$tf" "$slug" "approved plan, owner away"
-  [ -n "$_APE_MERGE" ] || return 0
-  awayl="away: $id merges on the approved plan's yes (plan $slug, risk: high) — the close names it"
+_handoff_away_yes() { # _handoff_away_yes <ID> <taskfile> — approve-once § 4, called by cmd_handoff INSIDE
+  # its board mutex (no second mutex_on). Stamps NOTHING. When the card is risk: high and plan_covers
+  # passes THROUGH the plan record (approve-once § 1: its plan's record lists the card), sets handoff's
+  # awayl to the § 4 `approved:` line and appends evt away-yes to the same commit. Presence is not read:
+  # the same line here or away, auto mode or not. A held: yes card never reaches the record (amendment
+  # T-435), autonomy: standard fails plan_covers, a card covered only by stamped entries gets no line.
+  local id="$1" tf="$2"
+  [ "$(fm_get risk "$tf" 2>/dev/null || true)" = "high" ] || return 0
+  plan_covers "$tf" >/dev/null 2>&1 || return 0
+  _plan_record_covers "$tf" || return 0
+  awayl="approved: $id lands on plan $_PLAN_REC_SLUG's approval (risk: high) — the close names it"
   evt away-yes "$id"
   return 0
 }
@@ -483,9 +460,17 @@ self_land() { # self_land <ID> <notice> — T-088 (ops/contracts/shared-checkout
   local rk; rk="$(fm_get risk "$tf" 2>/dev/null || true)"
   local ap; ap="$(fm_list approved "$tf" 2>/dev/null || true)"
   # one-yes.md section 2: the ONE predicate decides - a plan the owner approved covers its own scopes.
-  if ! plan_covers "$tf" >/dev/null; then
+  # approve-once § 4: not covered → the card is set aside with plan_covers' reason and the ONE command
+  # that covers it — the plan's yes when the card names a plan, else this card's merge.
+  local why
+  if ! why="$(plan_covers "$tf")"; then
     [ -n "$rk" ] || [ -n "$ap" ] || return 0   # unclassified, nothing approved: silent integrator path
-    say "risk: high never self-lands — a human must approve the merge; task stays in review/"
+    local spl; spl="$(fm_get plan "$tf" 2>/dev/null || true)"
+    if [ -n "$spl" ]; then
+      printf '%s\n' "set aside: $id waits in review/ — $why; the rest goes on. The owner's one yes for the plan: bash ops/polaris approve --plan $spl -m \"<their words>\""
+    else
+      printf '%s\n' "set aside: $id waits in review/ — $why; the rest goes on. The owner's one yes for the plan: bash ops/polaris approve $id merge -m \"<their words>\""
+    fi
     return 0
   fi
   [ -n "$rk" ] || return 0           # no risk: frontmatter → unclassified → integrator path
@@ -513,6 +498,10 @@ self_land() { # self_land <ID> <notice> — T-088 (ops/contracts/shared-checkout
     int_off
     return 3                         # int_on printed the final `queued: ` line — nothing after it
   fi
+  # approve-once § 4's approved: line (set by handoff for a record-covered risk: high card) is printed
+  # only now, once the land went through — never as a promise a refused or failed land would break.
+  if [ "$lrc" -eq 0 ] && [ -n "${_SL_YES_LINE:-}" ]; then printf '%s\n' "$_SL_YES_LINE"; fi
+  _SL_YES_LINE=""
   if [ "$lrc" -ne 0 ]; then
     int_off
     note "⚠ self-land failed (rc $lrc) — the work is safe on feat/$id and $id stays in review/ for the integration lane"
@@ -689,11 +678,12 @@ EOF
   [ "${nrdy:-0}" -eq 0 ] && [ "${nact:-0}" -eq 0 ] || return 1
   # smooth.md § 5.3: a `held: yes` card is never on its way to this wave while it is not landable —
   # never-stall § 17.1: held AND (plan_covers rc 1 OR no approved: entry). A yes on record lands it.
-  local held; held="$nl$(grep -lE '^held:[[:space:]]*yes' "$BOARD/review/"*.md 2>/dev/null || true)$nl"
+  # The hold is read from the front matter only (fm_get), so a Notes line starting `held: yes` is no hold.
   for f in "$BOARD/review/"*.md; do
     [ -f "$f" ] || continue
-    case "$held" in *"$nl$f$nl"*)
-      { [ -n "$(approved_entries "$f")" ] && plan_covers "$f" >/dev/null 2>&1; } || continue;; esac
+    if [ "$(fm_get held "$f" 2>/dev/null || true)" = "yes" ]; then
+      { [ -n "$(approved_entries "$f")" ] && plan_covers "$f" >/dev/null 2>&1; } || continue
+    fi
     tid="$(fm_get id "$f" 2>/dev/null || true)"
     [ -n "$tid" ] && [ "$tid" != "$id" ] || continue
     case "$nl$skip" in *"$nl$tid$nl"*) continue;; esac
@@ -1085,9 +1075,14 @@ _approve_denied() { # approve --denied <n|all> -m "<the owner's words>" — neve
   say "answered: denied row(s) $new — \"$msg\" recorded in .polaris/run/denied-acked.tsv; finish no longer names them"
 }
 
-cmd_approve_plan() { # approve --plan <slug> -m "why" — ONE yes for every scope an approved plan named
-  # (ops/contracts/one-yes.md § 1). Same containment as plain approve: never on feat/*, -m required,
-  # every refusal mutates nothing. Idempotent: a scope already carrying this plan's entry is skipped.
+cmd_approve_plan() { # approve --plan <slug> -m "why" — the owner's ONE yes for a plan, by hand
+  # (ops/contracts/approve-once.md § 2.2). Same containment as plain approve: never on feat/*, -m
+  # required, every refusal mutates nothing. It writes the plan record (§ 1) through presence.sh's
+  # _plan_record_* helpers — the `approved` row (source hand) when absent, a `session` row for this
+  # session, a `card` row for every card of <slug> in any column — and stamps NO approved: entry on any
+  # card. Idempotent: a row already on record is not written again. A review/ card that became covered
+  # lands after the mutex, in ID order — never a `held: yes` card: a plan approval, recorded first time
+  # or again, never lifts a deliberate hold (only `approve <ID> merge` does).
   local slug="" msg="" u='usage: polaris approve --plan <slug> -m "why"'
   while [ $# -gt 0 ]; do case "$1" in
     --plan) slug="${2:-}"; [ $# -ge 2 ] && shift 2 || shift;;
@@ -1101,6 +1096,9 @@ cmd_approve_plan() { # approve --plan <slug> -m "why" — ONE yes for every scop
     die "approve refused on $br — a Builder never approves its own gate. Hand back instead: the human records their yes from the primary checkout (ops/contracts/ask-approval.md § 3)";;
   esac
   [ -n "$msg" ] || die "approve needs -m \"why\" — the human's reason goes on the task's record ($u)"
+  local rec l1=""
+  rec="$(_plan_record_path "$slug")" \
+    || die "approve --plan refused: plan: $slug is not a plan slug (letters, digits, . _ -) — nothing written"
   local col f any=""
   for col in active ready review blocked backlog done; do
     for f in "$BOARD/$col/"*.md; do
@@ -1110,21 +1108,51 @@ cmd_approve_plan() { # approve --plan <slug> -m "why" — ONE yes for every scop
   done
   [ -f "$(_steps_file "$slug")" ] && any=1   # never-stall § 14.1: a plan's release steps are its too
   [ -n "$any" ] || die "approve --plan refused: no task carries plan: $slug"
-  _presence_bind "$slug"   # away.md § 4: a slug approved in this session is bound to the approval on record
+  local sid="${CLAUDE_CODE_SESSION_ID:-}"
+  case "$sid" in ''|*[!A-Za-z0-9_-]*) sid="-";; esac
   who
-  _APE_DAY="$(date +%F)"
-  local n=0 m=0 k=0 lids="" lid nl='
+  local day; day="$(date +%F)"
+  local m=0 w=0 k=0 was tid lids="" lid nl='
 '
+  # Review round 1 (T-436): every record and steps write is undone if this call dies before its board
+  # commit — T-434's undo (author.sh _new_record_keep / _new_record_undo), fed these same locals.
+  local _NL="$nl" _nrec_np=0 _nrec_p _nrec_c _nrec_made=""
   mutex_on
+  trap '_new_record_undo; on_die' EXIT
+  # read inside the mutex: a record whose line 1 is no well-formed approved row is NO record (§ 1) —
+  # refused, never appended to (fail closed; amend-T-434 step 3's words)
+  if [ -f "$rec" ]; then
+    { IFS= read -r l1 < "$rec"; } 2>/dev/null || true
+    _plan_record_ok "${l1%$'\r'}" \
+      || die "approve --plan refused: the record for plan $slug is not valid (its line 1 is no approved row) — nothing written"
+    _new_record_keep "$rec"
+  else
+    _nrec_made="$rec"
+    _plan_record_append "$slug" approved "$(date +%s)" hand "$sid" "$WHO" "$day" "$msg" \
+      || die "approve --plan: could not write the plan record for $slug"
+    w=$((w + 1))
+  fi
+  _presence_bind "$slug"   # away.md § 4: a slug approved in this session is bound to the approval on record
+  if [ "$sid" != "-" ] && ! _plan_record_lists "$slug" session "$sid"; then
+    _plan_record_append "$slug" session "$sid" "$day" || die "approve --plan: could not write the plan record for $slug"
+    w=$((w + 1))
+  fi
   for col in active ready review blocked backlog done; do
     for f in "$BOARD/$col/"*.md; do
       [ -f "$f" ] || continue
       [ "$(fm_get plan "$f" 2>/dev/null || true)" = "$slug" ] || continue
-      _approve_plan_entries "$f" "$slug" "$msg"
-      n=$((n+_APE_N)); [ "$_APE_N" -eq 0 ] || m=$((m+1))
-      # never-stall § 17.2: a review/ card this yes now covers (it gained an entry, or it was held)
-      # clears its hold in this same commit and lands after mutex_off, in ID order.
-      if [ "$col" = review ] && { [ "$_APE_N" -gt 0 ] || [ "$(fm_get held "$f" 2>/dev/null || true)" = "yes" ]; } \
+      tid="$(fm_get id "$f" 2>/dev/null || true)"
+      case "$tid" in ""|*[!A-Za-z0-9._-]*) note "⚠ ${f##*/} skipped — no usable id:"; continue;; esac
+      if _plan_record_lists "$slug" card "$tid"; then m=$((m + 1)); continue; fi
+      # never-stall § 17.2 + approve-once § 2.2: a review/ card this yes newly covers lands after
+      # mutex_off — read BEFORE its row is written, so a card already covered is not landed twice,
+      # and never a held: yes card (plan_covers does not read the record for it, amend-T-435 § 1)
+      was=1
+      if [ "$col" = review ]; then plan_covers "$f" >/dev/null 2>&1 && was=0; fi
+      _plan_record_append "$slug" card "$tid" "$sid" "$day" || die "approve --plan: could not write the plan record for $slug"
+      w=$((w + 1)); m=$((m + 1))
+      if [ "$col" = review ] && [ "$was" -ne 0 ] \
+         && [ "$(fm_get held "$f" 2>/dev/null || true)" != "yes" ] \
          && _approve_landing "$f" "plan $slug"; then
         lids="$lids${f##*/}$nl"
       fi
@@ -1132,14 +1160,16 @@ cmd_approve_plan() { # approve --plan <slug> -m "why" — ONE yes for every scop
   done
   # never-stall § 14.1: every release step row present NOW is approved in this same board commit;
   # a row added later stays `recorded`. Auto-mode arming never reaches here — only this human verb.
-  _steps_approve "$slug" "$WHO" "$_APE_DAY"; k="$_STEPS_K"
-  if [ "$((n+k))" -gt 0 ] || [ -n "$lids" ]; then
+  _new_record_keep "$(_steps_file "$slug")"
+  _steps_approve "$slug" "$WHO" "$day"; k="$_STEPS_K"
+  if [ "$((w+k))" -gt 0 ] || [ -n "$lids" ]; then
     evt approve-plan "$slug"
     board_commit "chore(board): approve plan $slug"
+    trap on_die EXIT   # the record is on the board ref: nothing to undo any more
     sync_board
   fi
   mutex_off; trap - EXIT
-  say "approved plan $slug: $n scope(s) on $m task(s)"
+  say "approved plan $slug: $m card(s) on record — a card filed later in a session bound to it is covered too"
   [ "$k" -eq 0 ] || note "+ $k release step(s) — step run $slug takes them, in order"
   # smooth.md § 5.4: the approved plan is this run's plan, so `drain: plan` takes its cards.
   if [ -n "${CLAUDE_CODE_SESSION_ID:-}" ]; then
@@ -1151,9 +1181,9 @@ cmd_approve_plan() { # approve --plan <slug> -m "why" — ONE yes for every scop
   while IFS= read -r lid; do
     [ -n "$lid" ] || continue
     _approve_land "${lid%.md}"
-  done <<EOF
+  done <<EOT
 $(printf '%s' "$lids" | sort)
-EOF
+EOT
   return 0
 }
 
@@ -1170,58 +1200,6 @@ _approved_ensure() { # _approved_ensure <taskfile> — one-yes.md v1.1: a task w
     { print }
     END { if (!done) exit 3 }' "$tf" > "$tmp" 2>/dev/null && mv "$tmp" "$tf" 2>/dev/null && return 0
   rm -f "$tmp" 2>/dev/null; return 1
-}
-
-_approve_plan_entries() { # _approve_plan_entries <taskfile> <slug> <msg> — the per-task half of
-  # approve --plan (one-yes.md § 1), shared with handoff's away record (away.md § 4): append every
-  # scope the plan covers on this ONE task — `merge` for risk: high, need:<v> per needs:, every ask
-  # scope its files_owned meet — skipping a scope that already carries this plan's entry. The caller
-  # holds the board mutex and has run `who`; the day is read once per call site into _APE_DAY.
-  # Sets _APE_N (entries written) and _APE_MERGE (1 when a merge entry was written). rc 0 always.
-  local f="$1" slug="$2" msg="$3" tid want sc v ok kind rs pat rmsg rk existing entry nl='
-'
-  _APE_N=0; _APE_MERGE=""
-  [ -n "${_APE_DAY:-}" ] || _APE_DAY="$(date +%F)"
-  tid="$(fm_get id "$f" 2>/dev/null || true)"; [ -n "$tid" ] || { tid="${f##*/}"; tid="${tid%.md}"; }
-  want=""; ok=1
-  rk="$(fm_get risk "$f" 2>/dev/null || true)"
-  [ "$rk" = "high" ] && want="merge"
-  while IFS= read -r v; do
-    [ -n "$v" ] || continue
-    case "$v" in
-      schema|dependency|delete) want="$want${nl}need:$v";;
-      *) note "⚠ $tid skipped — unknown needs: value '$v'"; ok=""; break;;
-    esac
-  done <<EOF
-$(fm_list needs "$f" 2>/dev/null || true)
-EOF
-  [ -n "$ok" ] || return 0
-  while IFS="$POLARIS_TAB" read -r rs kind pat rmsg; do
-    [ "$kind" = "ask" ] || continue
-    while IFS= read -r pat; do
-      [ -n "$pat" ] || continue
-      if owned_match "$pat" "$rs"; then want="$want$nl$rs"; break; fi
-    done <<EOF
-$(fm_list files_owned "$f" 2>/dev/null || true)
-EOF
-  done <<EOF
-$(rules_lines)
-EOF
-  existing="$(approved_entries "$f")"
-  while IFS= read -r sc; do
-    [ -n "$sc" ] || continue
-    case "$nl$existing$nl" in *"$nl$sc|$slug$nl"*) continue;; esac
-    entry="$sc — $WHO, $_APE_DAY: plan $slug: $msg"
-    if _approved_ensure "$f" && fm_append_item approved "$entry" "$f"; then
-      existing="$existing$nl$sc|$slug"; _APE_N=$((_APE_N+1))
-      [ "$sc" = "merge" ] && _APE_MERGE=1
-    else
-      note "⚠ $tid skipped — no approved: front-matter field"; break
-    fi
-  done <<EOF
-$(printf '%s\n' "$want" | awk 'NF && !seen[$0]++')
-EOF
-  return 0
 }
 
 # ------------------------------------------------------------------ pack (5.21.0)

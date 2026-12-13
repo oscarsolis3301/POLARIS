@@ -445,15 +445,25 @@ EOF
   # entry is missing, so a card whose entries cover it pays nothing. Presence is not read. A `held: yes`
   # card never reaches the record (amendment T-435): only stamped entries count for it, so a stamped
   # `merge` from `approve <ID> merge` still lifts the hold and a plan's yes never does.
+  # Review round 1 (T-436): the record covers merge and ONLY the needs values the plan gate lists
+  # (_covers_list, pulse.sh: schema · dependency · delete) — any other value, a typo included, needs its
+  # own stamped need:<v> entry. Every needed scope is checked: a record-covered scope never ends the
+  # walk early. rec: "" = not read yet, 1 = the record lists the card, 0 = it does not (read once).
+  local rec=""
   if [ "$rk" = "high" ]; then
-    case "$plans" in *" merge "*) ;; *) _plan_record_covers "$tf" && return 0
-      echo "risk: high and the plan did not approve merge"; return 1;; esac
+    case "$plans" in *" merge "*) ;; *) _plan_record_covers "$tf" && rec=1 || rec=0
+      [ "$rec" = 1 ] || { echo "risk: high and the plan did not approve merge"; return 1; };; esac
   fi
   needs="$(fm_list needs "$tf" 2>/dev/null || true)"
   while IFS= read -r v; do
     [ -n "$v" ] || continue
-    case "$plans" in *" need:$v "*) ;; *) _plan_record_covers "$tf" && return 0
-      echo "needs: $v and the plan did not approve need:$v"; return 1;; esac
+    case "$plans" in *" need:$v "*) continue;; esac
+    case "$v" in
+      schema|dependency|delete)
+        [ -n "$rec" ] || { _plan_record_covers "$tf" && rec=1 || rec=0; }
+        [ "$rec" = 1 ] && continue;;
+    esac
+    echo "needs: $v and the plan did not approve need:$v"; return 1
   done <<EOF
 $needs
 EOF

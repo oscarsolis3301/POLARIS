@@ -9,14 +9,14 @@ installed: yes
   T-008 ready — nothing to wait for
 == 1. a held risk: high card: one approve lands it — no land typed
 handoff rc=0
-  held: T-001 waits in review/ — nothing landed; after the owner's yes: bash ops/polaris approve T-001 merge -m "<their words>" — it lands by itself
+  held: T-001 waits in review/ — held on purpose, so the plan's approval does not land it; to lift the hold: bash ops/polaris approve T-001 merge -m "<their words>" — it lands by itself
   self-land: 0
   landed: 0
   sealed: 0
   refusal: 0
   queued: 0
   column: review · held: 1 · on main: 0
-  note: - held at handoff: waits in review/ for a yes — after the owner's yes: bash ops/polaris approve T-001 merge -m "<their words>" — it lands by itself
+  note: - held: T-001 waits in review/ — held on purpose, so the plan's approval does not land it; to lift the hold: bash ops/polaris approve T-001 merge -m "<their words>" — it lands by itself
   ✅ approved: merge → T-001 approved: (a recorded human decision — per-task, per-scope, expires with the task)
   approve rc=0
   self-land: 1
@@ -25,7 +25,7 @@ handoff rc=0
   refusal: 0
   queued: 0
   column: done · held: 0 · on main: 1
-  note: - held at handoff: waits in review/ for a yes — after the owner's yes: bash ops/polaris approve T-001 merge -m "<their words>" — it lands by itself
+  note: - held: T-001 waits in review/ — held on purpose, so the plan's approval does not land it; to lift the hold: bash ops/polaris approve T-001 merge -m "<their words>" — it lands by itself
   note: - yes recorded (merge) — landing now
 events: 1
 == 2. the lane busy: queued, the yes is kept, the routed land lands it
@@ -91,14 +91,14 @@ handoff rc=0
   note: - yes recorded (need:schema) — landing now
 == 7. landing: integrator: one line, nothing landed
 handoff rc=0
-  held: T-007 waits in review/ — nothing landed; after the owner's yes: bash ops/polaris approve T-007 merge -m "<their words>" — it lands by itself
+  held: T-007 waits in review/ — held on purpose, so the plan's approval does not land it; to lift the hold: bash ops/polaris approve T-007 merge -m "<their words>" — it lands by itself
   self-land: 0
   landed: 0
   sealed: 0
   refusal: 0
   queued: 0
   column: review · held: 1 · on main: 0
-  note: - held at handoff: waits in review/ for a yes — after the owner's yes: bash ops/polaris approve T-007 merge -m "<their words>" — it lands by itself
+  note: - held: T-007 waits in review/ — held on purpose, so the plan's approval does not land it; to lift the hold: bash ops/polaris approve T-007 merge -m "<their words>" — it lands by itself
   ✅ approved: merge → T-007 approved: (a recorded human decision — per-task, per-scope, expires with the task)
   approved — T-007 is landable; the integrator lands it
   approve rc=0
@@ -108,7 +108,7 @@ handoff rc=0
   refusal: 0
   queued: 0
   column: review · held: 0 · on main: 0
-  note: - held at handoff: waits in review/ for a yes — after the owner's yes: bash ops/polaris approve T-007 merge -m "<their words>" — it lands by itself
+  note: - held: T-007 waits in review/ — held on purpose, so the plan's approval does not land it; to lift the hold: bash ops/polaris approve T-007 merge -m "<their words>" — it lands by itself
   note: - yes recorded (merge) — landing now
 == 8. approve --plan lands the review/ cards it now covers
 handoff rc=0
@@ -119,7 +119,7 @@ handoff rc=0
   queued: 0
   column: review · held: 0 · on main: 0
 approve rc=0
-  ✅ approved plan h: 1 scope(s) on 1 task(s)
+  ✅ approved plan h: 1 card(s) on record — a card filed later in a session bound to it is covered too
   self-land: 1
   landed: 1
   sealed: 1

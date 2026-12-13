@@ -149,7 +149,7 @@ inspected. `VISUAL.md` in the POLARIS kit is the short version of all of this.
 What `ops/polaris handoff [ID] --hold` does by hand, for a card held on purpose: the plan's approval does
 not land it, and `approve --plan`, run again, never lifts the hold. Everything Handoff above does, up to
 and including its board commit — and inside that same commit: add `held: yes` to the card's
-frontmatter, append `- held at handoff: waits in review/ for a yes — after the owner's yes: bash ops/polaris approve <ID> merge -m "<their words>" — it lands by itself`
+frontmatter, append `- held: <ID> waits in review/ — held on purpose, so the plan's approval does not land it; to lift the hold: bash ops/polaris approve <ID> merge -m "<their words>" — it lands by itself`
 to its Notes and the telemetry line `{"ts":<epoch>,"ev":"hold","id":"<ID>","who":"<you@host>","note":""}`.
 Then STOP: nothing lands. A held card is never counted as landable, never holds back another lane's
 seal and is skipped by the self-landing fan-out. When the owner says yes in a chat, that chat records it

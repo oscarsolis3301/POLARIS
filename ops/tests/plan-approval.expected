@@ -6,26 +6,37 @@ plain T-4 rc=0
 no-m: rc=1 ⛔ approve needs -m "why" | board identical
 unknown-slug: rc=1 ⛔ approve --plan refused: no task carries plan: nope | board identical
 positional: rc=1 ⛔ approve --plan takes no task ID or scope (T-1) | board identical
+bad-slug: rc=1 ⛔ approve --plan refused: plan: p+x is not a plan slug (letters, digits, . _ -) | board identical
+bad-record: rc=1 ⛔ approve --plan refused: the record for plan r is not valid (its line 1 is no approved row) | board identical
+bad-record T-7 rc=1 risk: high and the plan did not approve merge
 feat-branch: rc=1 ⛔ approve refused on feat/T-9 | board identical
 == approve --plan p
-   ⚠ T-3 skipped — unknown needs: value 'bogus'
-approved plan p: 3 scope(s) on 3 task(s)
+approved plan p: 7 card(s) on record — a card filed later in a session bound to it is covered too
 == after approval
 covered T-1 rc=0 
 covered T-2 rc=0 
 unknown-needs T-3 rc=1 needs: bogus and the plan did not approve need:bogus
 other-plan T-4 rc=0 
 needs-delete T-5 rc=0 
-approved: [merge — WHO, DATE: plan p: the plan, approved]
+needs-secrets T-8 rc=1 needs: secrets and the plan did not approve need:secrets
+needs-typo T-9 rc=1 needs: schemas and the plan did not approve need:schemas
+high-schema-secrets T-12 rc=1 needs: secrets and the plan did not approve need:secrets
+approved: []
 verify: []
-approved: [need:schema — WHO, DATE: plan p: the plan, approved]
+approved: []
 verify: []
-approved:
-  - need:delete — WHO, DATE: plan p: the plan, approved
+approved|EPOCH|hand|-|WHO|DATE|the plan, approved
+card|T-1|-|DATE
+card|T-12|-|DATE
+card|T-2|-|DATE
+card|T-3|-|DATE
+card|T-5|-|DATE
+card|T-8|-|DATE
+card|T-9|-|DATE
 chore(board): approve plan p
 1
 == idempotent re-run
-approved plan p: 0 scope(s) on 0 task(s)
+approved plan p: 7 card(s) on record — a card filed later in a session bound to it is covered too
 board identical
 == a hand approval covers like a plan entry (never-stall 17.1)
 hand T-4 rc=0 
@@ -33,8 +44,20 @@ hand T-4 rc=0
 standard T-1 rc=1 autonomy: standard
 trusted T-1 rc=0 
 == release steps ride the same yes (never-stall § 14.1)
-approved plan p: 0 scope(s) on 0 task(s)
+approved plan p: 7 card(s) on record — a card filed later in a session bound to it is covered too
 + 1 release step(s) — step run p takes them, in order
 chore(board): approve plan p
 p 1 publish approved: WHO, DATE — tag the release · true
 p 2 content recorded — a later line · -
+== ids match exactly, never by prefix
+listed-T-1 T-10 rc=1 risk: high and the plan did not approve merge
+listed-T-110 T-11 rc=1 risk: high and the plan did not approve merge
+approved plan z: 1 card(s) on record — a card filed later in a session bound to it is covered too
+approved|1
+card|T-1
+card|T-10
+after-approve T-10 rc=0 
+== a die before the board commit undoes every record write
+new record: rc=1 1 die · record removed
+existing record: rc=1 1 die · record put back
+after-undo T-13 rc=1 risk: high and the plan did not approve merge
