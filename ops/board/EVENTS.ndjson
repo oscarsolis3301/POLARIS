@@ -2628,3 +2628,4 @@
 {"ts":1797174636,"ev":"done","id":"T-475","who":"oscar@Dino","note":"","pts":5}
 {"ts":1797174644,"ev":"done","id":"T-477","who":"oscar@Dino","note":"","pts":2}
 {"ts":1797177966,"ev":"new","id":"T-496","who":"oscar@Dino","note":"ready","pts":1}
+{"ts":1797177971,"ev":"amend","id":"T-494","who":"oscar@Dino","note":"deps +T-496"}
