@@ -2506,3 +2506,4 @@
 {"ts":1797157838,"ev":"promote","id":"T-489","who":"oscar@Dino","note":"deps done: T-436","pts":2}
 {"ts":1797157893,"ev":"claim","id":"T-446","who":"oscar@Dino","note":"","pts":5}
 {"ts":1797157937,"ev":"claim","id":"T-489","who":"oscar@Dino","note":"","pts":2}
+{"ts":1797157982,"ev":"grant","id":"T-445","who":"oscar@Dino","note":"kit/ops/lib/core.sh"}
